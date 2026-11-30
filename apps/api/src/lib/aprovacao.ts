@@ -1,5 +1,5 @@
 // Regras de aprovação do Suprimentos (pedidos de compra, medições e autorizações de pagamento).
-// Padrão: o dono aprova tudo. Opcionalmente, administradores aprovam até um valor e
+// Padrão: o dono e o gestor aprovam tudo. Opcionalmente, administradores aprovam até um valor e
 // documentos até um valor mínimo são aprovados ao enviar.
 import type { Cliente } from '../db.ts';
 
@@ -19,7 +19,7 @@ export async function lerRegras(c: Cliente, empresaId: string): Promise<RegrasAp
 
 /** Quem pode aprovar um documento deste valor. */
 export function podeAprovar(u: { perfil: string; administrador: boolean }, valorCentavos: number, regras: RegrasAprovacao): boolean {
-  if (u.perfil === 'dono') return true;
+  if (u.perfil === 'dono' || u.perfil === 'gestor') return true;
   return u.administrador && regras.adminAte !== null && valorCentavos <= regras.adminAte;
 }
 
@@ -30,7 +30,7 @@ export function dispensaAprovacao(valorCentavos: number, regras: RegrasAprovacao
 
 export function textoRegras(r: RegrasAprovacao): string {
   const brl = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const partes = [r.adminAte === null ? 'O dono aprova todos os valores' : `Administradores aprovam até ${brl(r.adminAte)}; acima, só o dono`];
+  const partes = [r.adminAte === null ? 'O dono e o gestor aprovam todos os valores' : `Administradores aprovam até ${brl(r.adminAte)}; acima, só o dono e o gestor`];
   if (r.dispensaAte !== null) partes.push(`até ${brl(r.dispensaAte)} a aprovação é dispensada`);
   return partes.join('; ') + '.';
 }

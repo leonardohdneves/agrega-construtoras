@@ -33,22 +33,20 @@ test('gestor: cadastra acessos, menos o de dono', { skip: semBanco }, async () =
   assert.equal(dono.status, 403);
 });
 
-test('gestor: aprova pedidos só até a alçada que o dono define', { skip: semBanco }, async () => {
+test('gestor: aprova pedidos de qualquer valor, como o dono, com ou sem alçada de administrador', { skip: semBanco }, async () => {
   const forn = (await ctx.pedir('dono', 'POST', '/api/adm/fornecedores', { corpo: { razaoSocial: 'Fornecedor da alçada' } })).corpo.fornecedor.id;
   const pedido = (numero: number, centavos: number) =>
     um(`INSERT INTO pedidos_compra (empresa_id, numero, data, fornecedor_id, status, total_centavos) VALUES ($1, $2, '2026-11-20', $3, 'aguardando_aprovacao', $4) RETURNING id`, [ctx.empresas.a, numero, forn, centavos]);
   const pequeno = await pedido(8001, 100_000); // R$ 1.000
   const grande = await pedido(8002, 900_000); // R$ 9.000
 
-  // Sem alçada configurada, só o dono aprova.
-  assert.equal((await ctx.pedir('gestor', 'POST', `/api/sup/pedidos/${pequeno}/aprovar`)).status, 403);
+  // O gestor aprova sem alçada configurada, como o dono.
+  assert.equal((await ctx.pedir('gestor', 'POST', `/api/sup/pedidos/${pequeno}/aprovar`)).status, 200);
 
-  // O dono define a alçada: o gestor aprova até esse valor.
+  // A alçada do administrador não limita o gestor.
   const regra = await ctx.pedir('dono', 'PUT', '/api/ger/config', { corpo: { adminAte: 5000, dispensaAte: null } });
   assert.equal(regra.status, 200, JSON.stringify(regra.corpo));
-  assert.equal((await ctx.pedir('gestor', 'POST', `/api/sup/pedidos/${pequeno}/aprovar`)).status, 200);
-  assert.equal((await ctx.pedir('gestor', 'POST', `/api/sup/pedidos/${grande}/aprovar`)).status, 403, 'acima da alçada');
-  assert.equal((await ctx.pedir('dono', 'POST', `/api/sup/pedidos/${grande}/aprovar`)).status, 200, 'o dono aprova qualquer valor');
+  assert.equal((await ctx.pedir('gestor', 'POST', `/api/sup/pedidos/${grande}/aprovar`)).status, 200, 'acima da alçada do administrador');
 });
 
 test('engenheiro de obra: solicitações, pedidos e estoque só das obras atribuídas', { skip: semBanco }, async () => {

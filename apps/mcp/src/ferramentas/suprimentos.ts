@@ -481,7 +481,7 @@ export const ferramentasSuprimentos = colecao(
   ferramenta({
     name: 'aprovar_pedido_compra',
     description:
-      'Aprova um pedido de compra que está "aguardando_aprovacao". Só quem tem alçada aprova (o dono sempre; administradores até o limite configurado): sem alçada a API responde 403. O campo `podeAprovar` de `buscar_pedido_compra` e de `listar_aprovacoes_pendentes` diz se o usuário pode. Devolve o pedido aprovado.',
+      'Aprova um pedido de compra que está "aguardando_aprovacao". Só quem tem alçada aprova (o dono e o gestor sempre; administradores até o limite configurado): sem alçada a API responde 403. O campo `podeAprovar` de `buscar_pedido_compra` e de `listar_aprovacoes_pendentes` diz se o usuário pode. Devolve o pedido aprovado.',
     inputSchema: z.object({ id: uuid('Id do pedido (de `listar_aprovacoes_pendentes` ou `listar_pedidos_compra`).') }),
     handler: async (args, api) => ({ success: true, data: await api.post(`/sup/pedidos/${args.id}/aprovar`) }),
   }),
