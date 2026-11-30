@@ -1130,7 +1130,7 @@ function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
             </button>
           </div>
         )}
-        {!nota.pedido && editavel && nota.direcao === 'entrada' && <PedidosParaNota nota={nota} aoLigado={carregar} />}
+        {editavel && nota.direcao === 'entrada' && <PedidosParaNota key={nota.itens.map((i) => i.id + (i.pedidoItemId ?? '')).join()} nota={nota} aoLigado={carregar} />}
         <table className="tabela tabela-nota">
           <thead>
             <tr>
@@ -1571,7 +1571,7 @@ function PedidosParaNota({ nota, aoLigado }: { nota: NotaFiscal; aoLigado: () =>
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
         <span className="small muted">Ao ligar, cada item herda a obra, o insumo da obra e a etapa do pedido.</span>
         <button className="btn btn-primario" type="button" disabled={!ligados || ocupado} onClick={ligar}>
-          {ocupado ? 'Ligando…' : `Ligar esta nota ao pedido nº ${String(p.numero).padStart(4, '0')}`}
+          {ocupado ? 'Ligando…' : nota.pedido ? 'Atualizar o vínculo com o pedido' : `Ligar esta nota ao pedido nº ${String(p.numero).padStart(4, '0')}`}
         </button>
       </div>
     </div>

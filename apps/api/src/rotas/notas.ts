@@ -16,10 +16,11 @@ import { chaveAceita } from '../lib/code128.ts';
 import { ErroIa, iaDisponivel, lerNotaComIa } from '../lib/ia-nota.ts';
 import { cnpjValido } from '../lib/cnpj.ts';
 import { escolherRegra, normalizar, sugerirPorPalavras, type Regra } from '../lib/sugestoes.ts';
-import { atualizarStatusRecebimento, esquemaLigarNotaPedido, ligarNotaAoPedido } from './suprimentos.ts';
+import { bitolaMm, atualizarStatusRecebimento, esquemaLigarNotaPedido, ligarNotaAoPedido } from './suprimentos.ts';
 import { empresaDo, exigir } from '../sessao.ts';
 import { LIMITE_IA } from '../lib/limites.ts';
 import { cortarLista, conferirPeriodo, diaQuery, lerQuery, opcaoQuery } from '../lib/consulta.ts';
+import { unidadeCanonica } from '../lib/unidades-insumo.ts';
 import { avisosEstoqueObra, fatorPadrao, planejarEntradasObra, registrarEntradasNota, registrarEntradasObra, removerEntradasNota, validarApropriacaoObra } from '../lib/estoque.ts';
 import { cadastrosParaIa, vinculoDoItem } from '../lib/vinculos.ts';
 import { baixarParcela, dinheiro, esquemaBaixa, numeroBr } from './financeiro.ts';
@@ -133,7 +134,7 @@ function parecenca(a: string[], b: string[]) {
 }
 
 /** Sugere, para cada item da nota, o item do pedido de mesma unidade, com saldo e descrição parecida (o usuário confere). */
-function sugerirVinculos(
+export function sugerirVinculos(
   itensNota: { id: string; descricao: string; unidade: string; quantidade: number }[],
   itensPedido: { id: string; descricao: string; unidade: string; quantidade: number; recebido: number }[],
 ) {
@@ -143,10 +144,15 @@ function sugerirVinculos(
     const tn = palavras(ni.descricao);
     let melhor: { item: (typeof itensPedido)[number]; score: number } | null = null;
     for (const pi of itensPedido) {
-      if (usados.has(pi.id) || semAcento(pi.unidade).trim() !== semAcento(ni.unidade).trim()) continue;
+      // "BR" e "Barra" são a mesma unidade; bitolas diferentes nunca casam.
+      if (usados.has(pi.id) || unidadeCanonica(semAcento(pi.unidade)) !== unidadeCanonica(semAcento(ni.unidade))) continue;
+      const bn = bitolaMm(ni.descricao);
+      const bp = bitolaMm(pi.descricao);
+      if (bn !== null && bp !== null && Math.abs(bn - bp) > 0.5) continue;
       const saldo = pi.quantidade - pi.recebido;
       if (saldo <= 0.0005) continue;
-      const score = parecenca(tn, palavras(pi.descricao));
+      const mesmaBitola = bn !== null && bp !== null && palavras(ni.descricao).some((x) => !/\d/.test(x) && x.length > 2 && palavras(pi.descricao).includes(x));
+      const score = mesmaBitola ? 1 : parecenca(tn, palavras(pi.descricao));
       if (score >= 0.6 && (!melhor || score > melhor.score)) melhor = { item: pi, score };
     }
     if (melhor) {
@@ -731,19 +737,24 @@ export function rotasNotas(banco: Banco) {
     app.get<{ Params: { id: string } }>('/notas/:id/pedidos-candidatos', async (req) => {
       const empresaId = empresaDo(req);
       const n = await carregarNota(banco, empresaId, req.params.id);
-      if (n.direcao !== 'entrada' || !n.fornecedor_id || n.pedido_id) return { pedidos: [] };
-      const itensNota = (await banco.query('SELECT id, descricao, unidade, quantidade FROM notas_itens WHERE nota_id = $1 ORDER BY numero_item, criado_em', [n.id])).rows.map((i) => ({
+      if (n.direcao !== 'entrada' || !n.fornecedor_id) return { pedidos: [] };
+      const itensNota = (await banco.query('SELECT id, descricao, unidade, quantidade, pedido_item_id, quantidade_pedido FROM notas_itens WHERE nota_id = $1 ORDER BY numero_item, criado_em', [n.id])).rows.map((i) => ({
         id: i.id as string,
         descricao: (i.descricao as string) ?? '',
         unidade: (i.unidade as string) ?? '',
         quantidade: Number(i.quantidade),
+        pedidoItemId: (i.pedido_item_id as string | null) ?? null,
+        quantidadePedido: i.quantidade_pedido === null ? null : Number(i.quantidade_pedido),
       }));
+      // Nota já ligada (ex.: reaberta): só o pedido dela, para conciliar de novo. Sem ligação: os que ainda têm o que
+      // receber, inclusive os marcados como recebidos sem nota que cubra os itens.
       const pedidos = (
         await banco.query(
           `SELECT id, numero, data, status, condicao_pagamento, frete_centavos, frete_tipo, total_centavos FROM pedidos_compra
-            WHERE empresa_id = $1 AND fornecedor_id = $2 AND status IN ('aprovado', 'enviado', 'parcial')
+            WHERE empresa_id = $1 AND fornecedor_id = $2
+              AND CASE WHEN $3::uuid IS NULL THEN status IN ('aprovado', 'enviado', 'parcial', 'recebido') ELSE id = $3 AND status <> 'cancelado' END
             ORDER BY data DESC, numero DESC LIMIT 20`,
-          [empresaId, n.fornecedor_id],
+          [empresaId, n.fornecedor_id, n.pedido_id ?? null],
         )
       ).rows;
       if (!pedidos.length) return { pedidos: [] };
@@ -755,14 +766,15 @@ export function rotasNotas(banco: Banco) {
       const rec = (
         await banco.query(
           `SELECT ni.pedido_item_id, sum(ni.quantidade_pedido) AS qtd FROM notas_itens ni JOIN notas_fiscais nf ON nf.id = ni.nota_id
-            WHERE ni.pedido_item_id IN (SELECT id FROM pedidos_itens WHERE pedido_id = ANY($1::uuid[])) AND nf.excluido_em IS NULL AND nf.status <> 'cancelada'
+            WHERE ni.pedido_item_id IN (SELECT id FROM pedidos_itens WHERE pedido_id = ANY($1::uuid[])) AND nf.excluido_em IS NULL AND nf.status <> 'cancelada' AND nf.id <> $2
             GROUP BY ni.pedido_item_id`,
-          [ids],
+          [ids, n.id],
         )
       ).rows;
       for (const x of rec) recebido.set(x.pedido_item_id as string, Number(x.qtd ?? 0));
+      const comSaldo = pedidos.filter((p) => p.id === n.pedido_id || p.status !== 'recebido' || itens.some((i) => i.pedido_id === p.id && Number(i.quantidade) - (recebido.get(i.id as string) ?? 0) > 0.0005));
       return {
-        pedidos: pedidos.map((p) => {
+        pedidos: comSaldo.map((p) => {
           const itensDoPedido = itens
             .filter((i) => i.pedido_id === p.id)
             .map((i) => ({
@@ -773,7 +785,12 @@ export function rotasNotas(banco: Banco) {
               recebido: recebido.get(i.id as string) ?? 0,
               preco: Number(i.preco_unitario_centavos) / 100,
             }));
-          const sugestoes = sugerirVinculos(itensNota, itensDoPedido);
+          // O que já está ligado vale como está; a sugestão automática completa o restante.
+          const ligados = itensNota.filter((x) => x.pedidoItemId && itensDoPedido.some((i) => i.id === x.pedidoItemId));
+          const sugestoes = [
+            ...ligados.map((x) => ({ notaItemId: x.id, pedidoItemId: x.pedidoItemId!, quantidade: x.quantidadePedido ?? x.quantidade })),
+            ...sugerirVinculos(itensNota.filter((x) => !ligados.includes(x)), itensDoPedido.filter((i) => !ligados.some((x) => x.pedidoItemId === i.id))),
+          ];
           return {
             id: p.id as string,
             numero: p.numero as number,
