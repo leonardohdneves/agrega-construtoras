@@ -6648,7 +6648,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:654"
+        "x-fonte": "src/rotas/notas.ts:662"
       },
       "post": {
         "requestBody": {
@@ -6971,7 +6971,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1025"
+        "x-fonte": "src/rotas/notas.ts:1033"
       }
     },
     "/api/fin/notas/{id}": {
@@ -7019,7 +7019,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:700"
+        "x-fonte": "src/rotas/notas.ts:708"
       },
       "patch": {
         "requestBody": {
@@ -7225,7 +7225,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1075"
+        "x-fonte": "src/rotas/notas.ts:1083"
       },
       "delete": {
         "parameters": [
@@ -7272,7 +7272,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1560"
+        "x-fonte": "src/rotas/notas.ts:1597"
       }
     },
     "/api/fin/notas/{id}/pedido": {
@@ -7394,7 +7394,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:705"
+        "x-fonte": "src/rotas/notas.ts:713"
       }
     },
     "/api/fin/notas/{id}/pedidos-candidatos": {
@@ -7443,7 +7443,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:713"
+        "x-fonte": "src/rotas/notas.ts:721"
       }
     },
     "/api/fin/notas/{id}/xml": {
@@ -7491,7 +7491,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:776"
+        "x-fonte": "src/rotas/notas.ts:784"
       }
     },
     "/api/fin/notas/xml": {
@@ -7550,7 +7550,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:786"
+        "x-fonte": "src/rotas/notas.ts:794"
       }
     },
     "/api/fin/notas/{id}/arquivo": {
@@ -7598,7 +7598,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:865"
+        "x-fonte": "src/rotas/notas.ts:873"
       }
     },
     "/api/fin/notas/leitura": {
@@ -7636,7 +7636,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:877"
+        "x-fonte": "src/rotas/notas.ts:885"
       }
     },
     "/api/fin/notas/pdf": {
@@ -7718,7 +7718,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:887"
+        "x-fonte": "src/rotas/notas.ts:895"
       }
     },
     "/api/fin/notas/{id}/reler": {
@@ -7766,7 +7766,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:971"
+        "x-fonte": "src/rotas/notas.ts:979"
       }
     },
     "/api/fin/notas/chave": {
@@ -7823,7 +7823,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1005"
+        "x-fonte": "src/rotas/notas.ts:1013"
       }
     },
     "/api/fin/notas/{id}/itens": {
@@ -7970,7 +7970,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1121"
+        "x-fonte": "src/rotas/notas.ts:1129"
       }
     },
     "/api/fin/notas/itens/{id}/dividir": {
@@ -8039,7 +8039,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1145"
+        "x-fonte": "src/rotas/notas.ts:1153"
       }
     },
     "/api/fin/notas/itens/{id}": {
@@ -8333,7 +8333,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1182"
+        "x-fonte": "src/rotas/notas.ts:1190"
       },
       "delete": {
         "parameters": [
@@ -8379,7 +8379,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1284"
+        "x-fonte": "src/rotas/notas.ts:1321"
       }
     },
     "/api/fin/notas/{id}/apropriar": {
@@ -8392,8 +8392,19 @@
                 "type": "object",
                 "properties": {
                   "planoContaId": {
-                    "type": "string",
-                    "format": "uuid"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ],
+                    "nullable": true
                   },
                   "centroCustoId": {
                     "anyOf": [
@@ -8435,14 +8446,51 @@
                       }
                     ]
                   },
+                  "obraId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "enum": [
+                          "null"
+                        ],
+                        "nullable": true
+                      }
+                    ]
+                  },
+                  "obraEstoqueId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "enum": [
+                          "null"
+                        ],
+                        "nullable": true
+                      }
+                    ]
+                  },
                   "somenteSemCategoria": {
                     "type": "boolean",
                     "default": true
                   }
                 },
-                "required": [
-                  "planoContaId"
-                ],
                 "additionalProperties": false
               }
             }
@@ -8491,7 +8539,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1268"
+        "x-fonte": "src/rotas/notas.ts:1284"
       }
     },
     "/api/fin/notas/itens/{id}/candidatos": {
@@ -8539,7 +8587,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1300"
+        "x-fonte": "src/rotas/notas.ts:1337"
       }
     },
     "/api/fin/notas/itens/{id}/vinculos": {
@@ -8618,7 +8666,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1370"
+        "x-fonte": "src/rotas/notas.ts:1407"
       }
     },
     "/api/fin/notas/{id}/confirmar": {
@@ -8740,7 +8788,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1419"
+        "x-fonte": "src/rotas/notas.ts:1456"
       }
     },
     "/api/fin/notas/{id}/reabrir": {
@@ -8788,7 +8836,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1531"
+        "x-fonte": "src/rotas/notas.ts:1568"
       }
     },
     "/api/fin/notas/{id}/cancelar": {
@@ -8837,7 +8885,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1544"
+        "x-fonte": "src/rotas/notas.ts:1581"
       }
     },
     "/api/fin/regras-apropriacao": {
@@ -8875,7 +8923,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1577"
+        "x-fonte": "src/rotas/notas.ts:1614"
       },
       "post": {
         "requestBody": {
@@ -9000,7 +9048,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1615"
+        "x-fonte": "src/rotas/notas.ts:1652"
       }
     },
     "/api/fin/regras-apropriacao/{id}": {
@@ -9067,7 +9115,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1635"
+        "x-fonte": "src/rotas/notas.ts:1672"
       }
     },
     "/api/fin/conciliacao/resumo": {

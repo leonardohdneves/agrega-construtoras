@@ -498,6 +498,33 @@ function ApropriacaoEstoque({ item, editavel, salvar }: { item: ItemNota; editav
   );
 }
 
+/** Obra e estoque de recebimento para aplicar de uma vez em todos os itens da nota. */
+function RecebimentoEmLote({ obraId, obraEstoqueId, aoMudar }: { obraId: string; obraEstoqueId: string; aoMudar: (obraId: string, obraEstoqueId: string) => void }) {
+  const [obras, setObras] = useState<{ id: string; codigo: string; nome: string }[]>([]);
+  const [estoques, setEstoques] = useState<{ id: string; codigo: string; nome: string; obraId: string | null }[]>([]);
+  const [falha, setFalha] = useState('');
+  useEffect(() => {
+    api<{ obras: { id: string; codigo: string; nome: string }[] }>('/eng/obras').then((r) => setObras(r.obras)).catch((e) => setFalha((e as Error).message));
+  }, []);
+  useEffect(() => {
+    if (!obraId) { setEstoques([]); return; }
+    api<{ estoques: { id: string; codigo: string; nome: string; obraId: string | null }[] }>(`/sup/estoques?obraId=${obraId}`).then((r) => setEstoques(r.estoques ?? [])).catch((e) => setFalha((e as Error).message));
+  }, [obraId]);
+  return (
+    <>
+      <select aria-label="Obra para vários itens" value={obraId} onChange={(e) => aoMudar(e.target.value, '')}>
+        <option value="">Obra —</option>
+        {obras.map((o) => <option key={o.id} value={o.id}>{o.codigo} · {o.nome}</option>)}
+      </select>
+      <select aria-label="Estoque de recebimento para vários itens" value={obraEstoqueId} disabled={!obraId} onChange={(e) => aoMudar(obraId, e.target.value)}>
+        <option value="">Recebimento da obra</option>
+        {estoques.map((x) => <option key={x.id} value={x.id}>{x.codigo} · {x.nome}{x.obraId ? '' : ' (geral)'}</option>)}
+      </select>
+      {falha && <span className="small" role="alert" style={{ color: 'var(--status-danger-ink)' }}>Não deu para carregar as listas: {falha}</span>}
+    </>
+  );
+}
+
 function LinhaItem({
   item,
   nota,
@@ -821,7 +848,7 @@ function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
   const [aviso, setAviso] = useState(() => (local.state as { aviso?: string } | null)?.aviso ?? '');
   const [ocupado, setOcupado] = useState(false);
   const [dups, setDups] = useState<Dup[] | null>(null);
-  const [lote, setLote] = useState({ planoContaId: '', centroCustoId: '' });
+  const [lote, setLote] = useState({ planoContaId: '', centroCustoId: '', obraId: '', obraEstoqueId: '' });
   const [conf, setConf] = useState({ vencimento: '', paga: false, contaId: '', data: hojeLocal(), forma: '' as FormaPagamento | '', aprender: true });
   const [acao, setAcao] = useState<'reabrir' | 'cancelar' | 'excluir' | null>(null);
   const [insumos, setInsumos] = useState<Insumo[]>([]);
@@ -1068,14 +1095,26 @@ function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
                 <option key={c.id} value={c.id}>{c.nome}</option>
               ))}
             </select>
+            {nota.direcao === 'entrada' && (
+              <RecebimentoEmLote obraId={lote.obraId} obraEstoqueId={lote.obraEstoqueId} aoMudar={(obraId, obraEstoqueId) => setLote({ ...lote, obraId, obraEstoqueId })} />
+            )}
             <button
               className="btn btn-secundario"
               type="button"
-              disabled={!lote.planoContaId || ocupado}
+              disabled={(!lote.planoContaId && !lote.centroCustoId && !lote.obraId) || ocupado}
               onClick={() =>
                 executar(
-                  () => api(`/fin/notas/${id}/apropriar`, { corpo: { ...lote, centroCustoId: lote.centroCustoId || null, somenteSemCategoria: semCategoria > 0 } }),
-                  'Categoria aplicada.',
+                  () =>
+                    api(`/fin/notas/${id}/apropriar`, {
+                      corpo: {
+                        planoContaId: lote.planoContaId || null,
+                        centroCustoId: lote.centroCustoId || null,
+                        obraId: lote.obraId || null,
+                        obraEstoqueId: lote.obraEstoqueId || null,
+                        somenteSemCategoria: semCategoria > 0,
+                      },
+                    }),
+                  'Aplicado aos itens.',
                 )
               }
             >

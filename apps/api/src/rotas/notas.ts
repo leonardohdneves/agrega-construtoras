@@ -250,7 +250,7 @@ async function detalharNota(c: Cliente, empresaId: string, id: string) {
  * Nota ligada a um pedido de compra: confere os itens com o pedido (quantidade, preço e vínculo).
  * Qualquer divergência bloqueia o lançamento da nota até ser corrigida.
  */
-async function divergenciasPedido(c: Cliente, notaId: string): Promise<string[]> {
+export async function divergenciasPedido(c: Cliente, notaId: string): Promise<string[]> {
   const out: string[] = [];
   const itens = (
     await c.query(
@@ -276,6 +276,11 @@ async function divergenciasPedido(c: Cliente, notaId: string): Promise<string[]>
     for (const x of r.rows) recebido.set(x.pedido_item_id, Number(x.qtd ?? 0));
   }
   const reais = (cent: number) => (cent / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  // O preço do pedido já é líquido do desconto da cotação; a nota traz o item bruto e o desconto no total. Compara
+  // líquido com líquido, rateando o desconto da nota pelos itens. Frete, IPI e outras despesas ficam de fora.
+  const desconto = Number((await c.query('SELECT desconto_centavos FROM notas_fiscais WHERE id = $1', [notaId])).rows[0]?.desconto_centavos ?? 0);
+  const totalProdutos = itens.reduce((s, i) => s + Number(i.valor_produto_centavos), 0);
+  const parteLiquida = totalProdutos > 0 ? 1 - desconto / totalProdutos : 1;
   for (const i of itens) {
     if (!i.pedido_item_id) continue;
     const rotulo = `Item ${i.numero_item}, ${i.descricao}:`;
@@ -285,10 +290,13 @@ async function divergenciasPedido(c: Cliente, notaId: string): Promise<string[]>
       out.push(`${rotulo} a quantidade recebida (${recebido.get(i.pedido_item_id)!.toLocaleString('pt-BR')}) passa da quantidade do pedido (${qtdPedido.toLocaleString('pt-BR')}).`);
     const precoPedido = Number(i.pedido_preco);
     const esperado = Math.round(qtdRecebida * precoPedido);
-    const valor = Number(i.valor_produto_centavos);
+    const bruto = Number(i.valor_produto_centavos);
+    const valor = Math.round(bruto * parteLiquida);
     const tolerancia = Math.max(1, Math.abs(esperado) * 0.005);
-    if (Math.abs(valor - esperado) > tolerancia)
-      out.push(`${rotulo} valor da nota (${reais(valor)}) diferente do pedido (${reais(esperado)} para ${qtdRecebida.toLocaleString('pt-BR')} unid. a ${reais(precoPedido)}).`);
+    if (Math.abs(valor - esperado) > tolerancia) {
+      const daNota = desconto ? `${reais(valor)} líquido: bruto ${reais(bruto)} menos ${reais(bruto - valor)} de desconto` : reais(valor);
+      out.push(`${rotulo} valor da nota (${daNota}) diferente do pedido (${reais(esperado)} para ${qtdRecebida.toLocaleString('pt-BR')} unid. a ${reais(precoPedido)}).`);
+    }
   }
   return out;
 }
@@ -1262,9 +1270,17 @@ export function rotasNotas(banco: Banco) {
       return { nota: await detalharNota(banco, empresaId, notaId) };
     });
 
-    // Aplica a mesma apropriação a vários itens (ex.: todos os itens sem categoria).
+    // Aplica a mesma apropriação a vários itens: categoria e centro de custo (ex.: nos itens sem categoria) e, em todos
+    // os itens, a obra e o estoque de recebimento.
     const corpoPostNotasApropriar = z
-    .object({ planoContaId: z.string().uuid('Escolha a categoria.'), centroCustoId: uuidOpc, veiculoId: uuidOpc, somenteSemCategoria: z.boolean().optional().default(true) });
+    .object({
+      planoContaId: z.union([z.string().uuid('Escolha a categoria.'), z.literal('')]).nullable().optional().transform((v) => v || null),
+      centroCustoId: uuidOpc,
+      veiculoId: uuidOpc,
+      obraId: uuidOpc,
+      obraEstoqueId: uuidOpc,
+      somenteSemCategoria: z.boolean().optional().default(true),
+    });
     app.post<{ Params: { id: string } }>('/notas/:id/apropriar', { schema: { body: corpoPostNotasApropriar } }, async (req) => {
       const d = corpoPostNotasApropriar
         .parse(req.body);
@@ -1272,11 +1288,32 @@ export function rotasNotas(banco: Banco) {
       await emTransacao(banco, async (c) => {
         const n = await exigirRascunho(c, empresaId, req.params.id);
         await validarApropriacao(c, empresaId, n.direcao === 'saida' ? 'receita' : 'despesa', d);
-        await c.query(
-          `UPDATE notas_itens SET plano_conta_id = $2, centro_custo_id = $3, veiculo_id = coalesce($4, veiculo_id), sugestao = NULL, regra_id = NULL
-            WHERE nota_id = $1 AND (NOT $5 OR plano_conta_id IS NULL)`,
-          [n.id, d.planoContaId, d.centroCustoId, d.veiculoId, d.somenteSemCategoria],
-        );
+        if (!d.planoContaId && !d.centroCustoId && !d.obraId) throw new ErroHttp(400, 'Escolha a categoria, o centro de custo ou a obra para aplicar.');
+        if (d.planoContaId) {
+          await c.query(
+            `UPDATE notas_itens SET plano_conta_id = $2, centro_custo_id = $3, veiculo_id = coalesce($4, veiculo_id), sugestao = NULL, regra_id = NULL
+              WHERE nota_id = $1 AND (NOT $5 OR plano_conta_id IS NULL)`,
+            [n.id, d.planoContaId, d.centroCustoId, d.veiculoId, d.somenteSemCategoria],
+          );
+        } else if (d.centroCustoId) {
+          await c.query('UPDATE notas_itens SET centro_custo_id = $2 WHERE nota_id = $1', [n.id, d.centroCustoId]);
+        }
+        if (d.obraId) {
+          if (n.direcao !== 'entrada') throw new ErroHttp(400, 'Só notas de compra têm apropriação de estoque.');
+          await validarApropriacaoObra(c, empresaId, d.obraId, null, null);
+          if (d.obraEstoqueId) {
+            const est = (await c.query('SELECT obra_id FROM obra_estoques WHERE id = $1 AND empresa_id = $2 AND ativo', [d.obraEstoqueId, empresaId])).rows[0];
+            if (!est) throw new ErroHttp(400, 'Estoque não encontrado ou inativo.');
+            if (est.obra_id && est.obra_id !== d.obraId) throw new ErroHttp(400, 'Este estoque é de outra obra.');
+          }
+          // Insumo e etapa já escolhidos continuam só se forem da mesma obra.
+          await c.query(
+            `UPDATE notas_itens SET obra_item_id = CASE WHEN obra_id = $2 THEN obra_item_id END,
+                    eap_no_id = CASE WHEN obra_id = $2 THEN eap_no_id END, obra_id = $2, obra_estoque_id = $3
+              WHERE nota_id = $1`,
+            [n.id, d.obraId, d.obraEstoqueId ?? null],
+          );
+        }
       });
       return { nota: await detalharNota(banco, empresaId, req.params.id) };
     });
