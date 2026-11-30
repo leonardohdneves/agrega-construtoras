@@ -130,7 +130,7 @@ const indentoEapSol = (codigo: string) => codigo.split('.').length - 1;
 type InsumoPlanilha = { id: string; codigo: string; descricao: string; unidade: string; unidadesCompra: { unidade: string; fator: number }[] };
 type NoEapLista = { id: string; nivel: string; codigo: string; descricao: string };
 /** Insumo escolhido direto na planilha da obra, ainda não gravado na solicitação. */
-type NovoItem = { chave: string; obraItemId: string; eapNoId: string | null; codigo: string; descricao: string; unidade: string; eapCodigo: string | null; quantidade: number; dataNecessaria: string | null; unidadeCompra: string | null; fatorCompra: number | null };
+type NovoItem = { chave: string; obraItemId: string; eapNoId: string | null; codigo: string; descricao: string; unidade: string; eapCodigo: string | null; quantidade: number; dataNecessaria: string | null; unidadeCompra: string | null; fatorCompra: number | null; observacao: string | null };
 
 function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?: Solicitacao; aoSalvar: (s: Solicitacao) => void; aoCancelar?: () => void; aoSujar?: (sujo: boolean) => void }) {
   const [obras, setObras] = useState<ObraLista[]>([]);
@@ -157,8 +157,8 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
       .then((r) => setEstoqueObra(r.itens))
       .catch(() => setEstoqueObra([]));
   }, [f.obraId]);
-  const [add, setAdd] = useState({ obraItemId: '', dataNecessaria: '', unidade: '' });
-  // Apropriação do insumo escolhido: uma linha por nó da EAP, cada uma com a sua quantidade.
+  const [add, setAdd] = useState({ obraItemId: '', dataNecessaria: '', unidade: '', observacao: '' });
+// Apropriação do insumo escolhido: uma linha por nó da EAP, cada uma com a sua quantidade.
   const [linhas, setLinhas] = useState<{ eapNoId: string; quantidade: string }[]>([{ eapNoId: '', quantidade: '' }]);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -172,7 +172,7 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
   // Ao escolher a obra: nível de apropriação, insumos da planilha, nós da EAP desse nível e necessidades pendentes.
   useEffect(() => {
     setNovos([]);
-    setAdd({ obraItemId: '', dataNecessaria: '', unidade: '' });
+    setAdd({ obraItemId: '', dataNecessaria: '', unidade: '', observacao: '' });
     setLinhas([{ eapNoId: '', quantidade: '' }]);
     if (!f.obraId) {
       setNecessidades(null);
@@ -270,10 +270,11 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
         dataNecessaria: add.dataNecessaria || null,
         unidadeCompra: compra?.unidade ?? null,
         fatorCompra: compra?.fator ?? null,
+        observacao: add.observacao.trim() || null,
       });
     }
     setNovos([...novos, ...incluidos]);
-    setAdd({ obraItemId: '', dataNecessaria: '', unidade: '' });
+    setAdd({ obraItemId: '', dataNecessaria: '', unidade: '', observacao: '' });
     setLinhas([{ eapNoId: '', quantidade: '' }]);
   }
 
@@ -294,7 +295,7 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
         observacao: f.observacao || null,
         itens: [
           ...[...marcadas].map((necessidadeId) => ({ necessidadeId, observacao: null, ...(qtdEditada[necessidadeId] !== undefined ? { quantidade: qtdEditada[necessidadeId] } : {}) })),
-          ...novos.map((n) => ({ obraItemId: n.obraItemId, eapNoId: n.eapNoId, quantidade: n.quantidade, unidade: n.unidadeCompra, dataNecessaria: n.dataNecessaria, observacao: null })),
+          ...novos.map((n) => ({ obraItemId: n.obraItemId, eapNoId: n.eapNoId, quantidade: n.quantidade, unidade: n.unidadeCompra, dataNecessaria: n.dataNecessaria, observacao: n.observacao })),
         ],
       };
       const r = inicial
@@ -340,7 +341,7 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
               label="Insumo"
               opcoes={insumos.map((i) => ({ id: i.id, rotulo: `${i.codigo} · ${i.descricao}` }))}
               valor={add.obraItemId}
-              onChange={(v) => setAdd({ ...add, obraItemId: v, unidade: '' })}
+              onChange={(v) => setAdd({ ...add, obraItemId: v, unidade: '', observacao: '' })}
               vazio="Escolha o insumo"
               resultadosVisiveis
             />
@@ -362,6 +363,12 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
               <label htmlFor="sol-dn">Precisa até (insumo)</label>
               <input id="sol-dn" type="date" value={add.dataNecessaria} onChange={(e) => setAdd({ ...add, dataNecessaria: e.target.value })} />
             </div>
+            {add.obraItemId && (
+              <div className="campo" style={{ gridColumn: '1 / -1' }}>
+                <label htmlFor="sol-obs-linha">Observação deste insumo</label>
+                <input id="sol-obs-linha" maxLength={200} value={add.observacao} onChange={(e) => setAdd({ ...add, observacao: e.target.value })} placeholder="Ex.: cabo azul, bitola, onde será usado" />
+              </div>
+            )}
             {add.obraItemId && (() => {
               const e = estoqueObra.find((x) => x.obraItemId === add.obraItemId);
               return (
@@ -462,7 +469,7 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
             {novos.map((n) => (
               <tr key={n.chave}>
                 <td className="mono small">{n.eapCodigo ?? '—'}</td>
-                <td>{n.descricao}<div className="small muted mono">{n.codigo}</div></td>
+                <td>{n.descricao}<div className="small muted mono">{n.codigo}</div>{n.observacao && <div className="small">{n.observacao}</div>}</td>
                 <td>{unidadeTexto(n.unidadeCompra ?? n.unidade)}</td>
                 <td className="num">{qtd(n.quantidade, n.unidadeCompra ?? n.unidade)}{n.fatorCompra ? <div className="small muted">= {qtd(n.quantidade * n.fatorCompra, n.unidade)}</div> : null}</td>
                 <td>{n.dataNecessaria ? formatarData(n.dataNecessaria) : '—'}</td>
