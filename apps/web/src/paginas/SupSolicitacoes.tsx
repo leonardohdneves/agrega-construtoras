@@ -333,8 +333,9 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
       {f.obraId && necessidades === null && <p className="muted small">Carregando insumos…</p>}
       {f.obraId && necessidades !== null && (
         <>
-          <div className="campos editor-linha">
+          <div className={add.obraItemId ? 'linha-insumo com-unidade' : 'linha-insumo'}>
             <SeletorBusca
+              emLinha
               id="sol-ins"
               label="Insumo"
               opcoes={insumos.map((i) => ({ id: i.id, rotulo: `${i.codigo} · ${i.descricao}` }))}
@@ -357,19 +358,19 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
                 </div>
               );
             })()}
+            <div className="campo">
+              <label htmlFor="sol-dn">Precisa até (insumo)</label>
+              <input id="sol-dn" type="date" value={add.dataNecessaria} onChange={(e) => setAdd({ ...add, dataNecessaria: e.target.value })} />
+            </div>
             {add.obraItemId && (() => {
               const e = estoqueObra.find((x) => x.obraItemId === add.obraItemId);
               return (
-                <p className="small muted" style={{ flexBasis: '100%', margin: '0 0 8px' }}>
+                <p className="small muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
                   {e ? `Em estoque: ${e.saldo.toLocaleString('pt-BR')} ${e.unidade}` : 'Sem estoque deste insumo nesta obra.'}
                   {e && e.apropriacoes.length > 0 && ` · por etapa: ${e.apropriacoes.map((x) => `${x.eapCodigo} ${x.quantidade.toLocaleString('pt-BR')}`).join(' · ')}`}
                 </p>
               );
             })()}
-            <div className="campo">
-              <label htmlFor="sol-dn">Precisa até (insumo)</label>
-              <input id="sol-dn" type="date" value={add.dataNecessaria} onChange={(e) => setAdd({ ...add, dataNecessaria: e.target.value })} />
-            </div>
           </div>
           {add.obraItemId && linhas.map((l, k) => {
             const nesta = estoqueObra.find((x) => x.obraItemId === add.obraItemId)?.apropriacoes.find((x) => x.eapNoId === l.eapNoId);

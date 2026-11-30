@@ -515,6 +515,17 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
 .editor-itens { display: flex; flex-direction: column; gap: 10px; }
 .editor-linha { grid-template-columns: minmax(180px, 1.4fr) minmax(200px, 2fr) 180px minmax(150px, 1fr) auto; align-items: end; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
 @media (max-width: 760px) { .editor-linha { grid-template-columns: 1fr 1fr; } .editor-linha .campo:nth-child(2) { grid-column: 1 / -1; } }
+/* Solicitação de compra: busca, insumo, unidade e data na mesma linha; a data é o campo mais estreito. */
+.linha-insumo { display: grid; gap: 14px; grid-template-columns: minmax(0, 1fr) 170px; align-items: start; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.linha-insumo.com-unidade { grid-template-columns: minmax(0, 1fr) 200px 170px; }
+.campo.em-linha { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); align-content: start; column-gap: 14px; }
+.campo.em-linha > * { grid-column: 1 / -1; }
+.campo.em-linha > input { grid-column: 1; }
+.campo.em-linha > select { grid-column: 2; }
+@media (max-width: 760px) {
+  .linha-insumo, .linha-insumo.com-unidade, .campo.em-linha { grid-template-columns: minmax(0, 1fr); }
+  .campo.em-linha > select { grid-column: 1; }
+}
 .com-sufixo { display: flex; gap: 6px; align-items: center; }
 .com-sufixo input { flex: 1; min-width: 0; }
 .com-sufixo select { width: auto; flex: none; }

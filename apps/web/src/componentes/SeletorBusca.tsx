@@ -16,6 +16,7 @@ export function SeletorBusca({
   style,
   resultadosVisiveis,
   listaCompleta,
+  emLinha,
   children,
 }: {
   id: string;
@@ -33,6 +34,8 @@ export function SeletorBusca({
   resultadosVisiveis?: boolean;
   /** Mostra todas as opções numa lista rolável, com o texto inteiro quebrado em linhas (no lugar do menu suspenso). */
   listaCompleta?: boolean;
+  /** Busca e lista suspensa lado a lado, em vez de empilhadas (tela larga). */
+  emLinha?: boolean;
   children?: ReactNode;
 }) {
   const [busca, setBusca] = useState('');
@@ -42,7 +45,7 @@ export function SeletorBusca({
   // Busca ao vivo: com lista completa, só mostra os resultados enquanto digita (sem repetir todas as opções).
   const resultados = opcoes.filter(casa);
   return (
-    <div className="campo" style={style}>
+    <div className={emLinha ? 'campo em-linha' : 'campo'} style={style}>
       {!semRotulo && <label htmlFor={id}>{label}</label>}
       <input
         type="search"
