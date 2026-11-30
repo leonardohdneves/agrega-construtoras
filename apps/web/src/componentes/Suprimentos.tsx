@@ -53,6 +53,8 @@ export type SolicitacaoResumo = {
 /** `precoUnitario` está na unidade do pedido; `unidadeCotada`/`precoCotado` guardam o que o fornecedor cotou, quando foi outra unidade. */
 export type OfertaCotacao = { cotacaoFornecedorId: string; precoUnitario: number; total: number; unidadeCotada?: string | null; precoCotado?: number | null };
 export type ItemCotacao = ItemEap & {
+  /** Quilos por unidade de compra do insumo (chaves minúsculas), e se o orçamento do insumo é em Kg. */
+  fatoresKg?: Record<string, number>; orcamentoKg?: boolean;
   id: string; solicitacaoItemId: string | null; necessidadeId: string | null; obraItemId: string | null; codigo: string | null; descricao: string; unidade: string; quantidade: number; ofertas: OfertaCotacao[]; menorPrecoId: string | null; vencedorId: string | null;
   justificativa: string | null; foraDoMenor: boolean; totalVencedor: number | null; economiaMaior: number | null; economiaMedia: number | null;
 };

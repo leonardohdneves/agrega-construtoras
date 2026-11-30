@@ -351,45 +351,48 @@ async function gravarItensSolicitacao(c: Cliente, empresaId: string, solicitacao
 
 // ---------------------------------------------------------------- cotações e mapa
 
-/** Quilos por unidade cotada, para as unidades de massa que a conversão conhece. */
-const KG_POR_UNIDADE: Record<string, number> = { kg: 1, t: 1000, tonelada: 1000 };
-
 /**
- * Preço cotado em kg ou t, convertido para a unidade do pedido (ex.: barra). Usa o fator "kg" do insumo da obra
- * (quantas unidades do pedido cabem em 1 kg). Sem o fator, recusa e diz onde cadastrar.
+ * Quilos por unidade de compra do insumo. O orçamento é em Kg e o cadastro guarda, em cada unidade de compra, quantos
+ * Kg cabem nela (ex.: "Barra = 11,56 Kg"). Procura primeiro no insumo da obra; depois nas tabelas de insumos da empresa
+ * com o mesmo código (com unidade de orçamento Kg). Kg e t já são conhecidos (1 e 1000).
  */
-async function precoNaUnidadeDoPedido(c: Cliente, empresaId: string, item: Record<string, any>, cotadaEm: string, precoCotado: number): Promise<number> {
-  const kg = KG_POR_UNIDADE[cotadaEm.toLowerCase()];
-  if (!kg) throw new ErroHttp(400, `${item.descricao}: não há conversão de "${cotadaEm}" para ${item.unidade}. Cote em ${item.unidade}, em kg ou em t.`);
-  const unidadesPorKg = await unidadesDoPedidoPorKg(c, empresaId, item);
-  return precoCotado / (unidadesPorKg * kg);
-}
-
-/**
- * Quantas unidades do pedido cabem em 1 kg. Procura, nesta ordem: o insumo da obra; o insumo de mesmo código nas
- * tabelas da empresa (a de origem primeiro). Só recusa se nenhum dos cadastros tiver o kg.
- */
-async function unidadesDoPedidoPorKg(c: Cliente, empresaId: string, item: Record<string, any>): Promise<number> {
-  if (String(item.unidade).toLowerCase() === 'kg') return 1;
-  if (item.obra_item_id) {
-    const naObra = (await c.query("SELECT fator FROM obra_insumo_unidades WHERE obra_item_id = $1 AND lower(unidade) = 'kg'", [item.obra_item_id])).rows[0];
-    if (naObra) return Number(naObra.fator);
-  }
-  const oi = item.obra_item_id ? (await c.query('SELECT codigo, origem_tabela_id FROM obra_itens WHERE id = $1', [item.obra_item_id])).rows[0] : null;
-  if (oi?.codigo) {
-    const nasTabelas = (
+async function kgPorUnidade(c: Cliente, empresaId: string, obraItemId: string | null): Promise<{ orcamento: string; kg: Map<string, number> }> {
+  const kg = new Map<string, number>([['kg', 1], ['t', 1000], ['tonelada', 1000]]);
+  const oi = obraItemId ? (await c.query('SELECT codigo, unidade, origem_tabela_id FROM obra_itens WHERE id = $1', [obraItemId])).rows[0] : null;
+  if (!oi) return { orcamento: '', kg };
+  if (oi.codigo) {
+    // Ordem crescente de prioridade: a tabela de origem fica por último e prevalece.
+    const tabelas = (
       await c.query(
-        `SELECT ru.fator FROM ref_insumo_unidades ru
+        `SELECT ru.unidade, ru.fator FROM ref_insumo_unidades ru
            JOIN ref_itens ri ON ri.id = ru.item_id JOIN ref_tabelas rt ON rt.id = ri.tabela_id
-          WHERE rt.empresa_id = $1 AND ri.tipo = 'insumo' AND lower(ri.codigo) = lower($2) AND lower(ru.unidade) = 'kg'
-          ORDER BY (rt.id = $3) DESC, rt.criado_em DESC LIMIT 1`,
+          WHERE rt.empresa_id = $1 AND ri.tipo = 'insumo' AND lower(ri.codigo) = lower($2) AND lower(ri.unidade) = 'kg'
+          ORDER BY (rt.id = $3) ASC, rt.criado_em ASC`,
         [empresaId, oi.codigo, oi.origem_tabela_id ?? null],
       )
-    ).rows[0];
-    if (nasTabelas) return Number(nasTabelas.fator);
+    ).rows;
+    for (const r of tabelas) kg.set(String(r.unidade).toLowerCase(), Number(r.fator));
   }
-  throw new ErroHttp(400, `Falta a unidade kg para "${item.descricao}", no insumo da obra e nas tabelas de insumos. Em Engenharia › Obra › Insumos › Editar, cadastre kg com quantos ${item.unidade} cabem em 1 kg.`);
+  const naObra = (await c.query('SELECT unidade, fator FROM obra_insumo_unidades WHERE obra_item_id = $1', [obraItemId])).rows;
+  for (const r of naObra) kg.set(String(r.unidade).toLowerCase(), Number(r.fator));
+  return { orcamento: String(oi.unidade).toLowerCase(), kg };
 }
+
+/**
+ * Preço cotado em outra unidade, convertido para a unidade do pedido: preço × kg da unidade do pedido ÷ kg da unidade
+ * cotada. Exige o orçamento em Kg e o cadastro das duas unidades; sem elas, recusa e diz onde cadastrar.
+ */
+async function precoNaUnidadeDoPedido(c: Cliente, empresaId: string, item: Record<string, any>, cotadaEm: string, precoCotado: number): Promise<number> {
+  const { orcamento, kg } = await kgPorUnidade(c, empresaId, item.obra_item_id);
+  if (orcamento !== 'kg') throw new ErroHttp(400, `${item.descricao}: a conversão usa o Kg como unidade do orçamento; este insumo está orçado em ${orcamento || item.unidade}.`);
+  const falta = (nome: string) => new ErroHttp(400, `Falta a unidade ${nome} no cadastro de "${item.descricao}". Em Engenharia › Obra › Insumos › Editar, informe quantos Kg cabem em 1 ${nome}.`);
+  const deKg = kg.get(cotadaEm.toLowerCase());
+  if (deKg === undefined) throw falta(cotadaEm);
+  const paraKg = kg.get(String(item.unidade).toLowerCase());
+  if (paraKg === undefined) throw falta(String(item.unidade));
+  return (precoCotado * paraKg) / deKg;
+}
+
 
 async function detalharCotacao(c: Cliente, empresaId: string, id: string) {
   if (!UUID.test(id)) throw naoEncontrado('Cotação');
@@ -437,6 +440,12 @@ async function detalharCotacao(c: Cliente, empresaId: string, id: string) {
     });
   }
 
+  // Fatores em kg de cada item (para a tela converter o preço ao digitar). Vazio quando o orçamento não é em Kg.
+  const kgDoItem = new Map<string, { kg: Record<string, number>; orcamentoKg: boolean }>();
+  for (const i of itens) {
+    const k = await kgPorUnidade(c, empresaId, i.obra_item_id as string | null);
+    kgDoItem.set(i.id as string, { kg: Object.fromEntries(k.kg), orcamentoKg: k.orcamento === 'kg' });
+  }
   const linhas = itens.map((i) => {
     const q = Number(i.quantidade);
     const ofertas = fornecedores
@@ -470,6 +479,8 @@ async function detalharCotacao(c: Cliente, empresaId: string, id: string) {
       totalVencedor: venc ? Math.round(venc.centavos * q) / 100 : null,
       economiaMaior: venc && maior ? Math.round((maior.centavos - venc.centavos) * q) / 100 : null,
       economiaMedia: venc && media !== null ? Math.round((media - venc.centavos) * q) / 100 : null,
+      fatoresKg: kgDoItem.get(i.id as string)?.kg ?? {},
+      orcamentoKg: kgDoItem.get(i.id as string)?.orcamentoKg ?? false,
     };
   });
 
