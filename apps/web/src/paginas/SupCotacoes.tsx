@@ -462,6 +462,7 @@ export function CotacaoDetalhe() {
   const { id } = useParams();
   const navegar = useNavigate();
   const { fornecedores: todos } = useCadastrosCompra();
+  const { usuario } = useSessao();
   const [c, setC] = useState<Cotacao | null>(null);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
@@ -831,6 +832,23 @@ export function CotacaoDetalhe() {
           <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar(() => api(`/sup/cotacoes/${c.id}/cancelar`, { metodo: 'POST' }), 'Cotação cancelada.')}>
             Cancelar cotação
           </button>
+        </div>
+      )}
+
+      {c.status === 'concluida' && (usuario?.perfil === 'dono' || usuario?.perfil === 'gestor') && (
+        <div className="acoes nao-imprimir">
+          <button
+            className="btn btn-secundario"
+            type="button"
+            disabled={ocupado}
+            onClick={() => {
+              if (!window.confirm('Reabrir a cotação? Os pedidos gerados desta cotação serão cancelados, se ainda não houve recebimento nem nota. Depois você pode decidir de novo e concluir.')) return;
+              executar(() => api(`/sup/cotacoes/${c.id}/reabrir`, { metodo: 'POST' }), 'Cotação reaberta. Os pedidos anteriores foram cancelados.');
+            }}
+          >
+            Reabrir cotação
+          </button>
+          <span className="small muted">Só se nenhum pedido tiver recebimento ou nota lançada.</span>
         </div>
       )}
 

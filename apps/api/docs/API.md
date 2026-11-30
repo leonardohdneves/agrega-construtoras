@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 429 rotas, 10 públicas, 4 do legado da concreteira.
+Total: 430 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -230,7 +230,7 @@ Total: 429 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Suprimentos
 
-87 rotas.
+88 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -265,6 +265,7 @@ Total: 429 rotas, 10 públicas, 4 do legado da concreteira.
 | `POST /api/sup/cotacoes/{id}/leitura-ia` |  | Dono, Gestor, Comprador, Administrativo |  | `arquivo`*, `tipo`* |
 | `PUT /api/sup/cotacoes/{id}/vencedores` |  | Dono, Gestor, Comprador, Administrativo |  | `menorPreco`, `fornecedorIds`, `fornecedorId`, `itens`, `justificativa` |
 | `POST /api/sup/cotacoes/{id}/concluir` | Conclui o mapa: um pedido (rascunho) para cada fornecedor vencedor. | Dono, Gestor, Comprador, Administrativo |  |  |
+| `POST /api/sup/cotacoes/{id}/reabrir` |  | Dono, Gestor |  |  |
 | `POST /api/sup/cotacoes/{id}/cancelar` |  | Dono, Gestor, Comprador, Administrativo |  |  |
 | `GET /api/sup/pedidos` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo, Almoxarife |  |  |
 | `GET /api/sup/pedidos/{id}` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo, Almoxarife |  |  |
