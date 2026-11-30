@@ -498,6 +498,14 @@ export function completarLeitura(n: NotaLida): NotaLida {
   const soma = n.itens.reduce((s, i) => s + i.valor, 0);
   const acrescimos = t.frete + t.seguro + t.outras + t.ipi + t.icmsSt;
   const tol = Math.max(1, n.itens.length);
+  // Itens já líquidos do desconto (somam o total da nota sem subtrair o desconto): o desconto já está nos valores,
+  // então não se subtrai de novo. Sem isso a nota fica com o desconto duas vezes.
+  if (n.itens.length && t.total !== null && t.desconto > 0 && Math.abs(soma + acrescimos - t.total) <= tol) {
+    n.avisos.push(
+      `Os itens (${reais(soma)}) já são o total da nota: o desconto de ${reais(t.desconto)} já está nos valores dos itens e não foi subtraído de novo.`,
+    );
+    t.desconto = 0;
+  }
   if (n.itens.length && t.total !== null && Math.abs(soma + acrescimos - t.desconto - t.total) > tol) {
     // Itens + acréscimos − descontos não dão o total da nota.
     const diferenca = soma + acrescimos - t.desconto - t.total;
