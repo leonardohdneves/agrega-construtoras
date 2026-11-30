@@ -40,8 +40,8 @@ test('proposta: descarta id fora da cotação, preço inválido e duplicado; avi
   });
   const r = await lerPropostaComIa(Buffer.from('pdf-falso-para-teste-de-tamanho'), 'application/pdf', itens);
   assert.deepEqual(r.precos, [
-    { itemId: itens[0].id, precoUnitario: 32.5 },
-    { itemId: itens[1].id, precoUnitario: 80.1 },
+    { itemId: itens[0].id, precoUnitario: 32.5, descontoPercentual: null, unidade: null },
+    { itemId: itens[1].id, precoUnitario: 80.1, descontoPercentual: null, unidade: null },
   ]);
   assert.equal(r.prazoEntregaDias, 7);
   assert.equal(r.condicaoPagamento, '28/42 dias boleto');
