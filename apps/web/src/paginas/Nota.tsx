@@ -912,6 +912,8 @@ function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
   async function confirmar(e: FormEvent) {
     e.preventDefault();
     if (!nota) return;
+    // Itens de obra que ficariam fora do estoque: lançar assim só com a confirmação de quem confere.
+    if (nota.estoqueAvisos?.length && !window.confirm(`Atenção: a nota tem itens que não vão entrar no estoque.\n\n${nota.estoqueAvisos.join('\n')}\n\nLançar mesmo assim?`)) return;
     const ok = await executar(
       () =>
         api(`/fin/notas/${id}/confirmar`, {
