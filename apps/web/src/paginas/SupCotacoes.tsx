@@ -206,9 +206,23 @@ function LeituraProposta({ cotacaoId, aoLer }: { cotacaoId: string; aoLer: (r: R
 
 // ---------- Lançar a resposta de um fornecedor ----------
 function FormResposta({ cotacao, f, aoSalvar, aoFechar }: { cotacao: Cotacao; f: FornecedorCotacao; aoSalvar: (c: Cotacao) => void; aoFechar: () => void }) {
+  // Preço e unidade como o fornecedor cotou. Se foi outra unidade, o preço da cotação é a conversão para a unidade do pedido.
   const [precos, setPrecos] = useState<Record<string, string>>(() =>
-    Object.fromEntries(cotacao.itens.map((i) => [i.id, campoNumero(i.ofertas.find((o) => o.cotacaoFornecedorId === f.id)?.precoUnitario ?? null, 4)])),
+    Object.fromEntries(
+      cotacao.itens.map((i) => {
+        const o = i.ofertas.find((x) => x.cotacaoFornecedorId === f.id);
+        return [i.id, campoNumero(o ? (o.unidadeCotada ? o.precoCotado : o.precoUnitario) ?? null : null, 4)];
+      }),
+    ),
   );
+  const [unidades, setUnidades] = useState<Record<string, string>>(() =>
+    Object.fromEntries(cotacao.itens.map((i) => [i.id, i.ofertas.find((x) => x.cotacaoFornecedorId === f.id)?.unidadeCotada ?? i.unidade])),
+  );
+  // Unidades em que o fornecedor pode cotar: a do pedido e as de massa (kg e t).
+  const opcoesUnidade = (unidadePedido: string) => {
+    const lista = [unidadePedido, 'kg', 't'];
+    return lista.filter((u, n) => lista.findIndex((x) => x.toLowerCase() === u.toLowerCase()) === n);
+  };
   const [d, setD] = useState({
     prazo: f.prazoEntregaDias === null ? '' : String(f.prazoEntregaDias),
     condicao: f.condicaoPagamento ?? '',
@@ -228,7 +242,8 @@ function FormResposta({ cotacao, f, aoSalvar, aoFechar }: { cotacao: Cotacao; f:
         const t = (precos[i.id] ?? '').trim();
         const v = t ? lerNumero(t) : null;
         if (t && (v === null || v < 0)) throw new Error(`${i.descricao}: preço inválido.`);
-        return { itemId: i.id, precoUnitario: v };
+        const unidade = unidades[i.id] ?? i.unidade;
+        return { itemId: i.id, precoUnitario: v, unidade: unidade.toLowerCase() === i.unidade.toLowerCase() ? null : unidade };
       });
       setOcupado(true);
       const r = await api<{ cotacao: Cotacao }>(`/sup/cotacoes/${cotacao.id}/respostas/${f.id}`, {
@@ -286,7 +301,13 @@ function FormResposta({ cotacao, f, aoSalvar, aoFechar }: { cotacao: Cotacao; f:
                 <td className="mono" style={{ textAlign: 'right' }}>{qtd(i.quantidade, i.unidade)}</td>
                 <td>
                   <input aria-label={`Preço de ${i.descricao}`} className="mono" inputMode="decimal" style={{ maxWidth: 140 }} value={precos[i.id] ?? ''} onChange={(e) => setPrecos({ ...precos, [i.id]: e.target.value })} />
-                  <span className="small muted"> / {i.unidade === 'm3' ? 'm³' : i.unidade}</span>
+                  <span className="small muted"> / </span>
+                  <select aria-label={`Unidade cotada de ${i.descricao}`} value={unidades[i.id] ?? i.unidade} onChange={(e) => setUnidades({ ...unidades, [i.id]: e.target.value })} style={{ maxWidth: 90 }}>
+                    {opcoesUnidade(i.unidade).map((u) => <option key={u} value={u}>{u === 'm3' ? 'm³' : u}</option>)}
+                  </select>
+                  {(unidades[i.id] ?? i.unidade).toLowerCase() !== i.unidade.toLowerCase() && (
+                    <span className="small muted" style={{ display: 'block' }}>Será convertido para {i.unidade} pelo cadastro do insumo.</span>
+                  )}
                 </td>
                 <td className="mono" style={{ textAlign: 'right' }}>{v ? formatarMoeda(v * i.quantidade) : '—'}</td>
               </tr>
