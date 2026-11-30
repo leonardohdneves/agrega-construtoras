@@ -705,6 +705,8 @@ export type NotaFiscal = {
   conferidoEm: string | null;
   lancamento: { id: string; status: string; parcelas: number; pagas: number } | null;
   pendencias: string[];
+  /** Itens de obra que não entram (ou não entraram) no estoque, com o motivo. */
+  estoqueAvisos?: string[];
   itens: ItemNota[];
   duplicatas: { id: string; numero: string | null; vencimento: string; valor: number }[];
 };

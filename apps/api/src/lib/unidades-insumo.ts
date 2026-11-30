@@ -33,6 +33,27 @@ export function fatorEntrada(unidadeNota: string | null, unidadeBase: string, fa
   return fatorMapeado && fatorMapeado > 0 ? fatorMapeado : 1;
 }
 
+/** Grafias da mesma unidade que aparecem nas notas (ex.: "BR" é barra, "TON" é tonelada). */
+const APELIDOS: Record<string, string> = {
+  br: 'barra', bar: 'barra', brr: 'barra', barras: 'barra',
+  to: 't', ton: 't', tonelada: 't', toneladas: 't',
+  und: 'un', unid: 'un', unidade: 'un', 'pç': 'un', pc: 'un', 'peça': 'un',
+  'm²': 'm2', 'm³': 'm3', sc: 'saco', kgs: 'kg', mt: 'm', mts: 'm', lt: 'l', lts: 'l',
+};
+export const unidadeCanonica = (u: string) => APELIDOS[chave(u)] ?? chave(u);
+
+/**
+ * Fator da unidade informada para a unidade base: 1 se for a própria base; o fator cadastrado (aceitando outra grafia
+ * da mesma unidade); tonelada para base em kg. null = não há como converter.
+ */
+export function fatorParaBase(unidade: string | null, base: string, cadastro: { unidade: string; fator: number | string }[]): number | null {
+  if (!unidade || unidadeCanonica(unidade) === unidadeCanonica(base)) return 1;
+  const achada = cadastro.find((u) => chave(u.unidade) === chave(unidade)) ?? cadastro.find((u) => unidadeCanonica(u.unidade) === unidadeCanonica(unidade));
+  if (achada && Number(achada.fator) > 0) return Number(achada.fator);
+  if (unidadeCanonica(unidade) === 't' && unidadeCanonica(base) === 'kg') return 1000;
+  return null;
+}
+
 /** Preço unitário na unidade base a partir do valor total de uma linha de nota. */
 export function precoBaseDaCompra(valorCentavos: number, quantidade: number, fator: number): number {
   return Math.round(valorCentavos / (quantidade * fator));
