@@ -218,6 +218,17 @@ function FormResposta({ cotacao, f, aoSalvar, aoFechar }: { cotacao: Cotacao; f:
   const [unidades, setUnidades] = useState<Record<string, string>>(() =>
     Object.fromEntries(cotacao.itens.map((i) => [i.id, i.ofertas.find((x) => x.cotacaoFornecedorId === f.id)?.unidadeCotada ?? i.unidade])),
   );
+  // Preço do item na unidade do pedido, ao vivo: preço × kg da unidade do pedido ÷ kg da unidade cotada.
+  // 'sem-fator' quando o insumo não tem o kg da unidade cotada (ou não está orçado em Kg).
+  const precoNoPedido = (i: Cotacao['itens'][number], valor: number | null): number | null | 'sem-fator' => {
+    if (valor === null) return null;
+    const cotada = (unidades[i.id] ?? i.unidade).toLowerCase();
+    if (cotada === i.unidade.toLowerCase()) return valor;
+    const de = i.fatoresKg?.[cotada];
+    const para = i.fatoresKg?.[i.unidade.toLowerCase()];
+    if (!i.orcamentoKg || !de || !para) return 'sem-fator';
+    return (valor * para) / de;
+  };
   // Unidades em que o fornecedor pode cotar: a do pedido e as de massa (kg e t).
   const opcoesUnidade = (unidadePedido: string) => {
     const lista = [unidadePedido, 'kg', 't'];
@@ -233,6 +244,19 @@ function FormResposta({ cotacao, f, aoSalvar, aoFechar }: { cotacao: Cotacao; f:
   });
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // Totalizador da proposta: itens convertidos, desconto e frete (o desconto é em reais sobre o total dos itens).
+  const totalDosItens = (() => {
+    let subtotal = 0;
+    let semFator = 0;
+    for (const i of cotacao.itens) {
+      const r = precoNoPedido(i, lerNumero(precos[i.id] ?? ''));
+      if (r === 'sem-fator') semFator++;
+      else if (typeof r === 'number') subtotal += r * i.quantidade;
+    }
+    const desconto = lerNumero(d.desconto) ?? 0;
+    const frete = lerNumero(d.frete) ?? 0;
+    return { subtotal, desconto, frete, total: subtotal - desconto + frete, semFator };
+  })();
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
@@ -295,6 +319,8 @@ function FormResposta({ cotacao, f, aoSalvar, aoFechar }: { cotacao: Cotacao; f:
         <tbody>
           {cotacao.itens.map((i) => {
             const v = lerNumero(precos[i.id] ?? '');
+            const r = precoNoPedido(i, v);
+            const mudou = (unidades[i.id] ?? i.unidade).toLowerCase() !== i.unidade.toLowerCase();
             return (
               <tr key={i.id}>
                 <td>{i.descricao}</td>
@@ -305,16 +331,32 @@ function FormResposta({ cotacao, f, aoSalvar, aoFechar }: { cotacao: Cotacao; f:
                   <select aria-label={`Unidade cotada de ${i.descricao}`} value={unidades[i.id] ?? i.unidade} onChange={(e) => setUnidades({ ...unidades, [i.id]: e.target.value })} style={{ maxWidth: 90 }}>
                     {opcoesUnidade(i.unidade).map((u) => <option key={u} value={u}>{u === 'm3' ? 'm³' : u}</option>)}
                   </select>
-                  {(unidades[i.id] ?? i.unidade).toLowerCase() !== i.unidade.toLowerCase() && (
-                    <span className="small muted" style={{ display: 'block' }}>Será convertido para {i.unidade} pelo cadastro do insumo.</span>
+                  {mudou && r === 'sem-fator' && (
+                    <span className="small" style={{ display: 'block', color: 'var(--status-danger-ink)' }}>
+                      Falta o cadastro de {unidades[i.id]} no insumo (quantos kg cabem em 1 {unidades[i.id]}).
+                    </span>
+                  )}
+                  {mudou && typeof r === 'number' && (
+                    <span className="small muted" style={{ display: 'block' }}>= {formatarMoeda(r)} / {i.unidade}</span>
                   )}
                 </td>
-                <td className="mono" style={{ textAlign: 'right' }}>{v ? formatarMoeda(v * i.quantidade) : '—'}</td>
+                <td className="mono" style={{ textAlign: 'right' }}>{typeof r === 'number' ? formatarMoeda(r * i.quantidade) : '—'}</td>
               </tr>
             );
           })}
         </tbody>
+        <tfoot>
+          <tr><td colSpan={3} style={{ textAlign: 'right' }}>Itens</td><td className="mono" style={{ textAlign: 'right' }}>{formatarMoeda(totalDosItens.subtotal)}</td></tr>
+          <tr><td colSpan={3} style={{ textAlign: 'right' }}>Desconto</td><td className="mono" style={{ textAlign: 'right' }}>− {formatarMoeda(totalDosItens.desconto)}</td></tr>
+          <tr><td colSpan={3} style={{ textAlign: 'right' }}>Frete</td><td className="mono" style={{ textAlign: 'right' }}>+ {formatarMoeda(totalDosItens.frete)}</td></tr>
+          <tr><td colSpan={3} style={{ textAlign: 'right', fontWeight: 700 }}>Total da proposta</td><td className="mono" style={{ textAlign: 'right', fontWeight: 700 }}>{formatarMoeda(totalDosItens.total)}</td></tr>
+        </tfoot>
       </table>
+      {totalDosItens.semFator > 0 && (
+        <p className="small" style={{ color: 'var(--status-danger-ink)' }}>
+          {totalDosItens.semFator} item(ns) sem cadastro de conversão: eles ficam fora do total até o cadastro ser feito.
+        </p>
+      )}
       <div className="campos">
         <div className="campo">
           <label htmlFor="r-prazo">Prazo de entrega (dias)</label>
