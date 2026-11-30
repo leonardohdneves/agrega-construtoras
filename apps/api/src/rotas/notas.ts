@@ -20,7 +20,7 @@ import { atualizarStatusRecebimento, esquemaLigarNotaPedido, ligarNotaAoPedido }
 import { empresaDo, exigir } from '../sessao.ts';
 import { LIMITE_IA } from '../lib/limites.ts';
 import { cortarLista, conferirPeriodo, diaQuery, lerQuery, opcaoQuery } from '../lib/consulta.ts';
-import { fatorPadrao, registrarEntradasNota, registrarEntradasObra, removerEntradasNota, validarApropriacaoObra } from '../lib/estoque.ts';
+import { avisosEstoqueObra, fatorPadrao, planejarEntradasObra, registrarEntradasNota, registrarEntradasObra, removerEntradasNota, validarApropriacaoObra } from '../lib/estoque.ts';
 import { cadastrosParaIa, vinculoDoItem } from '../lib/vinculos.ts';
 import { baixarParcela, dinheiro, esquemaBaixa, numeroBr } from './financeiro.ts';
 
@@ -243,7 +243,17 @@ async function detalharNota(c: Cliente, empresaId: string, id: string) {
   const divergencias = n.pedido_id ? await divergenciasPedido(c, n.id) : [];
   const publica = notaPublica(n, itens, duplicatas, lancamento, divergencias);
   if (n.pedido_id) publica.pedido = await pedidoDaNota(c, n.pedido_id, n.id);
-  return publica;
+  return { ...publica, estoqueAvisos: await estoqueAvisosDaNota(c, n) };
+}
+
+/** Itens de obra que não entram no estoque (antes de confirmar) ou que ficaram sem entrada (nota já lançada). */
+async function estoqueAvisosDaNota(c: Cliente, n: Nota): Promise<string[]> {
+  if (n.direcao !== 'entrada' || n.status === 'cancelada') return [];
+  if (n.status !== 'confirmada') return avisosEstoqueObra(c, n.id);
+  const comEntrada = new Set((await c.query('SELECT m.nota_item_id FROM estoque_movimentos m JOIN notas_itens i ON i.id = m.nota_item_id WHERE i.nota_id = $1', [n.id])).rows.map((x) => x.nota_item_id as string));
+  return (await planejarEntradasObra(c, n.id))
+    .filter((p) => !comEntrada.has(p.item.id) && (p.motivo || p.entra))
+    .map((p) => `Item ${p.item.numero_item}, ${p.item.descricao}: sem entrada no estoque${p.motivo ? `, ${p.motivo}` : ''}.`);
 }
 
 /**

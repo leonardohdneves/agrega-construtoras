@@ -2,7 +2,7 @@
 import type { Cliente } from '../db.ts';
 import { normalizar } from './sugestoes.ts';
 import { ErroHttp } from './erros.ts';
-import { fatorEntrada } from './unidades-insumo.ts';
+import { fatorEntrada, fatorParaBase } from './unidades-insumo.ts';
 
 /** Saldo de cada insumo ao fim do dia `ate` (entradas e acertos menos o consumo das cargas). */
 export const SQL_SALDOS = `
@@ -176,43 +176,71 @@ export async function estoqueRecebimento(c: Cliente, empresaId: string, obraId: 
 }
 
 /**
- * Entradas da construtora: cada item da nota com obra, insumo da obra e etapa vira entrada na apropriação.
- * Quando a nota veio de um pedido, a apropriação é a do item do pedido (que veio da solicitação).
- * Item sem apropriação completa fica fora do estoque (não é erro para o lançamento).
+ * O que cada item da nota vai gerar no estoque da obra. Quando a nota veio de um pedido, a apropriação é a do item do
+ * pedido e a quantidade é a recebida na unidade do pedido. `motivo` preenchido = o item não entra no estoque.
  */
-export async function registrarEntradasObra(c: Cliente, empresaId: string, notaId: string, usuarioId: string | null): Promise<number> {
-  const n = (await c.query('SELECT data_emissao, numero FROM notas_fiscais WHERE id = $1', [notaId])).rows[0];
+export async function planejarEntradasObra(c: Cliente, notaId: string) {
   const itens = (
     await c.query(
-      `SELECT i.id, i.obra_estoque_id, i.quantidade, i.valor_custo_centavos, i.unidade,
+      `SELECT i.id, i.numero_item, i.descricao, i.obra_estoque_id, i.quantidade, i.valor_custo_centavos, i.unidade,
+              i.quantidade_pedido, i.pedido_item_id, pi.unidade AS pedido_unidade,
               coalesce(i.obra_id, o.obra_id) AS obra_id,
               coalesce(i.obra_item_id, pi.obra_item_id) AS obra_item_id,
               coalesce(i.eap_no_id, pi.eap_no_id) AS eap_no_id,
-              ob.unidade AS unidade_base,
-              (SELECT u.fator FROM obra_insumo_unidades u
-                 WHERE u.obra_item_id = coalesce(i.obra_item_id, pi.obra_item_id) AND lower(u.unidade) = lower(i.unidade)) AS fator_compra
+              ob.unidade AS unidade_base
          FROM notas_itens i
          LEFT JOIN pedidos_itens pi ON pi.id = i.pedido_item_id
          LEFT JOIN obra_itens o ON o.id = pi.obra_item_id
          LEFT JOIN obra_itens ob ON ob.id = coalesce(i.obra_item_id, pi.obra_item_id)
-        WHERE i.nota_id = $1`,
+        WHERE i.nota_id = $1 ORDER BY i.numero_item, i.criado_em`,
       [notaId],
     )
   ).rows;
+  const insumos = itens.map((i) => i.obra_item_id as string | null).filter((x): x is string => !!x);
+  const unidades = insumos.length ? (await c.query('SELECT obra_item_id, unidade, fator FROM obra_insumo_unidades WHERE obra_item_id = ANY($1::uuid[])', [insumos])).rows : [];
+  return itens.map((i) => {
+    const qtd = Number(i.quantidade);
+    const base = (i.unidade_base as string | null) ?? '';
+    const cadastro = unidades.filter((u) => u.obra_item_id === i.obra_item_id);
+    // Fora do estoque sem nada de obra (ex.: despesa comum): não é para avisar.
+    const deObra = !!(i.obra_id || i.obra_item_id || i.eap_no_id || i.pedido_item_id);
+    const faltam = [!i.obra_id && 'a obra', !i.obra_item_id && 'o insumo da obra', !i.eap_no_id && 'a etapa da EAP'].filter(Boolean) as string[];
+    let qtdBase: number | null = null;
+    let motivo: string | null = null;
+    if (faltam.length) motivo = `falta ${faltam.join(', ')}`;
+    else if (!(qtd > 0)) motivo = 'quantidade zerada';
+    else {
+      const doPedido = Number(i.quantidade_pedido ?? 0);
+      const fatorPedido = i.pedido_item_id && doPedido > 0 ? fatorParaBase(i.pedido_unidade as string, base, cadastro) : null;
+      const fator = fatorParaBase(i.unidade as string | null, base, cadastro);
+      if (fatorPedido !== null) qtdBase = doPedido * fatorPedido;
+      else if (fator !== null) qtdBase = qtd * fator;
+      else motivo = `não há conversão de "${i.unidade}" para ${base}: cadastre essa unidade de compra no insumo da obra`;
+    }
+    return { item: i, qtdBase, motivo: motivo && deObra ? motivo : null, entra: qtdBase !== null };
+  });
+}
+
+/** Itens de obra que ficariam fora do estoque, para avisar antes de confirmar a nota. */
+export async function avisosEstoqueObra(c: Cliente, notaId: string): Promise<string[]> {
+  return (await planejarEntradasObra(c, notaId))
+    .filter((p) => p.motivo)
+    .map((p) => `Item ${p.item.numero_item}, ${p.item.descricao}: não vai entrar no estoque, ${p.motivo}.`);
+}
+
+/** Entradas da construtora ao confirmar a nota. Item sem apropriação ou sem conversão fica fora (não impede o lançamento). */
+export async function registrarEntradasObra(c: Cliente, empresaId: string, notaId: string, usuarioId: string | null): Promise<number> {
+  const n = (await c.query('SELECT data_emissao, numero FROM notas_fiscais WHERE id = $1', [notaId])).rows[0];
   let feitas = 0;
   const recebimentos = new Map<string, string>();
-  for (const i of itens) {
-    const qtd = Number(i.quantidade);
-    if (!i.obra_item_id || !i.eap_no_id || !i.obra_id || !(qtd > 0)) continue;
+  for (const { item: i, qtdBase, entra } of await planejarEntradasObra(c, notaId)) {
+    if (!entra || qtdBase === null) continue;
     // Destino: o estoque escolhido no item; sem escolha, o recebimento da obra.
     let destino: string = i.obra_estoque_id ?? '';
     if (!destino) {
       if (!recebimentos.has(i.obra_id)) recebimentos.set(i.obra_id, await estoqueRecebimento(c, empresaId, i.obra_id));
       destino = recebimentos.get(i.obra_id)!;
     }
-    // A nota vem na unidade de compra; o estoque é mantido na unidade base do orçamento (ex.: kg).
-    const fator = fatorEntrada(i.unidade, i.unidade_base ?? '', i.fator_compra === null ? null : Number(i.fator_compra));
-    const qtdBase = qtd * fator;
     await c.query(
       `INSERT INTO estoque_movimentos (empresa_id, obra_id, obra_estoque_id, obra_item_id, eap_no_id, data, tipo, quantidade, custo_unitario_centavos, nota_item_id, observacao, criado_por_id)
        VALUES ($1,$2,$3,$4,$5,$6,'entrada',$7,$8,$9,$10,$11)`,

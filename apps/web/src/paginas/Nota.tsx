@@ -1078,6 +1078,12 @@ function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
         {nota.informacoes && <p className="small muted" style={{ margin: '6px 0 0' }}>Informações da nota: {nota.informacoes}</p>}
       </div>
 
+      {!!nota.estoqueAvisos?.length && (
+        <div className="alerta alerta-aviso" role="status">
+          <b>Estoque:</b> {nota.estoqueAvisos.join(' ')}
+        </div>
+      )}
+
       <div className="card tabela-caixa">
         <div className="cabecalho" style={{ marginBottom: 8 }}>
           <h2>Itens e apropriação{editavel && confere('itens') && <span className="selo selo-aviso" style={{ marginLeft: 8 }}>Conferir itens</span>}</h2>
