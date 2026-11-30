@@ -250,7 +250,7 @@ async function detalharNota(c: Cliente, empresaId: string, id: string) {
  * Nota ligada a um pedido de compra: confere os itens com o pedido (quantidade, preço e vínculo).
  * Qualquer divergência bloqueia o lançamento da nota até ser corrigida.
  */
-async function divergenciasPedido(c: Cliente, notaId: string): Promise<string[]> {
+export async function divergenciasPedido(c: Cliente, notaId: string): Promise<string[]> {
   const out: string[] = [];
   const itens = (
     await c.query(
@@ -276,6 +276,11 @@ async function divergenciasPedido(c: Cliente, notaId: string): Promise<string[]>
     for (const x of r.rows) recebido.set(x.pedido_item_id, Number(x.qtd ?? 0));
   }
   const reais = (cent: number) => (cent / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  // O preço do pedido já é líquido do desconto da cotação; a nota traz o item bruto e o desconto no total. Compara
+  // líquido com líquido, rateando o desconto da nota pelos itens. Frete, IPI e outras despesas ficam de fora.
+  const desconto = Number((await c.query('SELECT desconto_centavos FROM notas_fiscais WHERE id = $1', [notaId])).rows[0]?.desconto_centavos ?? 0);
+  const totalProdutos = itens.reduce((s, i) => s + Number(i.valor_produto_centavos), 0);
+  const parteLiquida = totalProdutos > 0 ? 1 - desconto / totalProdutos : 1;
   for (const i of itens) {
     if (!i.pedido_item_id) continue;
     const rotulo = `Item ${i.numero_item}, ${i.descricao}:`;
@@ -285,10 +290,13 @@ async function divergenciasPedido(c: Cliente, notaId: string): Promise<string[]>
       out.push(`${rotulo} a quantidade recebida (${recebido.get(i.pedido_item_id)!.toLocaleString('pt-BR')}) passa da quantidade do pedido (${qtdPedido.toLocaleString('pt-BR')}).`);
     const precoPedido = Number(i.pedido_preco);
     const esperado = Math.round(qtdRecebida * precoPedido);
-    const valor = Number(i.valor_produto_centavos);
+    const bruto = Number(i.valor_produto_centavos);
+    const valor = Math.round(bruto * parteLiquida);
     const tolerancia = Math.max(1, Math.abs(esperado) * 0.005);
-    if (Math.abs(valor - esperado) > tolerancia)
-      out.push(`${rotulo} valor da nota (${reais(valor)}) diferente do pedido (${reais(esperado)} para ${qtdRecebida.toLocaleString('pt-BR')} unid. a ${reais(precoPedido)}).`);
+    if (Math.abs(valor - esperado) > tolerancia) {
+      const daNota = desconto ? `${reais(valor)} líquido: bruto ${reais(bruto)} menos ${reais(bruto - valor)} de desconto` : reais(valor);
+      out.push(`${rotulo} valor da nota (${daNota}) diferente do pedido (${reais(esperado)} para ${qtdRecebida.toLocaleString('pt-BR')} unid. a ${reais(precoPedido)}).`);
+    }
   }
   return out;
 }
