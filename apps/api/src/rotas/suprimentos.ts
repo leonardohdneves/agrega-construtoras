@@ -806,10 +806,35 @@ async function gerarContratosDoServico(
   return criados;
 }
 
-function sugerirPares(notaItens: { id: string; descricao: string; insumo_id: string | null; quantidade: number; fator: number | null; unidade: string | null }[], pedidoItens: { id: string; descricao: string; insumo_id: string | null; unidade: string }[]) {
+/**
+ * Bitola em milímetros: "16 MM", "16,0 mm" ou a polegada "5/8" (convertida: 5/8 = 15,9 mm). Sem bitola, null.
+ */
+export function bitolaMm(s: string): number | null {
+  const t = s.toLowerCase().replace(/,/g, '.');
+  const mm = /(\d+(?:\.\d+)?)\s*mm\b/.exec(t);
+  if (mm) return Number(mm[1]);
+  const pol = /(\d+)\s*\/\s*(\d+)/.exec(t);
+  if (pol && Number(pol[2]) > 0) return Math.round((Number(pol[1]) / Number(pol[2])) * 25.4 * 10) / 10;
+  return null;
+}
+
+/** Palavras da descrição que dizem o material (sem números nem unidades): "vergalhão", "aço", "cabo". */
+const palavrasMaterial = (s: string) => new Set(normalizar(s).split(' ').filter((p) => p.length > 2 && !/\d/.test(p)));
+
+export function sugerirPares(notaItens: { id: string; descricao: string; insumo_id: string | null; quantidade: number; fator: number | null; unidade: string | null }[], pedidoItens: { id: string; descricao: string; insumo_id: string | null; unidade: string }[]) {
   const palavras = (s: string) => new Set(normalizar(s).split(' ').filter((p) => p.length > 2));
   return notaItens.map((ni) => {
     let alvo = ni.insumo_id ? pedidoItens.find((pi) => pi.insumo_id === ni.insumo_id) : undefined;
+    // Mesmo material e mesma bitola (ex.: "16 MM 5/8" da nota e "16,0 MM" do pedido).
+    const bitolaNota = bitolaMm(ni.descricao);
+    if (!alvo && bitolaNota !== null) {
+      const materialNota = palavrasMaterial(ni.descricao);
+      alvo = pedidoItens.find((pi) => {
+        const bitolaPedido = bitolaMm(pi.descricao);
+        if (bitolaPedido === null || Math.abs(bitolaPedido - bitolaNota) > 0.5) return false;
+        return [...palavrasMaterial(pi.descricao)].some((x) => materialNota.has(x));
+      });
+    }
     if (!alvo) {
       const a = palavras(ni.descricao);
       let melhor = 0;
