@@ -932,7 +932,7 @@ export function SolicitacaoDetalhe() {
                 {s.itens.map((i) => (
                   <tr key={i.id}>
                     <td className="mono small">{i.codigo ?? '—'}</td>
-                    <td>{i.descricao}</td>
+                    <td>{i.descricao}{i.observacao && <div className="small muted">{i.observacao}</div>}</td>
                     <td className="mono" style={{ textAlign: 'right' }}>{qtd(i.quantidade, i.unidade)}</td>
                   </tr>
                 ))}
