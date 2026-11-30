@@ -433,7 +433,8 @@ export function AbaInsumos({ obraId, itens, aoMudar, setErro, tipo }: { obraId: 
   const [msg, setMsg] = useState('');
   const [editando, setEditando] = useState<string | null>(null);
   const [novoPreco, setNovoPreco] = useState('');
-  const [unidEdit, setUnidEdit] = useState<{ id: string; linhas: { unidade: string; fator: string }[] } | null>(null);
+  const [unidEdit, setUnidEdit] = useState<{ id: string; linhas: { unidade: string; fator: string }[]; grupoId: string } | null>(null);
+  const [grupoCopia, setGrupoCopia] = useState('');
   const [conferindo, setConferindo] = useState<string | null>(null);
   const [editor, setEditor] = useState<{ modo: 'copia' | 'edicao'; item: ItemObra } | null>(null);
   const [semTabela, setSemTabela] = useState<{ modo: 'copia' | 'edicao'; item: ItemObra } | null>(null);
@@ -504,7 +505,7 @@ export function AbaInsumos({ obraId, itens, aoMudar, setErro, tipo }: { obraId: 
     try {
       const r = await api<{ importados: { insumos: number; composicoes: number }; jaExistiam: number }>(`/eng/obras/${obraId}/importar`, {
         metodo: 'POST',
-        corpo: { tabelaId, composicaoIds, insumoIds },
+        corpo: { tabelaId, composicaoIds, insumoIds, grupoInsumoId: grupoCopia || null },
       });
       setMsg(`Copiados para a obra: ${r.importados.composicoes} serviço(s) e ${r.importados.insumos} insumo(s). ${r.jaExistiam} já estavam na obra.`);
       setSel(new Set());
@@ -525,7 +526,7 @@ export function AbaInsumos({ obraId, itens, aoMudar, setErro, tipo }: { obraId: 
       corpo.push({ unidade: u.unidade.trim(), fator: f });
     }
     try {
-      await api(`/eng/obras/${obraId}/itens/${item.id}`, { metodo: 'PATCH', corpo: { unidadesCompra: corpo } });
+      await api(`/eng/obras/${obraId}/itens/${item.id}`, { metodo: 'PATCH', corpo: { unidadesCompra: corpo, grupoInsumoId: unidEdit.grupoId || null } });
       setUnidEdit(null);
       aoMudar();
     } catch (e) {
@@ -568,8 +569,9 @@ export function AbaInsumos({ obraId, itens, aoMudar, setErro, tipo }: { obraId: 
   const [gruposCadastro, setGruposCadastro] = useState<{ id: string; nome: string }[]>([]);
   const [abertos, setAbertos] = useState<Set<string>>(new Set());
   useEffect(() => {
-    if (agrupar) api<{ grupos: { id: string; nome: string }[] }>(ePagina ? '/eng/servico-grupos' : '/eng/insumo-grupos').then((r) => setGruposCadastro(r.grupos)).catch(() => setGruposCadastro([]));
-  }, [agrupar, ePagina, itens]);
+    // Também usado na cópia e na edição de insumo, então carrega mesmo sem o agrupamento na tela.
+    api<{ grupos: { id: string; nome: string }[] }>(ePagina ? '/eng/servico-grupos' : '/eng/insumo-grupos').then((r) => setGruposCadastro(r.grupos)).catch(() => setGruposCadastro([]));
+  }, [ePagina, itens]);
   const grupoDe = (i: ItemObra) => (i.tipo === 'composicao' ? i.grupoServicoId : i.grupoInsumoId) ?? null;
   const nomeGrupo = (id: string | null | undefined) => (id ? gruposCadastro.find((g) => g.id === id)?.nome ?? 'Grupo removido' : 'Sem grupo');
   const chaveGrupo = (i: ItemObra) => grupoDe(i) ?? 'sem';
@@ -704,7 +706,7 @@ export function AbaInsumos({ obraId, itens, aoMudar, setErro, tipo }: { obraId: 
                         <button className="btn" type="button" onClick={() => abrirEdicao('copia', i)}>Criar cópia</button>
                       )}
                       {i.tipo === 'insumo' && unidEdit?.id !== i.id && (
-                        <button className="btn" type="button" onClick={() => setUnidEdit({ id: i.id, linhas: (i.unidadesCompra ?? []).map((u) => ({ unidade: u.unidade, fator: String(u.fator).replace('.', ',') })) })}>Editar</button>
+                        <button className="btn" type="button" onClick={() => setUnidEdit({ id: i.id, grupoId: i.grupoInsumoId ?? '', linhas: (i.unidadesCompra ?? []).map((u) => ({ unidade: u.unidade, fator: String(u.fator).replace('.', ',') })) })}>Editar</button>
                       )}
                       {i.tipo === 'composicao' && (
                         <>
@@ -719,7 +721,15 @@ export function AbaInsumos({ obraId, itens, aoMudar, setErro, tipo }: { obraId: 
                     <tr>
                       <td colSpan={20} style={{ background: 'var(--surface-sunken)' }}>
                         <div className="form" style={{ padding: 8 }}>
-                          <b>Unidades de compra de {i.codigo} · {i.descricao}</b>
+                          <b>Editar insumo {i.codigo} · {i.descricao}</b>
+                          <div className="campo" style={{ maxWidth: 260 }}>
+                            <label htmlFor={`ed-grupo-${i.id}`}>Grupo de insumos</label>
+                            <select id={`ed-grupo-${i.id}`} value={unidEdit.grupoId} onChange={(e) => setUnidEdit({ ...unidEdit, grupoId: e.target.value })}>
+                              <option value="">Sem grupo</option>
+                              {gruposCadastro.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
+                            </select>
+                          </div>
+                          <span className="ajuda">Unidades de compra</span>
                           <span className="ajuda">Se o insumo é orçado em {i.unidade} e comprado em outra unidade, informe quantos {i.unidade} cabem em cada unidade de compra. Ex.: 1 barra = 46,2 {i.unidade}.</span>
                           {unidEdit.linhas.map((u, n) => (
                             <div key={n} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -769,6 +779,7 @@ export function AbaInsumos({ obraId, itens, aoMudar, setErro, tipo }: { obraId: 
       {copiaInsumo && (
         <CopiaInsumo
           obraId={obraId}
+          grupos={gruposCadastro}
           item={copiaInsumo}
           tabelas={proprias}
           setErro={setErro}
@@ -802,6 +813,15 @@ export function AbaInsumos({ obraId, itens, aoMudar, setErro, tipo }: { obraId: 
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Copiar {tipo === 'insumo' ? 'insumos' : tipo === 'composicao' ? 'serviços' : 'itens'} da tabela de referência</h2>
+        {tipo !== 'composicao' && (
+          <div className="campo" style={{ maxWidth: 280 }}>
+            <label htmlFor="ob-grupo-copia">Grupo dos insumos copiados</label>
+            <select id="ob-grupo-copia" value={grupoCopia} onChange={(e) => setGrupoCopia(e.target.value)}>
+              <option value="">Sem grupo</option>
+              {gruposCadastro.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
+            </select>
+          </div>
+        )}
         {msg && <div className="alerta" role="status">{msg}</div>}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
           <div className="campo">
@@ -853,11 +873,11 @@ function normalizarBusca(s: string): string {
 }
 
 /** Cópia de insumo: grava uma cópia editável na tabela própria e inclui a cópia na obra. O insumo original não muda. */
-function CopiaInsumo({ obraId, item, tabelas, setErro, aoFechar, aoSalvo }: { obraId: string; item: ItemObra; tabelas: Tabela[]; setErro: (m: string) => void; aoFechar: () => void; aoSalvo: (m: string) => void }) {
+function CopiaInsumo({ obraId, item, tabelas, grupos, setErro, aoFechar, aoSalvo }: { obraId: string; item: ItemObra; tabelas: Tabela[]; grupos: { id: string; nome: string }[]; setErro: (m: string) => void; aoFechar: () => void; aoSalvo: (m: string) => void }) {
   const [tabelaId, setTabelaId] = useState(tabelas[0]?.id ?? '');
   const [descricao, setDescricao] = useState(item.descricao);
   const [unidade, setUnidade] = useState(item.unidade);
-  const [grupo, setGrupo] = useState(item.grupo ?? '');
+  const [grupoId, setGrupoId] = useState(item.grupoInsumoId ?? '');
   const [preco, setPreco] = useState(item.preco === null || item.preco === undefined ? '' : String(item.preco).replace('.', ','));
   const [ocupado, setOcupado] = useState(false);
 
@@ -880,13 +900,13 @@ function CopiaInsumo({ obraId, item, tabelas, setErro, aoFechar, aoSalvo }: { ob
           tipo: 'insumo',
           descricao: descricao.trim(),
           unidade: unidade.trim(),
-          grupo: grupo.trim() || null,
+          grupo: item.grupo || null,
           preco: precoNum,
           precoOrigem: precoNum === null ? 'nao_informado' : 'informado',
           unidadesCompra: (item.unidadesCompra ?? []).map((u) => ({ unidade: u.unidade, fator: u.fator })),
         },
       });
-      await api(`/eng/obras/${obraId}/importar`, { corpo: { tabelaId, insumoIds: [criado.id], composicaoIds: [] } });
+      await api(`/eng/obras/${obraId}/importar`, { corpo: { tabelaId, insumoIds: [criado.id], composicaoIds: [], grupoInsumoId: grupoId || null } });
       const nomeTabela = tabelas.find((t) => t.id === tabelaId)?.nome ?? 'tabela própria';
       aoSalvo(`Cópia criada com o código ${criado.codigo} e salva em ${nomeTabela}. O insumo original não mudou.`);
     } catch (err) {
@@ -915,7 +935,10 @@ function CopiaInsumo({ obraId, item, tabelas, setErro, aoFechar, aoSalvo }: { ob
         </div>
         <div className="campo">
           <label htmlFor="ci-grupo">Grupo</label>
-          <input id="ci-grupo" value={grupo} onChange={(e) => setGrupo(e.target.value)} />
+          <select id="ci-grupo" value={grupoId} onChange={(e) => setGrupoId(e.target.value)}>
+            <option value="">Sem grupo</option>
+            {grupos.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
+          </select>
         </div>
         <div className="campo">
           <label htmlFor="ci-tabela">Tabela própria</label>

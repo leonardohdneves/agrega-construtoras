@@ -58,10 +58,10 @@ Total: 429 rotas, 10 públicas, 4 do legado da concreteira.
 | `PUT /api/eng/obras/{id}` |  | Dono, Gestor, Orçamentista |  | `nome`, `endereco`, `cidade`, `uf`, `responsavel`, `contatoObraNome`, `contatoObraTelefone`, `referenciaEntrega`, `status`, `tipoCanteiro`, `dataInicio`, `dataPrevisao`, `nivelApropriacao`, `bdiModo`, `bdiPercentual`, `horasDia`, `empresaGrupoId`, `responsaveis`, `bdiParametros` |
 | `GET /api/eng/obras/{id}/itens` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra, Financeiro, Almoxarife | `tipo`, `busca` |  |
 | `GET /api/eng/obras/{id}/itens/{itemId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
-| `PATCH /api/eng/obras/{id}/itens/{itemId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `descricao`, `unidade`, `preco`, `unidadesCompra` |
+| `PATCH /api/eng/obras/{id}/itens/{itemId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `descricao`, `unidade`, `preco`, `unidadesCompra`, `grupoInsumoId` |
 | `DELETE /api/eng/obras/{id}/itens/{itemId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
 | `POST /api/eng/obras/{id}/orcamento-importacao/previa` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `tabelaId`*, `linhas`* |
-| `POST /api/eng/obras/{id}/importar` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `tabelaId`*, `composicaoIds`, `insumoIds` |
+| `POST /api/eng/obras/{id}/importar` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `tabelaId`*, `composicaoIds`, `insumoIds`, `grupoInsumoId` |
 | `PUT /api/eng/obras/{id}/itens/{itemId}/composicao` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `componentes`* |
 | `POST /api/eng/obras/{id}/servicos/salvar` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `modo`*, `itemId`*, `tabelaId`*, `codigo`, `descricao`*, `unidade`*, `componentes`* |
 | `GET /api/eng/obras/{id}/eap` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra, Financeiro, Almoxarife |  |  |
