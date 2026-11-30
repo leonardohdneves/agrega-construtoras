@@ -351,6 +351,31 @@ async function gravarItensSolicitacao(c: Cliente, empresaId: string, solicitacao
 
 // ---------------------------------------------------------------- cotações e mapa
 
+/** Quilos por unidade cotada, para as unidades de massa que a conversão conhece. */
+const KG_POR_UNIDADE: Record<string, number> = { kg: 1, t: 1000, tonelada: 1000 };
+
+/**
+ * Preço cotado em kg ou t, convertido para a unidade do pedido (ex.: barra). Usa o fator "kg" do insumo da obra
+ * (quantas unidades do pedido cabem em 1 kg). Sem o fator, recusa e diz onde cadastrar.
+ */
+async function precoNaUnidadeDoPedido(c: Cliente, item: Record<string, any>, cotadaEm: string, precoCotado: number): Promise<number> {
+  const kg = KG_POR_UNIDADE[cotadaEm.toLowerCase()];
+  if (!kg) throw new ErroHttp(400, `${item.descricao}: não há conversão de "${cotadaEm}" para ${item.unidade}. Cote em ${item.unidade}, em kg ou em t.`);
+  const unidadesPorKg = await unidadesDoPedidoPorKg(c, item);
+  return precoCotado / (unidadesPorKg * kg);
+}
+
+async function unidadesDoPedidoPorKg(c: Cliente, item: Record<string, any>): Promise<number> {
+  if (String(item.unidade).toLowerCase() === 'kg') return 1;
+  const r = item.obra_item_id
+    ? (await c.query("SELECT fator FROM obra_insumo_unidades WHERE obra_item_id = $1 AND lower(unidade) = 'kg'", [item.obra_item_id])).rows[0]
+    : null;
+  if (!r) {
+    throw new ErroHttp(400, `Falta a unidade kg no cadastro de "${item.descricao}". Em Engenharia › Obra › Insumos › Editar, cadastre kg com quantos ${item.unidade} cabem em 1 kg.`);
+  }
+  return Number(r.fator);
+}
+
 async function detalharCotacao(c: Cliente, empresaId: string, id: string) {
   if (!UUID.test(id)) throw naoEncontrado('Cotação');
   const ct = (
@@ -389,13 +414,22 @@ async function detalharCotacao(c: Cliente, empresaId: string, id: string) {
 
   const mapaPreco = new Map<string, number>(); // `${cf}:${item}` → centavos (4 casas)
   for (const p of precos) mapaPreco.set(`${p.cotacao_fornecedor_id}:${p.cotacao_item_id}`, Number(p.preco_unitario_centavos));
+  const mapaOrigem = new Map<string, { unidadeCotada: string | null; precoCotado: number | null }>();
+  for (const p of precos) {
+    mapaOrigem.set(`${p.cotacao_fornecedor_id}:${p.cotacao_item_id}`, {
+      unidadeCotada: (p.unidade_cotada as string | null) ?? null,
+      precoCotado: p.preco_cotado_centavos === null ? null : preco(Number(p.preco_cotado_centavos)),
+    });
+  }
 
   const linhas = itens.map((i) => {
     const q = Number(i.quantidade);
     const ofertas = fornecedores
       .map((f) => {
         const pu = mapaPreco.get(`${f.id}:${i.id}`);
-        return pu === undefined ? null : { cotacaoFornecedorId: f.id as string, precoUnitario: preco(pu)!, total: Math.round(pu * q) / 100, centavos: pu };
+        if (pu === undefined) return null;
+        const origem = mapaOrigem.get(`${f.id}:${i.id}`);
+        return { cotacaoFornecedorId: f.id as string, precoUnitario: preco(pu)!, total: Math.round(pu * q) / 100, centavos: pu, unidadeCotada: origem?.unidadeCotada ?? null, precoCotado: origem?.precoCotado ?? null };
       })
       .filter((x): x is NonNullable<typeof x> => !!x);
     const menor = ofertas.length ? ofertas.reduce((a, b) => (b.centavos < a.centavos ? b : a)) : null;
@@ -1524,7 +1558,8 @@ export function rotasSuprimentos(banco: Banco) {
       desconto: naoNegativo('Desconto inválido.').optional().default(0),
       validade: dataOpc,
       observacao: texto(300),
-      precos: z.array(z.object({ itemId: z.string().regex(UUID), precoUnitario: z.union([naoNegativo('Preço inválido.'), z.null()]) })).max(100),
+      // `unidade`: a unidade em que o fornecedor cotou (ex.: kg ou t). Vazia = a unidade do pedido.
+      precos: z.array(z.object({ itemId: z.string().regex(UUID), precoUnitario: z.union([naoNegativo('Preço inválido.'), z.null()]), unidade: z.string().trim().max(20).nullable().optional() })).max(100),
     });
     app.put<{ Params: { id: string; cf: string } }>('/cotacoes/:id/respostas/:cf', { schema: { body: corpoPutCotacoesRespostas } }, async (req) => {
       const d = corpoPutCotacoesRespostas
@@ -1538,19 +1573,25 @@ export function rotasSuprimentos(banco: Banco) {
           'UPDATE cotacoes_fornecedores SET prazo_entrega_dias = $2, condicao_pagamento = $3, frete_centavos = $4, validade = $5, observacao = $6, desconto_centavos = $7 WHERE id = $1',
           [req.params.cf, d.prazoEntregaDias, d.condicaoPagamento, cent(d.frete), d.validade, d.observacao, cent(d.desconto)],
         );
-        const itensValidos = new Set((await c.query('SELECT id FROM cotacoes_itens WHERE cotacao_id = $1', [req.params.id])).rows.map((x) => x.id as string));
+        const itensCotacao = new Map((await c.query('SELECT id, descricao, unidade, obra_item_id FROM cotacoes_itens WHERE cotacao_id = $1', [req.params.id])).rows.map((x) => [x.id as string, x]));
         for (const p of d.precos) {
-          if (!itensValidos.has(p.itemId)) throw new ErroHttp(400, 'Item não pertence a esta cotação.');
+          const item = itensCotacao.get(p.itemId);
+          if (!item) throw new ErroHttp(400, 'Item não pertence a esta cotação.');
           if (p.precoUnitario === null) {
             await c.query('DELETE FROM cotacoes_precos WHERE cotacao_fornecedor_id = $1 AND cotacao_item_id = $2', [req.params.cf, p.itemId]);
             // Se este fornecedor era o escolhido para o item, a escolha deixa de valer.
             await c.query('UPDATE cotacoes_itens SET vencedor_id = NULL, justificativa = NULL WHERE id = $1 AND vencedor_id = $2', [p.itemId, req.params.cf]);
-          } else
-            await c.query(
-              `INSERT INTO cotacoes_precos (empresa_id, cotacao_fornecedor_id, cotacao_item_id, preco_unitario_centavos) VALUES ($1, $2, $3, $4)
-               ON CONFLICT (cotacao_fornecedor_id, cotacao_item_id) DO UPDATE SET preco_unitario_centavos = EXCLUDED.preco_unitario_centavos`,
-              [empresaId, req.params.cf, p.itemId, centPreco(p.precoUnitario)],
-            );
+            continue;
+          }
+          // Cotado em outra unidade: converte para a unidade do pedido e guarda o preço original.
+          const cotadaEm = (p.unidade ?? '').trim();
+          const converter = !!cotadaEm && cotadaEm.toLowerCase() !== String(item.unidade).toLowerCase();
+          const precoPedido = converter ? await precoNaUnidadeDoPedido(c, item, cotadaEm, p.precoUnitario) : p.precoUnitario;
+          await c.query(
+            `INSERT INTO cotacoes_precos (empresa_id, cotacao_fornecedor_id, cotacao_item_id, preco_unitario_centavos, unidade_cotada, preco_cotado_centavos) VALUES ($1, $2, $3, $4, $5, $6)
+             ON CONFLICT (cotacao_fornecedor_id, cotacao_item_id) DO UPDATE SET preco_unitario_centavos = EXCLUDED.preco_unitario_centavos, unidade_cotada = EXCLUDED.unidade_cotada, preco_cotado_centavos = EXCLUDED.preco_cotado_centavos`,
+            [empresaId, req.params.cf, p.itemId, centPreco(precoPedido), converter ? cotadaEm : null, converter ? centPreco(p.precoUnitario) : null],
+          );
         }
         await auditar(c, { empresaId, usuarioId: usuarioDe(req).id, acao: 'alterar', entidade: 'cotacoes_fornecedores', entidadeId: req.params.cf, depois: { precos: d.precos.filter((p) => p.precoUnitario !== null).length } });
       });
