@@ -1,25 +1,33 @@
-// Desconto não é aplicado duas vezes: quando os itens já vêm com o desconto (somam o total da nota), a leitura não subtrai de novo.
+// Nota com itens impressos já com desconto: o desconto entra uma vez só. Valores em centavos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { completarLeitura, notaVazia } from '../src/lib/nota-pdf.ts';
 
-const item = (valor: number) => ({ codigo: null, descricao: 'VERGALHAO CA50 16 MM', ncm: null, cfop: null, unidade: 'BR', quantidade: 1, valor });
-
-test('itens já líquidos do desconto: o desconto não é subtraído de novo', () => {
+const item = (valor: number) => ({ codigo: null, descricao: 'VERGALHAO CA50', ncm: null, cfop: null, unidade: 'BR', quantidade: 1, valor });
+const nota = (valores: number[], produtos: number | null) => {
   const n = notaVazia();
-  n.itens = [item(9100.58), item(3121.2), item(4678.22)];
-  n.totais = { produtos: null, frete: 0, seguro: 0, desconto: 4567.2, outras: 0, ipi: 0, icmsSt: 0, total: 16900 };
-  const r = completarLeitura(n);
+  n.itens = valores.map(item);
+  n.totais = { produtos, frete: 0, seguro: 0, desconto: 456720, outras: 0, ipi: 0, icmsSt: 0, total: 1690000 };
+  return completarLeitura(n);
+};
+const soma = (v: { valor: number }[]) => v.reduce((s, i) => s + i.valor, 0);
+
+test('itens líquidos com o bruto na nota: voltam ao bruto e o desconto fica uma vez', () => {
+  const r = nota([910058, 534226, 245716], 2146720);
+  assert.deepEqual(r.itens.map((i) => i.valor), [1156000, 678600, 312120]);
+  assert.equal(r.totais.produtos, 2146720);
+  assert.equal(r.totais.desconto, 456720);
+  assert.equal(soma(r.itens) - r.totais.desconto, 1690000);
+});
+
+test('itens líquidos sem o bruto na nota: o desconto não é subtraído de novo', () => {
+  const r = nota([910058, 534226, 245716], null);
   assert.equal(r.totais.desconto, 0);
-  assert.equal(r.totais.produtos, 16900);
-  assert.ok(r.avisos.some((a) => /já são o total da nota/.test(a)));
+  assert.equal(r.totais.produtos, 1690000);
 });
 
 test('itens brutos: o desconto continua sendo subtraído uma vez', () => {
-  const n = notaVazia();
-  n.itens = [item(10000), item(11467.2)];
-  n.totais = { produtos: null, frete: 0, seguro: 0, desconto: 4567.2, outras: 0, ipi: 0, icmsSt: 0, total: 16900 };
-  const r = completarLeitura(n);
-  assert.equal(r.totais.desconto, 4567.2);
-  assert.equal(r.totais.produtos, 21467.2);
+  const r = nota([1156000, 678600, 312120], 2146720);
+  assert.deepEqual(r.itens.map((i) => i.valor), [1156000, 678600, 312120]);
+  assert.equal(r.totais.desconto, 456720);
 });
