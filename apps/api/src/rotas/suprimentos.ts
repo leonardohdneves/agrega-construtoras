@@ -358,22 +358,37 @@ const KG_POR_UNIDADE: Record<string, number> = { kg: 1, t: 1000, tonelada: 1000 
  * Preço cotado em kg ou t, convertido para a unidade do pedido (ex.: barra). Usa o fator "kg" do insumo da obra
  * (quantas unidades do pedido cabem em 1 kg). Sem o fator, recusa e diz onde cadastrar.
  */
-async function precoNaUnidadeDoPedido(c: Cliente, item: Record<string, any>, cotadaEm: string, precoCotado: number): Promise<number> {
+async function precoNaUnidadeDoPedido(c: Cliente, empresaId: string, item: Record<string, any>, cotadaEm: string, precoCotado: number): Promise<number> {
   const kg = KG_POR_UNIDADE[cotadaEm.toLowerCase()];
   if (!kg) throw new ErroHttp(400, `${item.descricao}: não há conversão de "${cotadaEm}" para ${item.unidade}. Cote em ${item.unidade}, em kg ou em t.`);
-  const unidadesPorKg = await unidadesDoPedidoPorKg(c, item);
+  const unidadesPorKg = await unidadesDoPedidoPorKg(c, empresaId, item);
   return precoCotado / (unidadesPorKg * kg);
 }
 
-async function unidadesDoPedidoPorKg(c: Cliente, item: Record<string, any>): Promise<number> {
+/**
+ * Quantas unidades do pedido cabem em 1 kg. Procura, nesta ordem: o insumo da obra; o insumo de mesmo código nas
+ * tabelas da empresa (a de origem primeiro). Só recusa se nenhum dos cadastros tiver o kg.
+ */
+async function unidadesDoPedidoPorKg(c: Cliente, empresaId: string, item: Record<string, any>): Promise<number> {
   if (String(item.unidade).toLowerCase() === 'kg') return 1;
-  const r = item.obra_item_id
-    ? (await c.query("SELECT fator FROM obra_insumo_unidades WHERE obra_item_id = $1 AND lower(unidade) = 'kg'", [item.obra_item_id])).rows[0]
-    : null;
-  if (!r) {
-    throw new ErroHttp(400, `Falta a unidade kg no cadastro de "${item.descricao}". Em Engenharia › Obra › Insumos › Editar, cadastre kg com quantos ${item.unidade} cabem em 1 kg.`);
+  if (item.obra_item_id) {
+    const naObra = (await c.query("SELECT fator FROM obra_insumo_unidades WHERE obra_item_id = $1 AND lower(unidade) = 'kg'", [item.obra_item_id])).rows[0];
+    if (naObra) return Number(naObra.fator);
   }
-  return Number(r.fator);
+  const oi = item.obra_item_id ? (await c.query('SELECT codigo, origem_tabela_id FROM obra_itens WHERE id = $1', [item.obra_item_id])).rows[0] : null;
+  if (oi?.codigo) {
+    const nasTabelas = (
+      await c.query(
+        `SELECT ru.fator FROM ref_insumo_unidades ru
+           JOIN ref_itens ri ON ri.id = ru.item_id JOIN ref_tabelas rt ON rt.id = ri.tabela_id
+          WHERE rt.empresa_id = $1 AND ri.tipo = 'insumo' AND lower(ri.codigo) = lower($2) AND lower(ru.unidade) = 'kg'
+          ORDER BY (rt.id = $3) DESC, rt.criado_em DESC LIMIT 1`,
+        [empresaId, oi.codigo, oi.origem_tabela_id ?? null],
+      )
+    ).rows[0];
+    if (nasTabelas) return Number(nasTabelas.fator);
+  }
+  throw new ErroHttp(400, `Falta a unidade kg para "${item.descricao}", no insumo da obra e nas tabelas de insumos. Em Engenharia › Obra › Insumos › Editar, cadastre kg com quantos ${item.unidade} cabem em 1 kg.`);
 }
 
 async function detalharCotacao(c: Cliente, empresaId: string, id: string) {
@@ -1586,7 +1601,7 @@ export function rotasSuprimentos(banco: Banco) {
           // Cotado em outra unidade: converte para a unidade do pedido e guarda o preço original.
           const cotadaEm = (p.unidade ?? '').trim();
           const converter = !!cotadaEm && cotadaEm.toLowerCase() !== String(item.unidade).toLowerCase();
-          const precoPedido = converter ? await precoNaUnidadeDoPedido(c, item, cotadaEm, p.precoUnitario) : p.precoUnitario;
+          const precoPedido = converter ? await precoNaUnidadeDoPedido(c, empresaId, item, cotadaEm, p.precoUnitario) : p.precoUnitario;
           await c.query(
             `INSERT INTO cotacoes_precos (empresa_id, cotacao_fornecedor_id, cotacao_item_id, preco_unitario_centavos, unidade_cotada, preco_cotado_centavos) VALUES ($1, $2, $3, $4, $5, $6)
              ON CONFLICT (cotacao_fornecedor_id, cotacao_item_id) DO UPDATE SET preco_unitario_centavos = EXCLUDED.preco_unitario_centavos, unidade_cotada = EXCLUDED.unidade_cotada, preco_cotado_centavos = EXCLUDED.preco_cotado_centavos`,
