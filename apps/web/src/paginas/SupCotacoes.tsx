@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormE
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, lerNumero, moedaCampo } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
+import { normalizaBusca } from '../componentes/SeletorBusca';
 import { arquivoParaBase64 } from '../componentes/LeituraIa';
 import {
   Assinatura,
@@ -407,6 +408,10 @@ export function CotacaoDetalhe() {
   const [convidar, setConvidar] = useState<string[] | null>(null);
   const [escolhas, setEscolhas] = useState<Record<string, { vencedorId: string | null; justificativa: string }>>({});
   const [justGeral, setJustGeral] = useState('');
+  const [buscaConvite, setBuscaConvite] = useState('');
+  // Fornecedores que entram no menor preço (null = todos os da cotação).
+  const [selMenor, setSelMenor] = useState<string[] | null>(null);
+  const [fornecedorUnico, setFornecedorUnico] = useState('');
 
   const aplicar = useCallback((n: Cotacao) => {
     setC(n);
@@ -440,6 +445,7 @@ export function CotacaoDetalhe() {
   const doc = documento ? c.fornecedores.find((f) => f.id === documento) : null;
   if (doc) return <PedidoDeCotacao c={c} f={doc} aoVoltar={() => setDocumento(null)} />;
   const emResposta = resposta ? c.fornecedores.find((f) => f.id === resposta) : null;
+  const efetivoMenor = selMenor ?? c.fornecedores.map((f) => f.id);
 
   const salvarEscolhas = () =>
     executar(
@@ -527,18 +533,28 @@ export function CotacaoDetalhe() {
         <div className="cartao-topo">
           <h2>Fornecedores</h2>
           {aberta && !convidar && (
-            <button className="btn btn-link nao-imprimir" type="button" onClick={() => setConvidar(c.fornecedores.map((f) => f.fornecedorId))}>Incluir ou tirar fornecedores</button>
+            <button className="btn btn-link nao-imprimir" type="button" onClick={() => { setBuscaConvite(''); setConvidar(c.fornecedores.map((f) => f.fornecedorId)); }}>Incluir ou tirar fornecedores</button>
           )}
         </div>
         {convidar ? (
           <div className="form nao-imprimir">
+            <div className="campo">
+              <label htmlFor="busca-convite">Buscar fornecedor</label>
+              <input id="busca-convite" type="search" value={buscaConvite} onChange={(e) => setBuscaConvite(e.target.value)} placeholder="Nome ou nome fantasia" />
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>{convidar.length} de 10 selecionados.</p>
             <div className="lista-marcar">
-              {todos.map((f) => (
-                <label key={f.id} className="marcar">
-                  <input type="checkbox" checked={convidar.includes(f.id)} onChange={(e) => setConvidar(e.target.checked ? [...convidar, f.id].slice(0, 10) : convidar.filter((x) => x !== f.id))} />
-                  <span>{nomeFornecedor(f)}</span>
-                </label>
-              ))}
+              {(() => {
+                const termo = normalizaBusca(buscaConvite.trim());
+                const visiveis = todos.filter((f) => normalizaBusca(nomeFornecedor(f)).includes(termo));
+                if (visiveis.length === 0) return <p className="small muted">Nenhum fornecedor encontrado.</p>;
+                return visiveis.map((f) => (
+                  <label key={f.id} className="marcar">
+                    <input type="checkbox" checked={convidar.includes(f.id)} onChange={(e) => setConvidar(e.target.checked ? [...convidar, f.id].slice(0, 10) : convidar.filter((x) => x !== f.id))} />
+                    <span>{nomeFornecedor(f)}</span>
+                  </label>
+                ));
+              })()}
             </div>
             <div className="acoes">
               <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => { executar(() => api(`/sup/cotacoes/${c.id}/fornecedores`, { metodo: 'PUT', corpo: { fornecedorIds: convidar } }), 'Fornecedores atualizados.'); setConvidar(null); }}>
@@ -682,6 +698,65 @@ export function CotacaoDetalhe() {
           c.justificativa && <p className="small"><b>Justificativa:</b> {c.justificativa}</p>
         )}
       </div>
+
+      {aberta && (
+        <div className="card nao-imprimir">
+          <h2>Definir a compra</h2>
+          <p className="small muted" style={{ marginTop: 0 }}>
+            Escolha a forma de decidir. Se a escolha fugir do menor preço, escreva a justificativa geral abaixo da tabela.
+          </p>
+          <div className="campo">
+            <span className="rotulo">Menor preço só entre estes fornecedores</span>
+            <div className="lista-marcar">
+              {c.fornecedores.map((f) => (
+                <label key={f.id} className="marcar">
+                  <input
+                    type="checkbox"
+                    checked={efetivoMenor.includes(f.id)}
+                    onChange={(e) => setSelMenor(e.target.checked ? [...efetivoMenor, f.id] : efetivoMenor.filter((x) => x !== f.id))}
+                  />
+                  <span>{f.nome}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+          <div className="acoes">
+            <button
+              className="btn btn-primario"
+              type="button"
+              disabled={ocupado || efetivoMenor.length === 0}
+              onClick={() => executar(() => api(`/sup/cotacoes/${c.id}/vencedores`, { metodo: 'PUT', corpo: { menorPreco: true, fornecedorIds: efetivoMenor, justificativa: justGeral || null } }), 'Menor preço entre os escolhidos aplicado.')}
+            >
+              Aplicar menor preço entre os escolhidos
+            </button>
+          </div>
+          <div className="campo" style={{ marginTop: 16 }}>
+            <label htmlFor="forn-unico">Todos os itens com um fornecedor</label>
+            <select id="forn-unico" value={fornecedorUnico} onChange={(e) => setFornecedorUnico(e.target.value)}>
+              <option value="">Escolha o fornecedor</option>
+              {c.fornecedores.map((f) => (
+                <option key={f.id} value={f.id}>{f.nome} · cotou {f.itensCotados} de {c.itens.length}</option>
+              ))}
+            </select>
+          </div>
+          {fornecedorUnico && (() => {
+            const f = c.fornecedores.find((x) => x.id === fornecedorUnico);
+            return f && f.itensCotados < c.itens.length ? (
+              <p className="small" style={{ margin: '6px 0 0' }}>{f.nome} não cotou {c.itens.length - f.itensCotados} item(ns); eles ficam sem escolha.</p>
+            ) : null;
+          })()}
+          <div className="acoes">
+            <button
+              className="btn btn-primario"
+              type="button"
+              disabled={ocupado || !fornecedorUnico}
+              onClick={() => executar(() => api(`/sup/cotacoes/${c.id}/vencedores`, { metodo: 'PUT', corpo: { fornecedorId: fornecedorUnico, justificativa: justGeral || null } }), 'Todos os itens cotados por este fornecedor foram escolhidos.')}
+            >
+              Escolher este fornecedor para os itens
+            </button>
+          </div>
+        </div>
+      )}
 
       {aberta && (
         <div className="acoes nao-imprimir">

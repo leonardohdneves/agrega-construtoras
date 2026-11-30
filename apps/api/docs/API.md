@@ -263,7 +263,7 @@ Total: 429 rotas, 10 públicas, 4 do legado da concreteira.
 | `GET /api/sup/servicos/{obraItemId}/saldo` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo | `obraId` |  |
 | `GET /api/sup/cotacoes/leitura-ia` | Só sugere preços e condições: nada é gravado aqui. O usuário confere na tela e salva pela resposta do fornecedor. | Dono, Gestor, Comprador, Administrativo |  |  |
 | `POST /api/sup/cotacoes/{id}/leitura-ia` |  | Dono, Gestor, Comprador, Administrativo |  | `arquivo`*, `tipo`* |
-| `PUT /api/sup/cotacoes/{id}/vencedores` |  | Dono, Gestor, Comprador, Administrativo |  | `menorPreco`, `itens`, `justificativa` |
+| `PUT /api/sup/cotacoes/{id}/vencedores` |  | Dono, Gestor, Comprador, Administrativo |  | `menorPreco`, `fornecedorIds`, `fornecedorId`, `itens`, `justificativa` |
 | `POST /api/sup/cotacoes/{id}/concluir` | Conclui o mapa: um pedido (rascunho) para cada fornecedor vencedor. | Dono, Gestor, Comprador, Administrativo |  |  |
 | `POST /api/sup/cotacoes/{id}/cancelar` |  | Dono, Gestor, Comprador, Administrativo |  |  |
 | `GET /api/sup/pedidos` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo, Almoxarife |  |  |

@@ -1628,9 +1628,13 @@ export function rotasSuprimentos(banco: Banco) {
     });
 
     // Escolha do vencedor de cada item. Sem `vencedorId` em nenhum item = aplicar o menor preço em todos.
+    // Três formas de decidir: `menorPreco` (todos os fornecedores, ou só os de `fornecedorIds`), `fornecedorId` (todos os itens
+    // desse fornecedor, mesmo que não seja o mais barato) ou `itens` (escolha item a item).
     const corpoPutCotacoesVencedores = z
     .object({
       menorPreco: z.boolean().optional().default(false),
+      fornecedorIds: z.array(z.string().regex(UUID)).max(10).optional(),
+      fornecedorId: z.string().regex(UUID).nullable().optional(),
       itens: z.array(z.object({ itemId: z.string().regex(UUID), vencedorId: z.union([z.string().regex(UUID), z.null()]), justificativa: texto(300) })).max(100).default([]),
       justificativa: texto(1000),
     });
@@ -1641,7 +1645,21 @@ export function rotasSuprimentos(banco: Banco) {
       await emTransacao(banco, async (c) => {
         await cotacaoAberta(c, empresaId, req.params.id);
         const mapa = await detalharCotacao(c, empresaId, req.params.id);
-        const escolhas = d.menorPreco ? mapa.itens.map((i) => ({ itemId: i.id, vencedorId: i.menorPrecoId, justificativa: null })) : d.itens;
+        const daCotacao = new Set(mapa.fornecedores.map((f) => f.id as string));
+        if (d.fornecedorIds && d.fornecedorIds.some((id) => !daCotacao.has(id))) throw new ErroHttp(400, 'Escolha só fornecedores desta cotação.');
+        if (d.fornecedorId && !daCotacao.has(d.fornecedorId)) throw new ErroHttp(400, 'Escolha um fornecedor desta cotação.');
+        // Nas formas por fornecedor, a justificativa geral vale para os itens que não saem do menor preço.
+        const geral = d.justificativa || null;
+        const escolhas = d.fornecedorId
+          ? mapa.itens.map((i) => ({ itemId: i.id, vencedorId: i.ofertas.some((o) => o.cotacaoFornecedorId === d.fornecedorId) ? d.fornecedorId! : null, justificativa: geral }))
+          : d.menorPreco
+            ? mapa.itens.map((i) => {
+                // Sem seleção, o menor entre todos (como antes). Com seleção, o menor só entre os escolhidos.
+                const considerados = d.fornecedorIds ? i.ofertas.filter((o) => d.fornecedorIds!.includes(o.cotacaoFornecedorId)) : i.ofertas;
+                const melhor = considerados.length ? considerados.reduce((a, b) => (b.precoUnitario < a.precoUnitario ? b : a)) : null;
+                return { itemId: i.id, vencedorId: melhor?.cotacaoFornecedorId ?? null, justificativa: d.fornecedorIds ? geral : null };
+              })
+            : d.itens;
         for (const e of escolhas) {
           const item = mapa.itens.find((i) => i.id === e.itemId);
           if (!item) throw new ErroHttp(400, 'Item não pertence a esta cotação.');
@@ -1650,12 +1668,12 @@ export function rotasSuprimentos(banco: Banco) {
             if (!oferta) throw new ErroHttp(400, `${item.descricao}: este fornecedor não cotou o item.`);
             const menor = item.ofertas.find((o) => o.cotacaoFornecedorId === item.menorPrecoId)!;
             if (oferta.precoUnitario > menor.precoUnitario && !e.justificativa)
-              throw new ErroHttp(400, `${item.descricao}: escreva a justificativa para não comprar pelo menor preço.`);
+              throw new ErroHttp(400, `${item.descricao}: escreva a justificativa para não comprar pelo menor preço (no item ou na justificativa geral).`);
           }
           await c.query('UPDATE cotacoes_itens SET vencedor_id = $2, justificativa = $3 WHERE id = $1', [e.itemId, e.vencedorId, e.vencedorId ? e.justificativa : null]);
         }
         await c.query('UPDATE cotacoes SET justificativa = coalesce($2, justificativa), atualizado_em = now() WHERE id = $1', [req.params.id, d.justificativa]);
-        await auditar(c, { empresaId, usuarioId: usuarioDe(req).id, acao: 'alterar', entidade: 'cotacoes', entidadeId: req.params.id, depois: { vencedores: escolhas.filter((e) => e.vencedorId).length, menorPreco: d.menorPreco } });
+        await auditar(c, { empresaId, usuarioId: usuarioDe(req).id, acao: 'alterar', entidade: 'cotacoes', entidadeId: req.params.id, depois: { vencedores: escolhas.filter((e) => e.vencedorId).length, menorPreco: d.menorPreco, fornecedorIds: d.fornecedorIds ?? null, fornecedorId: d.fornecedorId ?? null } });
       });
       return { cotacao: await detalharCotacao(banco, empresaId, req.params.id) };
     });
