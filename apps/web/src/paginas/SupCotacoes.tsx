@@ -143,7 +143,8 @@ export function NovaCotacao() {
 }
 
 type RespostaLidaIa = {
-  precos: { itemId: string; precoUnitario: number }[];
+  precos: { itemId: string; precoUnitario: number; descontoPercentual: number | null; unidade: string | null }[];
+  descontoTotal: number | null;
   prazoEntregaDias: number | null;
   condicaoPagamento: string | null;
   frete: number | null;
@@ -296,16 +297,36 @@ function FormResposta({ cotacao, f, aoSalvar, aoFechar }: { cotacao: Cotacao; f:
       <LeituraProposta
         cotacaoId={cotacao.id}
         aoLer={(r) => {
+          // O preço entra líquido do desconto por item. A unidade impressa vai para o seletor quando for conhecida
+          // (tonelada, kg ou a do pedido); a unidade desconhecida fica a do pedido e a dúvida aparece na leitura.
+          const mapaUnidade = (impressa: string | null, doPedido: string): string => {
+            if (!impressa) return doPedido;
+            const u = impressa.trim().toLowerCase();
+            if (['to', 'ton', 'tonelada', 'toneladas', 't'].includes(u)) return 't';
+            if (u === 'kg') return 'kg';
+            return doPedido;
+          };
           setPrecos((atual) => {
             const proximo = { ...atual };
-            for (const p of r.precos) proximo[p.itemId] = campoNumero(p.precoUnitario, 4);
+            for (const p of r.precos) {
+              const liquido = Math.round(p.precoUnitario * (1 - (p.descontoPercentual ?? 0) / 100) * 10000) / 10000;
+              proximo[p.itemId] = campoNumero(liquido, 4);
+            }
+            return proximo;
+          });
+          setUnidades((atual) => {
+            const proximo = { ...atual };
+            for (const p of r.precos) {
+              const item = cotacao.itens.find((x) => x.id === p.itemId);
+              if (item) proximo[p.itemId] = mapaUnidade(p.unidade, item.unidade);
+            }
             return proximo;
           });
           setD((atual) => ({
             prazo: r.prazoEntregaDias === null ? atual.prazo : String(r.prazoEntregaDias),
             condicao: r.condicaoPagamento ?? atual.condicao,
             frete: r.frete === null ? atual.frete : moedaCampo(r.frete),
-            desconto: atual.desconto,
+            desconto: r.descontoTotal === null ? atual.desconto : moedaCampo(r.descontoTotal),
             validade: r.validade ?? atual.validade,
             observacao: r.observacao ?? atual.observacao,
           }));
