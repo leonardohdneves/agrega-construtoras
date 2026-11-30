@@ -1,7 +1,9 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { FormBaixa } from '../componentes/FormBaixa';
-import { LeituraIa, type DadosLidos } from '../componentes/LeituraIa';
+import { LeituraIa, type DadosLidos, type ItemLidoDoc } from '../componentes/LeituraIa';
+import { SeletorBusca } from '../componentes/SeletorBusca';
+import { opcoesEap } from '../componentes/eapOpcoes';
 import {
   api,
   dividirParcelas,
@@ -106,7 +108,8 @@ const novoItemEstoque = (): ItemEstoque => ({ chave: `e${++seqEstoque}`, descric
 function LinhaEstoque({ item, numero, aoMudar, aoRemover }: { item: ItemEstoque; numero: number; aoMudar: (campos: Partial<ItemEstoque>) => void; aoRemover?: () => void }) {
   const [obras, setObras] = useState<{ id: string; codigo: string; nome: string }[]>([]);
   const [insumos, setInsumos] = useState<{ id: string; codigo: string; descricao: string }[]>([]);
-  const [etapas, setEtapas] = useState<{ id: string; codigo: string; descricao: string }[]>([]);
+  const [etapas, setEtapas] = useState<{ id: string; codigo: string; descricao: string; nivel?: string; paiId?: string | null }[]>([]);
+  const [nivelEap, setNivelEap] = useState('');
   const [estoques, setEstoques] = useState<{ id: string; codigo: string; nome: string; obraId: string | null }[]>([]);
   useEffect(() => {
     api<{ obras: { id: string; codigo: string; nome: string }[] }>('/eng/obras').then((r) => setObras(r.obras ?? [])).catch(() => setObras([]));
@@ -114,7 +117,7 @@ function LinhaEstoque({ item, numero, aoMudar, aoRemover }: { item: ItemEstoque;
   useEffect(() => {
     if (!item.obraId) { setInsumos([]); setEtapas([]); setEstoques([]); return; }
     api<{ itens: { id: string; codigo: string; descricao: string }[] }>(`/eng/obras/${item.obraId}/itens?tipo=insumo`).then((r) => setInsumos(r.itens ?? [])).catch(() => setInsumos([]));
-    api<{ nos: { id: string; codigo: string; descricao: string }[] }>(`/eng/obras/${item.obraId}/eap`).then((r) => setEtapas(r.nos ?? [])).catch(() => setEtapas([]));
+    api<{ nivelApropriacao: string; nos: { id: string; codigo: string; descricao: string; nivel: string; paiId: string | null }[] }>(`/eng/obras/${item.obraId}/eap`).then((r) => { setEtapas(r.nos ?? []); setNivelEap(r.nivelApropriacao); }).catch(() => setEtapas([]));
     api<{ estoques: { id: string; codigo: string; nome: string; obraId: string | null }[] }>(`/sup/estoques?obraId=${item.obraId}`).then((r) => setEstoques(r.estoques ?? [])).catch(() => setEstoques([]));
   }, [item.obraId]);
   return (
@@ -142,18 +145,21 @@ function LinhaEstoque({ item, numero, aoMudar, aoRemover }: { item: ItemEstoque;
           {obras.map((o) => <option key={o.id} value={o.id}>{o.codigo} · {o.nome}</option>)}
         </select>
       </div>
-      <div className="campo">
-        <label htmlFor={`es-ins-${item.chave}`}>Insumo da obra</label>
-        <select id={`es-ins-${item.chave}`} value={item.obraItemId} disabled={!item.obraId} onChange={(e) => aoMudar({ obraItemId: e.target.value })}>
-          <option value="">Escolha o insumo</option>
-          {insumos.map((i) => <option key={i.id} value={i.id}>{i.codigo} · {i.descricao}</option>)}
-        </select>
-      </div>
+      <SeletorBusca
+        id={`es-ins-${item.chave}`}
+        label="Insumo da obra"
+        opcoes={insumos.map((i) => ({ id: i.id, rotulo: `${i.codigo} · ${i.descricao}` }))}
+        valor={item.obraItemId}
+        onChange={(v) => aoMudar({ obraItemId: v })}
+        vazio="Escolha o insumo"
+        disabled={!item.obraId}
+        resultadosVisiveis
+      />
       <div className="campo">
         <label htmlFor={`es-eap-${item.chave}`}>Etapa da EAP</label>
         <select id={`es-eap-${item.chave}`} value={item.eapNoId} disabled={!item.obraId} onChange={(e) => aoMudar({ eapNoId: e.target.value })}>
           <option value="">Escolha a etapa</option>
-          {etapas.map((n) => <option key={n.id} value={n.id}>{n.codigo} {n.descricao}</option>)}
+          {opcoesEap(etapas, nivelEap).map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
         </select>
       </div>
       <div className="campo">
@@ -241,7 +247,23 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
     }
   }
   // Preenche o formulário com os dados lidos do documento (foto ou PDF). Nada é salvo; o usuário confere antes.
-  function aplicarLeitura(d: DadosLidos) {
+  function aplicarLeitura(d: DadosLidos, itens: ItemLidoDoc[]) {
+    // Os itens lidos pré-preenchem a entrada no estoque; obra, insumo e etapa ficam para quem confere.
+    if (tipo === 'despesa' && itens.length) {
+      // Itens brutos com desconto no total: rateia, para a soma não passar do valor do documento.
+      const somaItens = itens.reduce((s, i) => s + (i.valor ?? 0), 0);
+      const total = typeof d.valorTotal === 'number' ? d.valorTotal : 0;
+      const fator = total > 0 && somaItens > total ? total / somaItens : 1;
+      setItensEstoque(
+        itens.map((i) => ({
+          ...novoItemEstoque(),
+          descricao: i.descricao,
+          quantidade: i.quantidade === null ? '' : i.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 }),
+          unidade: i.unidade ?? '',
+          valor: i.valor === null ? '' : moedaCampo(Math.floor(i.valor * fator * 100 + (fator === 1 ? 0.5 : 0)) / 100),
+        })),
+      );
+    }
     setF((atual) => ({
       ...atual,
       descricao: typeof d.descricao === 'string' ? d.descricao : atual.descricao,

@@ -25,6 +25,8 @@ import {
   type NotaFiscal,
   type TipoLanc,
 } from '../api';
+import { SeletorBusca } from '../componentes/SeletorBusca';
+import { opcoesEap } from '../componentes/eapOpcoes';
 import { OpcoesCategoria, useCadastros, type Cadastros } from './Lancamento';
 import { imagemParaJpeg } from '../leitorBarras';
 
@@ -456,7 +458,8 @@ function Vinculos({ item, emissao, aoSalvar, aoFechar }: { item: ItemNota; emiss
 function ApropriacaoEstoque({ item, editavel, salvar }: { item: ItemNota; editavel: boolean; salvar: (corpo: Record<string, unknown>) => void }) {
   const [obras, setObras] = useState<{ id: string; codigo: string; nome: string }[]>([]);
   const [insumos, setInsumos] = useState<{ id: string; codigo: string; descricao: string }[]>([]);
-  const [etapas, setEtapas] = useState<{ id: string; codigo: string; descricao: string }[]>([]);
+  const [etapas, setEtapas] = useState<{ id: string; codigo: string; descricao: string; nivel?: string; paiId?: string | null }[]>([]);
+  const [nivelEap, setNivelEap] = useState('');
   const [estoques, setEstoques] = useState<{ id: string; codigo: string; nome: string; obraId: string | null }[]>([]);
   // Falha ao carregar as listas aparece na tela (antes o erro era engolido e o seletor ficava vazio, P11).
   const [falha, setFalha] = useState('');
@@ -469,7 +472,7 @@ function ApropriacaoEstoque({ item, editavel, salvar }: { item: ItemNota; editav
     setFalha('');
     if (!item.obraId) { setInsumos([]); setEtapas([]); setEstoques([]); return; }
     api<{ itens: { id: string; codigo: string; descricao: string }[] }>(`/eng/obras/${item.obraId}/itens?tipo=insumo`).then((r) => setInsumos(r.itens ?? [])).catch((e) => { setInsumos([]); avisar(e); });
-    api<{ nos: { id: string; codigo: string; descricao: string }[] }>(`/eng/obras/${item.obraId}/eap`).then((r) => setEtapas(r.nos ?? [])).catch((e) => { setEtapas([]); avisar(e); });
+    api<{ nivelApropriacao: string; nos: { id: string; codigo: string; descricao: string; nivel: string; paiId: string | null }[] }>(`/eng/obras/${item.obraId}/eap`).then((r) => { setEtapas(r.nos ?? []); setNivelEap(r.nivelApropriacao); }).catch((e) => { setEtapas([]); avisar(e); });
     api<{ estoques: { id: string; codigo: string; nome: string; obraId: string | null }[] }>(`/sup/estoques?obraId=${item.obraId}`).then((r) => setEstoques(r.estoques ?? [])).catch((e) => { setEstoques([]); avisar(e); });
   }, [item.obraId]);
   if (!editavel) {
@@ -481,13 +484,20 @@ function ApropriacaoEstoque({ item, editavel, salvar }: { item: ItemNota; editav
         <option value="">Obra…</option>
         {obras.map((o) => <option key={o.id} value={o.id}>{o.codigo} · {o.nome}</option>)}
       </select>
-      <select aria-label="Insumo da obra" className="campo-tabela" value={item.obraItemId ?? ''} disabled={!item.obraId} onChange={(e) => salvar({ obraItemId: e.target.value || null })}>
-        <option value="">Insumo…</option>
-        {insumos.map((i) => <option key={i.id} value={i.id}>{i.codigo} · {i.descricao}</option>)}
-      </select>
+      <SeletorBusca
+        id={`nota-ins-${item.id}`}
+        label="Insumo da obra"
+        semRotulo
+        opcoes={insumos.map((i) => ({ id: i.id, rotulo: `${i.codigo} · ${i.descricao}` }))}
+        valor={item.obraItemId ?? ''}
+        onChange={(v) => salvar({ obraItemId: v || null })}
+        vazio="Insumo…"
+        disabled={!item.obraId}
+        resultadosVisiveis
+      />
       <select aria-label="Etapa da EAP" className="campo-tabela" value={item.eapNoId ?? ''} disabled={!item.obraId} onChange={(e) => salvar({ eapNoId: e.target.value || null })}>
         <option value="">Etapa…</option>
-        {etapas.map((n) => <option key={n.id} value={n.id}>{n.codigo} {n.descricao}</option>)}
+        {opcoesEap(etapas, nivelEap).map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
       </select>
       <select aria-label="Estoque de recebimento" className="campo-tabela" value={item.obraEstoqueId ?? ''} disabled={!item.obraId} onChange={(e) => salvar({ obraEstoqueId: e.target.value || null })}>
         <option value="">Recebimento da obra</option>

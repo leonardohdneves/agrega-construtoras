@@ -14,6 +14,8 @@ export type LancamentoLido = {
   pessoaNome: string | null;
   pessoaCnpjCpf: string | null;
   parcelas: number | null;
+  /** Itens do documento, para pré-preencher a entrada no estoque. */
+  itens: { descricao: string; quantidade: number | null; unidade: string | null; valor: number | null }[];
   duvidas: string[];
 };
 
@@ -31,6 +33,20 @@ const FERRAMENTA = {
       parcelas: { type: 'integer', description: 'Quantas parcelas o documento mostra. 1 se for à vista ou parcela única.' },
       pessoaNome: { type: 'string', description: 'Nome ou razão social da outra parte: quem recebe o pagamento (despesa) ou quem paga a construtora (receita).' },
       pessoaCnpjCpf: { type: 'string', description: 'CNPJ ou CPF dessa outra parte, só com números ou como impresso.' },
+      itens: {
+        type: 'array',
+        description: 'Um registro por linha da tabela de produtos ou serviços. Vazio se o documento não lista itens (boleto, comprovante).',
+        items: {
+          type: 'object',
+          properties: {
+            descricao: { type: 'string', description: 'Descrição do item, como impressa.' },
+            quantidade: { type: 'number' },
+            unidade: { type: 'string', description: 'Unidade, como impressa (ex.: BR, KG, SC).' },
+            valorTotal: { type: 'number', description: 'Valor total do item em reais.' },
+          },
+          required: ['descricao'],
+        },
+      },
       duvidas: { type: 'array', items: { type: 'string' }, description: 'Campos que não deu para ler com segurança.' },
     },
   },
@@ -65,6 +81,12 @@ export function lancamentoDaIa(bruto: Record<string, unknown>): LancamentoLido {
     pessoaNome: texto(bruto.pessoaNome, 200),
     pessoaCnpjCpf: doc.length === 11 || doc.length === 14 ? doc : null,
     parcelas,
+    itens: (Array.isArray(bruto.itens) ? (bruto.itens as Record<string, unknown>[]) : []).slice(0, 100).flatMap((i) => {
+      const descricao = texto(i?.descricao, 200);
+      if (!descricao) return [];
+      const q = typeof i.quantidade === 'number' && Number.isFinite(i.quantidade) && i.quantidade > 0 ? i.quantidade : null;
+      return [{ descricao, quantidade: q, unidade: texto(i.unidade, 20), valor: valorDaIa(i.valorTotal) }];
+    }),
     duvidas,
   };
 }

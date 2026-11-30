@@ -811,7 +811,7 @@ export function rotasFinanceiro(banco: Banco) {
       if (lido.vencimento) dados.vencimento = lido.vencimento;
       if (lido.valorTotal !== null) dados.valorTotal = lido.valorTotal;
       if (pessoaId) dados.pessoaId = pessoaId;
-      return { dados, duvidas };
+      return { dados, duvidas, itens: lido.itens };
     });
 
     app.get('/lancamentos/pedidos-disponiveis', async (req) => {
