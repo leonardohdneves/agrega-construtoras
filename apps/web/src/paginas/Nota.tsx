@@ -1423,6 +1423,7 @@ function PedidosParaNota({ nota, aoLigado }: { nota: NotaFiscal; aoLigado: () =>
   const [escolhido, setEscolhido] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
+  const [manual, setManual] = useState<Record<string, { pedidoItemId: string; quantidade: string }>>({});
 
   useEffect(() => {
     api<{ pedidos: CandidatoPedido[] }>(`/fin/notas/${nota.id}/pedidos-candidatos`)
@@ -1435,15 +1436,25 @@ function PedidosParaNota({ nota, aoLigado }: { nota: NotaFiscal; aoLigado: () =>
 
   if (!pedidos?.length) return null;
   const p = pedidos.find((x) => x.id === escolhido) ?? pedidos[0];
-  const nomeItemPedido = (pedidoItemId: string) => p.itens.find((i) => i.id === pedidoItemId)?.descricao ?? '';
+
+  // Escolha por item: a sugestão é o ponto de partida; quem confere pode trocar o item do pedido e a quantidade.
+  const escolhaDo = (notaItemId: string, quantidadeNota: number) => {
+    if (manual[notaItemId]) return manual[notaItemId];
+    const s = p.sugestoes.find((x) => x.notaItemId === notaItemId);
+    return { pedidoItemId: s?.pedidoItemId ?? '', quantidade: s ? String(s.quantidade) : String(quantidadeNota) };
+  };
+  const ligados = nota.itens.filter((i) => escolhaDo(i.id, i.quantidade).pedidoItemId).length;
 
   async function ligar() {
     setOcupado(true);
     setErro('');
     try {
       const itens = nota.itens.map((i) => {
-        const s = p.sugestoes.find((x) => x.notaItemId === i.id);
-        return { notaItemId: i.id, pedidoItemId: s?.pedidoItemId ?? null, quantidade: s?.quantidade ?? null };
+        const e = escolhaDo(i.id, i.quantidade);
+        if (!e.pedidoItemId) return { notaItemId: i.id, pedidoItemId: null, quantidade: null };
+        const q = Number(e.quantidade.replace(/\./g, '').replace(',', '.'));
+        if (!(q > 0)) throw new Error(`Informe a quantidade recebida de ${i.descricao}.`);
+        return { notaItemId: i.id, pedidoItemId: e.pedidoItemId, quantidade: q };
       });
       await api(`/fin/notas/${nota.id}/pedido`, { metodo: 'PUT', corpo: { pedidoId: p.id, itens } });
       aoLigado();
@@ -1472,20 +1483,38 @@ function PedidosParaNota({ nota, aoLigado }: { nota: NotaFiscal; aoLigado: () =>
         Pedido nº {String(p.numero).padStart(4, '0')} · {formatarData(p.data)} · {formatarMoeda(p.total)}
         {p.condicaoPagamento ? ` · ${p.condicaoPagamento}` : ''}
         {` · ${p.freteTipo === 'transportadora' ? 'frete por transportadora' : p.freteTipo === 'proprio' ? 'frete próprio' : 'frete CIF'}`}
-        {` · ${p.sugestoes.length} de ${nota.itens.length} itens da nota casam com o pedido`}
+        {` · ${ligados} de ${nota.itens.length} itens da nota ligados ao pedido`}
       </p>
       <table>
         <thead>
-          <tr><th>Item da nota</th><th>Item do pedido (sugerido)</th><th>Qtd. recebida</th></tr>
+          <tr><th>Item da nota</th><th>Item do pedido</th><th>Qtd. recebida (unid. do pedido)</th></tr>
         </thead>
         <tbody>
           {nota.itens.map((i) => {
-            const s = p.sugestoes.find((x) => x.notaItemId === i.id);
+            const e = escolhaDo(i.id, i.quantidade);
+            const sugestao = p.sugestoes.find((x) => x.notaItemId === i.id);
             return (
               <tr key={i.id}>
                 <td>{i.descricao}</td>
-                <td className="small">{s ? nomeItemPedido(s.pedidoItemId) : <span className="muted">sem correspondência</span>}</td>
-                <td className="mono small">{s ? `${formatarNumero(s.quantidade, 3)} ${i.unidade ?? ''}` : '—'}</td>
+                <td>
+                  <select aria-label={`Item do pedido para ${i.descricao}`} value={e.pedidoItemId} onChange={(ev) => setManual({ ...manual, [i.id]: { pedidoItemId: ev.target.value, quantidade: e.quantidade } })} style={{ maxWidth: 280 }}>
+                    <option value="">Não ligar este item</option>
+                    {p.itens.map((x) => <option key={x.id} value={x.id}>{x.descricao}</option>)}
+                  </select>
+                  {!sugestao && <span className="small muted" style={{ display: 'block' }}>sem sugestão automática: escolha o item do pedido</span>}
+                </td>
+                <td>
+                  <input
+                    aria-label={`Quantidade de ${i.descricao}`}
+                    className="mono"
+                    inputMode="decimal"
+                    disabled={!e.pedidoItemId}
+                    value={e.quantidade}
+                    onChange={(ev) => setManual({ ...manual, [i.id]: { pedidoItemId: e.pedidoItemId, quantidade: ev.target.value } })}
+                    style={{ maxWidth: 120 }}
+                  />
+                  <span className="small muted"> {i.unidade ?? ''}</span>
+                </td>
               </tr>
             );
           })}
@@ -1494,7 +1523,7 @@ function PedidosParaNota({ nota, aoLigado }: { nota: NotaFiscal; aoLigado: () =>
       {erro && <div className="alerta alerta-erro" role="alert" style={{ marginTop: 8 }}>{erro}</div>}
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
         <span className="small muted">Ao ligar, cada item herda a obra, o insumo da obra e a etapa do pedido.</span>
-        <button className="btn btn-primario" type="button" disabled={!p.sugestoes.length || ocupado} onClick={ligar}>
+        <button className="btn btn-primario" type="button" disabled={!ligados || ocupado} onClick={ligar}>
           {ocupado ? 'Ligando…' : `Ligar esta nota ao pedido nº ${String(p.numero).padStart(4, '0')}`}
         </button>
       </div>
