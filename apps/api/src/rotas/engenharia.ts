@@ -1565,7 +1565,13 @@ export function rotasEngenharia(banco: Banco) {
     });
 
     const corpoPostObrasImportar = z
-    .object({ tabelaId: z.string().regex(UUID), composicaoIds: z.array(z.string().regex(UUID)).default([]), insumoIds: z.array(z.string().regex(UUID)).default([]) });
+    .object({
+      tabelaId: z.string().regex(UUID),
+      composicaoIds: z.array(z.string().regex(UUID)).default([]),
+      insumoIds: z.array(z.string().regex(UUID)).default([]),
+      /** Grupo do cadastro para os insumos copiados agora (os que já estavam na obra não mudam). */
+      grupoInsumoId: z.string().regex(UUID).nullable().optional(),
+    });
     app.post<{ Params: { id: string } }>('/obras/:id/importar', { schema: { body: corpoPostObrasImportar } }, async (req) => {
       const d = corpoPostObrasImportar
         .parse(req.body);
@@ -1573,7 +1579,11 @@ export function rotasEngenharia(banco: Banco) {
       return emTransacao(banco, async (c) => {
         const obra = await obraDaEmpresa(c, empresaId, req.params.id);
         const tabela = await tabelaDaEmpresa(c, empresaId, d.tabelaId);
-        const versao = [tabela.fonte === 'sinapi' ? 'SINAPI' : 'Própria', tabela.mes_referencia, tabela.uf, tabela.fonte === 'sinapi' ? (tabela.desonerado ? 'desonerado' : 'não desonerado') : null].filter(Boolean).join(' ');
+        if (d.grupoInsumoId && !(await c.query('SELECT 1 FROM insumo_grupos WHERE id = $1 AND empresa_id = $2', [d.grupoInsumoId, empresaId])).rowCount) {
+          throw new ErroHttp(400, 'Escolha um grupo de insumos cadastrado nesta empresa.');
+        }
+        const grupoInsumo = d.grupoInsumoId ?? null;
+        const versao =[tabela.fonte === 'sinapi' ? 'SINAPI' : 'Própria', tabela.mes_referencia, tabela.uf, tabela.fonte === 'sinapi' ? (tabela.desonerado ? 'desonerado' : 'não desonerado') : null].filter(Boolean).join(' ');
         // Serviços usados dentro dos escolhidos entram junto: sem eles a obra não tem o custo completo.
         // Tabela com a regra de custo da Caixa: os serviços auxiliares vêm pela estrutura direta (o desdobramento só tem insumos).
         const regraSinapi = tabela.regra_custo === 'sinapi';
@@ -1620,6 +1630,7 @@ export function rotasEngenharia(banco: Banco) {
             );
             novos += r.rowCount ?? 0;
             if (tipo === 'insumo' && r.rowCount) await c.query('INSERT INTO obra_insumo_unidades (obra_item_id, unidade, fator) SELECT $1, unidade, fator FROM ref_insumo_unidades WHERE item_id = $2', [r.rows[0].id, x.id]);
+            if (tipo === 'insumo' && r.rowCount && grupoInsumo) await c.query('UPDATE obra_itens SET grupo_insumo_id = $2 WHERE id = $1', [r.rows[0].id, grupoInsumo]);
             x.novo = (r.rowCount ?? 0) > 0;
           }
           return novos;
@@ -1666,8 +1677,10 @@ export function rotasEngenharia(banco: Banco) {
       unidade: z.string().trim().min(1).max(20).optional(),
       preco: z.union([z.number(), z.string()]).optional(),
       unidadesCompra: z.array(esquemaUnidadeCompra).max(10).optional(),
+      /** Grupo do cadastro (só insumos). Trocar o grupo não marca o item como editado. */
+      grupoInsumoId: z.string().regex(UUID).nullable().optional(),
     });
-    app.patch<{ Params: { id: string; itemId: string } }>('/obras/:id/itens/:itemId', { schema: { body: corpoPatchObrasItens } }, async (req) => {
+    app.patch<{ Params: { id: string; itemId: string } }>('/obras/:id/itens/:itemId',{ schema: { body: corpoPatchObrasItens } }, async (req) => {
       const d = corpoPatchObrasItens
         .parse(req.body);
       const empresaId = empresaDo(req);
@@ -1692,7 +1705,16 @@ export function rotasEngenharia(banco: Banco) {
             for (const u of novas) await c.query('INSERT INTO obra_insumo_unidades (obra_item_id, unidade, fator) VALUES ($1,$2,$3)', [i.id, u.unidade, u.fator]);
           }
         }
-        if (!camposMudaram && !unidadesMudaram) return;
+        let grupoMudou = false;
+        if (d.grupoInsumoId !== undefined) {
+          if (i.tipo !== 'insumo') throw new ErroHttp(400, 'O grupo do cadastro vale só para insumos.');
+          if (d.grupoInsumoId && !(await c.query('SELECT 1 FROM insumo_grupos WHERE id = $1 AND empresa_id = $2', [d.grupoInsumoId, empresaId])).rowCount) {
+            throw new ErroHttp(400, 'Escolha um grupo de insumos cadastrado nesta empresa.');
+          }
+          grupoMudou = (d.grupoInsumoId || null) !== (i.grupo_insumo_id || null);
+          if (grupoMudou) await c.query('UPDATE obra_itens SET grupo_insumo_id = $2 WHERE id = $1', [i.id, d.grupoInsumoId || null]);
+        }
+        if (!camposMudaram && !unidadesMudaram && !grupoMudou) return;
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'alterar', entidade: 'obra_itens', entidadeId: i.id, depois: d });
       });
       return { ok: true };
