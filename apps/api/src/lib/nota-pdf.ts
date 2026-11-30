@@ -4,6 +4,7 @@ import { cnpjValido } from './cnpj.ts';
 import { acharChave, acharChaveNfse, chaveAceita, chavePlausivel, decodificarCode128, largurasDaLinha, partesDaChave, partesDaChaveNfse } from './code128.ts';
 import { linhasDoTexto, type ConteudoPdf, type ItemTexto, type Linha } from './pdf.ts';
 import { normalizar } from './sugestoes.ts';
+import { fecharCentavos } from './nfe.ts';
 
 export type TipoNota = 'nfe' | 'nfce' | 'nfse' | 'cte' | 'recibo' | 'cupom' | 'outro';
 export type PessoaLida = { documento: string | null; nome: string | null };
@@ -495,16 +496,27 @@ function avisoSoma(n: NotaLida, soma: number, produtos: number) {
 /** Fecha a leitura (da IA ou do leitor): valor dos produtos, item único quando não há itens, total e parcelas. */
 export function completarLeitura(n: NotaLida): NotaLida {
   const t = n.totais;
-  const soma = n.itens.reduce((s, i) => s + i.valor, 0);
+  let soma = n.itens.reduce((s, i) => s + i.valor, 0);
   const acrescimos = t.frete + t.seguro + t.outras + t.ipi + t.icmsSt;
   const tol = Math.max(1, n.itens.length);
-  // Itens já líquidos do desconto (somam o total da nota sem subtrair o desconto): o desconto já está nos valores,
-  // então não se subtrai de novo. Sem isso a nota fica com o desconto duas vezes.
-  if (n.itens.length && t.total !== null && t.desconto > 0 && Math.abs(soma + acrescimos - t.total) <= tol) {
-    n.avisos.push(
-      `Os itens (${reais(soma)}) já são o total da nota: o desconto de ${reais(t.desconto)} já está nos valores dos itens e não foi subtraído de novo.`,
-    );
-    t.desconto = 0;
+  // Itens impressos já líquidos do desconto (somam o total da nota sem subtrair o desconto). Subtrair o desconto de
+  // novo duplicaria. Com o valor bruto dos produtos na nota, os itens voltam ao bruto (rateio proporcional) e o desconto
+  // fica uma vez só, como no quadro de totais. Sem o bruto, o desconto já está nos itens e é zerado.
+  if (n.itens.length && soma > 0 && t.total !== null && t.desconto > 0 && Math.abs(soma + acrescimos - t.total) <= tol) {
+    if (t.produtos !== null && Math.abs(t.produtos - t.desconto - soma) <= tol) {
+      const bruto = t.produtos;
+      const valores = fecharCentavos(n.itens.map((i) => Math.round((i.valor * bruto) / soma)), bruto);
+      n.itens = n.itens.map((i, k) => ({ ...i, valor: valores[k] }));
+      n.avisos.push(
+        `Os itens vieram com o desconto já aplicado (${reais(soma)}). Foram lançados pelo valor bruto (${reais(bruto)}) com o desconto de ${reais(t.desconto)}, uma vez só.`,
+      );
+      soma = bruto;
+    } else {
+      n.avisos.push(
+        `Os itens (${reais(soma)}) já são o total da nota: o desconto de ${reais(t.desconto)} já está nos valores dos itens e não foi subtraído de novo.`,
+      );
+      t.desconto = 0;
+    }
   }
   if (n.itens.length && t.total !== null && Math.abs(soma + acrescimos - t.desconto - t.total) > tol) {
     // Itens + acréscimos − descontos não dão o total da nota.
