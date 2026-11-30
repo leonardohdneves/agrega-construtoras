@@ -377,7 +377,7 @@ Total: 430 rotas, 10 públicas, 4 do legado da concreteira.
 | `POST /api/fin/notas/itens/{id}/dividir` |  | Dono, Gestor, Financeiro |  | `quantidade`* |
 | `PATCH /api/fin/notas/itens/{id}` |  | Dono, Gestor, Financeiro |  | `planoContaId`, `centroCustoId`, `veiculoId`, `obraId`, `obraItemId`, `eapNoId`, `obraEstoqueId`, `insumoId`, `fatorEstoque`, `descricao`, `unidade`, `quantidade`, `valor`, `pedidoItemId`, `quantidadePedido` |
 | `DELETE /api/fin/notas/itens/{id}` |  | Dono, Gestor, Financeiro |  |  |
-| `POST /api/fin/notas/{id}/apropriar` |  | Dono, Gestor, Financeiro |  | `planoContaId`*, `centroCustoId`, `veiculoId`, `somenteSemCategoria` |
+| `POST /api/fin/notas/{id}/apropriar` |  | Dono, Gestor, Financeiro |  | `planoContaId`, `centroCustoId`, `veiculoId`, `obraId`, `obraEstoqueId`, `somenteSemCategoria` |
 | `GET /api/fin/notas/itens/{id}/candidatos` |  | Dono, Gestor, Financeiro |  |  |
 | `PUT /api/fin/notas/itens/{id}/vinculos` |  | Dono, Gestor, Financeiro |  | `abastecimentoIds`, `osItemIds` |
 | `POST /api/fin/notas/{id}/confirmar` |  | Dono, Gestor, Financeiro |  | `vencimento`, `baixa`, `aprender` |

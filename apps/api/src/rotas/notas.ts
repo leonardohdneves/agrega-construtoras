@@ -1262,9 +1262,17 @@ export function rotasNotas(banco: Banco) {
       return { nota: await detalharNota(banco, empresaId, notaId) };
     });
 
-    // Aplica a mesma apropriação a vários itens (ex.: todos os itens sem categoria).
+    // Aplica a mesma apropriação a vários itens: categoria e centro de custo (ex.: nos itens sem categoria) e, em todos
+    // os itens, a obra e o estoque de recebimento.
     const corpoPostNotasApropriar = z
-    .object({ planoContaId: z.string().uuid('Escolha a categoria.'), centroCustoId: uuidOpc, veiculoId: uuidOpc, somenteSemCategoria: z.boolean().optional().default(true) });
+    .object({
+      planoContaId: z.union([z.string().uuid('Escolha a categoria.'), z.literal('')]).nullable().optional().transform((v) => v || null),
+      centroCustoId: uuidOpc,
+      veiculoId: uuidOpc,
+      obraId: uuidOpc,
+      obraEstoqueId: uuidOpc,
+      somenteSemCategoria: z.boolean().optional().default(true),
+    });
     app.post<{ Params: { id: string } }>('/notas/:id/apropriar', { schema: { body: corpoPostNotasApropriar } }, async (req) => {
       const d = corpoPostNotasApropriar
         .parse(req.body);
@@ -1272,11 +1280,32 @@ export function rotasNotas(banco: Banco) {
       await emTransacao(banco, async (c) => {
         const n = await exigirRascunho(c, empresaId, req.params.id);
         await validarApropriacao(c, empresaId, n.direcao === 'saida' ? 'receita' : 'despesa', d);
-        await c.query(
-          `UPDATE notas_itens SET plano_conta_id = $2, centro_custo_id = $3, veiculo_id = coalesce($4, veiculo_id), sugestao = NULL, regra_id = NULL
-            WHERE nota_id = $1 AND (NOT $5 OR plano_conta_id IS NULL)`,
-          [n.id, d.planoContaId, d.centroCustoId, d.veiculoId, d.somenteSemCategoria],
-        );
+        if (!d.planoContaId && !d.centroCustoId && !d.obraId) throw new ErroHttp(400, 'Escolha a categoria, o centro de custo ou a obra para aplicar.');
+        if (d.planoContaId) {
+          await c.query(
+            `UPDATE notas_itens SET plano_conta_id = $2, centro_custo_id = $3, veiculo_id = coalesce($4, veiculo_id), sugestao = NULL, regra_id = NULL
+              WHERE nota_id = $1 AND (NOT $5 OR plano_conta_id IS NULL)`,
+            [n.id, d.planoContaId, d.centroCustoId, d.veiculoId, d.somenteSemCategoria],
+          );
+        } else if (d.centroCustoId) {
+          await c.query('UPDATE notas_itens SET centro_custo_id = $2 WHERE nota_id = $1', [n.id, d.centroCustoId]);
+        }
+        if (d.obraId) {
+          if (n.direcao !== 'entrada') throw new ErroHttp(400, 'Só notas de compra têm apropriação de estoque.');
+          await validarApropriacaoObra(c, empresaId, d.obraId, null, null);
+          if (d.obraEstoqueId) {
+            const est = (await c.query('SELECT obra_id FROM obra_estoques WHERE id = $1 AND empresa_id = $2 AND ativo', [d.obraEstoqueId, empresaId])).rows[0];
+            if (!est) throw new ErroHttp(400, 'Estoque não encontrado ou inativo.');
+            if (est.obra_id && est.obra_id !== d.obraId) throw new ErroHttp(400, 'Este estoque é de outra obra.');
+          }
+          // Insumo e etapa já escolhidos continuam só se forem da mesma obra.
+          await c.query(
+            `UPDATE notas_itens SET obra_item_id = CASE WHEN obra_id = $2 THEN obra_item_id END,
+                    eap_no_id = CASE WHEN obra_id = $2 THEN eap_no_id END, obra_id = $2, obra_estoque_id = $3
+              WHERE nota_id = $1`,
+            [n.id, d.obraId, d.obraEstoqueId ?? null],
+          );
+        }
       });
       return { nota: await detalharNota(banco, empresaId, req.params.id) };
     });

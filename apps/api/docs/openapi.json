@@ -7272,7 +7272,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1560"
+        "x-fonte": "src/rotas/notas.ts:1589"
       }
     },
     "/api/fin/notas/{id}/pedido": {
@@ -8379,7 +8379,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1284"
+        "x-fonte": "src/rotas/notas.ts:1313"
       }
     },
     "/api/fin/notas/{id}/apropriar": {
@@ -8392,8 +8392,19 @@
                 "type": "object",
                 "properties": {
                   "planoContaId": {
-                    "type": "string",
-                    "format": "uuid"
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ],
+                    "nullable": true
                   },
                   "centroCustoId": {
                     "anyOf": [
@@ -8435,14 +8446,51 @@
                       }
                     ]
                   },
+                  "obraId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "enum": [
+                          "null"
+                        ],
+                        "nullable": true
+                      }
+                    ]
+                  },
+                  "obraEstoqueId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "enum": [
+                          "null"
+                        ],
+                        "nullable": true
+                      }
+                    ]
+                  },
                   "somenteSemCategoria": {
                     "type": "boolean",
                     "default": true
                   }
                 },
-                "required": [
-                  "planoContaId"
-                ],
                 "additionalProperties": false
               }
             }
@@ -8491,7 +8539,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1268"
+        "x-fonte": "src/rotas/notas.ts:1276"
       }
     },
     "/api/fin/notas/itens/{id}/candidatos": {
@@ -8539,7 +8587,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1300"
+        "x-fonte": "src/rotas/notas.ts:1329"
       }
     },
     "/api/fin/notas/itens/{id}/vinculos": {
@@ -8618,7 +8666,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1370"
+        "x-fonte": "src/rotas/notas.ts:1399"
       }
     },
     "/api/fin/notas/{id}/confirmar": {
@@ -8740,7 +8788,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1419"
+        "x-fonte": "src/rotas/notas.ts:1448"
       }
     },
     "/api/fin/notas/{id}/reabrir": {
@@ -8788,7 +8836,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1531"
+        "x-fonte": "src/rotas/notas.ts:1560"
       }
     },
     "/api/fin/notas/{id}/cancelar": {
@@ -8837,7 +8885,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1544"
+        "x-fonte": "src/rotas/notas.ts:1573"
       }
     },
     "/api/fin/regras-apropriacao": {
@@ -8875,7 +8923,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1577"
+        "x-fonte": "src/rotas/notas.ts:1606"
       },
       "post": {
         "requestBody": {
@@ -9000,7 +9048,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1615"
+        "x-fonte": "src/rotas/notas.ts:1644"
       }
     },
     "/api/fin/regras-apropriacao/{id}": {
@@ -9067,7 +9115,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1635"
+        "x-fonte": "src/rotas/notas.ts:1664"
       }
     },
     "/api/fin/conciliacao/resumo": {
