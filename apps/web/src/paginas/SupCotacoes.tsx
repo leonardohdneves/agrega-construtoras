@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormE
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, lerNumero, moedaCampo } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
-import { normalizaBusca } from '../componentes/SeletorBusca';
+import { SeletorBusca, normalizaBusca } from '../componentes/SeletorBusca';
 import { arquivoParaBase64 } from '../componentes/LeituraIa';
 import {
   Assinatura,
@@ -730,15 +730,15 @@ export function CotacaoDetalhe() {
               Aplicar menor preço entre os escolhidos
             </button>
           </div>
-          <div className="campo" style={{ marginTop: 16 }}>
-            <label htmlFor="forn-unico">Todos os itens com um fornecedor</label>
-            <select id="forn-unico" value={fornecedorUnico} onChange={(e) => setFornecedorUnico(e.target.value)}>
-              <option value="">Escolha o fornecedor</option>
-              {c.fornecedores.map((f) => (
-                <option key={f.id} value={f.id}>{f.nome} · cotou {f.itensCotados} de {c.itens.length}</option>
-              ))}
-            </select>
-          </div>
+          <SeletorBusca
+            id="forn-unico"
+            label="Todos os itens com um fornecedor"
+            style={{ marginTop: 16 }}
+            opcoes={c.fornecedores.map((f) => ({ id: f.id, rotulo: `${f.nome} · cotou ${f.itensCotados} de ${c.itens.length}`, busca: f.nome }))}
+            valor={fornecedorUnico}
+            onChange={setFornecedorUnico}
+            vazio="Escolha o fornecedor"
+          />
           {fornecedorUnico && (() => {
             const f = c.fornecedores.find((x) => x.id === fornecedorUnico);
             return f && f.itensCotados < c.itens.length ? (
