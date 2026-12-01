@@ -1,6 +1,8 @@
 // Engenharia · Relatórios: orçamento sintético e analítico, no formato usual de mercado (SIENGE, planilhas do TCU).
 // Sintético: EAP com o total de cada grupo e os serviços com quantidade, preço unitário (já com BDI),
 // preço total e peso (%). Analítico: o mesmo, com os insumos de cada composição abaixo do serviço.
+import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
+import { Assinatura } from '../componentes/Suprimentos';
 import { Component, useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, formatarMoeda } from '../api';
@@ -169,7 +171,17 @@ export function EngRelatorios() {
   const local =obraRel ? [obraRel.endereco, [obraRel.cidade, obraRel.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ') : '';
 
   return (
-    <div className={`relatorio${tipo === 'sintetico' || tipo === 'analitico' ? ' relatorio-retrato' : ''}`}>
+    <div className={`relatorio${tipo === 'sintetico' || tipo === 'analitico' ? ' relatorio-retrato' : ''}${tipo === 'sintetico' ? ' rel-doc' : ''}`}>
+      {tipo === 'sintetico' && relAtual && (
+        <CabecalhoImpresso
+          tipo="Orçamento"
+          numero="Sintético"
+          data={new Date().toLocaleDateString('pt-BR')}
+          titulo="Orçamento sintético"
+          sub={[`Obra ${relAtual.obra.codigo} · ${relAtual.obra.nome}`, local, relAtual.obra.responsavel ? `Responsável técnico: ${relAtual.obra.responsavel}` : ''].filter(Boolean).join(' · ')}
+          resumo={[['Custo direto', formatarMoeda(relAtual.custoTotal)], ['BDI', pct(relAtual.obra.bdiPercentual)], ['Preço total', formatarMoeda(relAtual.precoTotal)]]}
+        />
+      )}
       <CabecalhoDocumento
         modulo="Engenharia"
         minimalista
@@ -445,7 +457,7 @@ function Sintetico({ rel }: { rel: Relatorio }) {
         <tbody>
           {rel.linhas.map((l, i) =>
             l.tipo === 'grupo' ? (
-              <tr key={i} style={estiloGrupo(l.nivel)}>
+              <tr key={i} className="linha-grupo" style={estiloGrupo(l.nivel)}>
                 <td className="mono">{l.item}</td>
                 <td className="small">{ROTULO[l.nivel]}</td>
                 <td colSpan={4}>{l.descricao}</td>
@@ -475,6 +487,10 @@ function Sintetico({ rel }: { rel: Relatorio }) {
         </tbody>
         <Rodape rel={rel} colunas={8} />
       </table>
+      <div className="so-imprimir assinaturas">
+        <Assinatura nome={rel.obra.responsavel ?? ''} papel="Responsável técnico" />
+        <Assinatura nome="" papel="Cliente · de acordo" />
+      </div>
     </div>
   );
 }

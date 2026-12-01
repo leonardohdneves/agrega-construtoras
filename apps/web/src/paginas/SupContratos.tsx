@@ -1,3 +1,4 @@
+import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, hojeLocal, lerNumero, moedaCampo, NOMES_FORMA, type FormaPagamento, type PlanoConta } from '../api';
@@ -415,10 +416,18 @@ export function ContratoDetalhe() {
   const r = k.resumo;
 
   return (
-    <>
+    <div className="rel-doc rel-contrato">
       <div className="nao-imprimir">
         <Link to="/sup/contratos" className="small">← Contratos</Link>
       </div>
+      <CabecalhoImpresso
+        tipo="Contrato de serviços"
+        numero={`nº ${numeroDoc(k.numero)}`}
+        data={k.dataAssinatura ? formatarData(k.dataAssinatura) : undefined}
+        titulo="Contrato de prestação de serviços"
+        sub={`${k.objeto} · vigência ${formatarData(k.inicio)}${k.fim ? ` a ${formatarData(k.fim)}` : ' (sem fim)'}`}
+        resumo={[['Valor do contrato', formatarMoeda(k.resumo.valorContrato)], ['Pagamento', `${k.prazoPagamentoDias} dias`], ['Retenções', textoRetencoes(k.retencoes)], ['Garantia', k.garantiaMeses ? `${k.garantiaMeses} meses` : '—']]}
+      />
       <CabecalhoDocumento
         modulo="Suprimentos"
         titulo={`Contrato nº ${numeroDoc(k.numero)} · ${k.objeto}`}
@@ -604,6 +613,6 @@ export function ContratoDetalhe() {
           )}
         </>
       )}
-    </>
+    </div>
   );
 }

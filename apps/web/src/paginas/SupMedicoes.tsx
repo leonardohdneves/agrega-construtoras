@@ -1,3 +1,4 @@
+import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, hojeLocal, lerNumero, moedaCampo, NOMES_FORMA, somarDias, type FormaPagamento } from '../api';
@@ -445,10 +446,24 @@ export function MedicaoDetalhe() {
   const k = m.contrato;
 
   return (
-    <>
+    <div className="rel-doc">
       <div className="nao-imprimir">
         <Link to="/sup/medicoes" className="small">← Medições</Link> · <Link to={`/sup/contratos/${m.contratoId}`} className="small">Contrato {numeroDoc(k.numero)}</Link>
       </div>
+      <CabecalhoImpresso
+        tipo="Boletim de medição"
+        numero={`nº ${String(m.sequencia).padStart(2, '0')}`}
+        data={`${formatarData(m.periodoInicio)} a ${formatarData(m.periodoFim)}`}
+        titulo="Medição de serviços"
+        sub={`Contrato nº ${numeroDoc(k.numero)} · ${k.fornecedor.razaoSocial} · ${k.objeto}`}
+        resumo={[['Contratado', formatarMoeda(m.totais.contrato)], ['Nesta medição', formatarMoeda(m.totais.atual)], ['Acumulado', pctTxt(m.totais.percentualAcumulado)], ['Líquido a pagar', formatarMoeda(m.retencoesPrevistas.liquidoAPagar)]]}
+      />
+      {m.totais.contrato > 0 && (
+        <div className="so-imprimir folha-avanco" aria-hidden="true">
+          <i style={{ width: `${(m.totais.anterior / m.totais.contrato) * 100}%` }} />
+          <i className="agora" style={{ width: `${(m.totais.atual / m.totais.contrato) * 100}%` }} />
+        </div>
+      )}
       <CabecalhoDocumento
         modulo="Suprimentos"
         titulo={`Boletim de medição · ${m.sequencia}ª medição`}
@@ -590,6 +605,6 @@ export function MedicaoDetalhe() {
           </div>
         </>
       )}
-    </>
+    </div>
   );
 }
