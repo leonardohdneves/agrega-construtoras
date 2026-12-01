@@ -1034,3 +1034,82 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
 .orcamento-fonte td, .orcamento-fonte input, .orcamento-fonte select, .orcamento-fonte .btn { font-size: var(--tam-orc, 15px); }
 .orcamento-fonte th { font-size: calc(var(--tam-orc, 15px) - 2px); }
 .orcamento-fonte .small { font-size: calc(var(--tam-orc, 15px) - 1px); }
+
+/* Painel da obra: seis indicadores, número sempre inteiro */
+.pbi-kpis { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 900px) { .pbi-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .pbi-kpis { grid-template-columns: minmax(0, 1fr); } }
+.pbi-kpi { min-width: 0; margin: 0; container-type: inline-size; }
+.pbi-valor { font-size: clamp(16px, 9cqi, 28px); font-weight: 600; white-space: nowrap; }
+
+/* Filtro padrão das listas */
+.filtro-lista { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+.filtro-lista input { flex: 0 1 300px; min-width: 200px; min-height: 40px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-card); color: var(--ink); padding: 0 12px; font: inherit; font-size: 14px; }
+
+/* Pedido: a faixa do cabeçalho só sai na impressão; ações menos usadas em "Mais" */
+@media screen { .sem-faixa-tela .doc-faixa { display: none; } }
+.mais-acoes { position: relative; }
+.mais-acoes summary { list-style: none; cursor: pointer; }
+.mais-acoes summary::-webkit-details-marker { display: none; }
+.mais-acoes > div { position: absolute; z-index: 5; right: 0; top: calc(100% + 4px); display: grid; justify-items: start; gap: 4px; min-width: 200px; padding: 8px; background: var(--surface-card); border: 1px solid var(--border); border-radius: var(--radius-sm); box-shadow: 0 6px 18px rgb(0 0 0 / .15); }
+
+/* Seções do menu */
+.lateral .sub-secao { display: block; background: none; border: 0; color: inherit; opacity: .6; text-align: left; font: 600 11px/1.4 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; padding: 10px 12px 4px; cursor: default; }
+.lateral button.sub-secao { cursor: pointer; }
+
+/* Contas a pagar no celular: cada parcela vira um cartão */
+@media screen and (max-width: 640px) {
+  .tabela.cartoes-celular, .tabela.cartoes-celular tbody, .tabela.cartoes-celular tfoot { display: block; width: 100%; }
+  .tabela.cartoes-celular thead { display: none; }
+  .tabela.cartoes-celular tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .tabela.cartoes-celular td { display: block; border: 0; padding: 0; min-width: 0; text-align: left !important; }
+  .tabela.cartoes-celular td:nth-child(1) { grid-area: 1 / 1; }
+  .tabela.cartoes-celular td:nth-child(6) { grid-area: 1 / 2; font-size: 18px; text-align: right !important; }
+  .tabela.cartoes-celular td:nth-child(2) { grid-area: 2 / 1 / 3 / 3; }
+  .tabela.cartoes-celular td:nth-child(3) { grid-area: 3 / 1; }
+  .tabela.cartoes-celular td:nth-child(4) { display: none; }
+  .tabela.cartoes-celular td:nth-child(5) { grid-area: 4 / 1; }
+  .tabela.cartoes-celular td:nth-child(7) { grid-area: 3 / 2 / 5 / 3; align-self: end; }
+  .tabela.cartoes-celular td[colspan] { grid-area: auto / 1 / auto / 3; display: block; }
+  .tabela.cartoes-celular tfoot td:nth-child(2) { grid-area: auto / 2; }
+  .tabela.cartoes-celular tfoot td:nth-child(3) { display: none; }
+}
+
+/* Documentos impressos: orçamento, RDO, contrato e medição */
+.rel-doc { display: flex; flex-direction: column; gap: 16px; }
+.folha-avanco i { display: block; height: 100%; background: #1f2328; }
+.folha-avanco i.agora { background: #1f5fad; }
+@media print {
+  /* Documentos em retrato. */
+  .rel-doc { display: block; page: relatorio-retrato; }
+  .rel-doc .tabela th, .rel-doc .tabela td { font-size: 8pt; padding: 1.2mm 1mm; }
+  .rel-doc .tabela th { white-space: normal; }
+  .rel-doc .doc-partes { font-size: 9pt; }
+  .rel-doc > .doc-cabecalho { display: none !important; }
+  .rel-doc .folha-topo { display: block; border-top: 5px solid #1f2328; padding-top: 4mm; }
+  .folha-cabeca { display: flex; justify-content: space-between; align-items: flex-start; gap: 8mm; }
+  .folha-empresa { display: flex; align-items: center; gap: 3mm; }
+  .folha-empresa img { max-height: 18mm; max-width: 45mm; object-fit: contain; }
+  .folha-empresa b { display: block; font-size: 12pt; }
+  .folha-empresa span, .folha-numero span { display: block; font-size: 8.5pt; color: #5b616b; }
+  .folha-numero { text-align: right; }
+  .folha-numero b { display: block; font-size: 16pt; line-height: 1.2; color: #1f5fad; }
+  .rel-doc .folha-topo h1 { font: 800 16pt/1.2 var(--font-display); margin: 4mm 0 0; }
+  .folha-topo > p { margin: 1mm 0 0; font-size: 9pt; color: #5b616b; }
+  .folha-resumo { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2mm; margin: 3mm 0; break-inside: avoid; }
+  .folha-resumo > div { border: 0.6pt solid #dcdfe4; border-radius: 2mm; padding: 2mm 3mm; min-width: 0; }
+  .folha-resumo span { display: block; font-size: 7.5pt; color: #5b616b; }
+  .folha-resumo b { display: block; font-size: 10.5pt; }
+  .rel-doc .folha-avanco { display: flex; height: 3mm; background: #e5e7eb; border-radius: 2mm; overflow: hidden; margin-bottom: 3mm; }
+  .rel-doc .card { border: 0 !important; border-radius: 0 !important; padding: 0 !important; margin: 4mm 0 0 !important; box-shadow: none !important; background: none !important; overflow: visible !important; }
+  .rel-doc .card h2 { font-size: 11pt; margin: 0 0 1.5mm; padding-left: 2.5mm; border-left: 1.2mm solid #1f5fad; break-after: avoid; }
+  .rel-doc .tabela thead th { background: none !important; color: #1f2328 !important; border-bottom: 1.2pt solid #1f2328; text-transform: none !important; letter-spacing: 0 !important; }
+  .rel-doc .tabela tbody td { background: none !important; border-bottom: 0.5pt solid #e5e7eb; }
+  .rel-doc .tabela tr.linha-grupo td { background: #eef3fa !important; }
+  .rel-doc .tabela tfoot td { border-top: 1.2pt solid #1f2328; font-weight: 700; }
+  .rel-doc tr, .rel-doc .assinaturas { break-inside: avoid; }
+  /* No contrato e na medição os números do topo já estão no resumo impresso. */
+  .rel-contrato > .grade { display: none !important; }
+  /* No RDO o clima já está no resumo, e os campos viram texto. */
+  .rel-rdo input, .rel-rdo select, .rel-rdo textarea { border: 0 !important; background: none !important; padding: 0 !important; appearance: none; font-size: 9pt; }
+}

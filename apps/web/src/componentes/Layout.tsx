@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode, Fragment } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { NOMES_PERFIL, type Modulo as ModuloApp, type Perfil } from '../api';
 import { podeAcessar, temModulo } from '../acesso';
@@ -24,7 +24,7 @@ import {
   IconeVenda,
 } from './Icones';
 
-type Item = { rotulo: string; para?: string; arquivo?: string; etapa?: number; perfis?: Perfil[]; soDemo?: boolean; soAdmin?: boolean; livre?: boolean; soConstrutora?: boolean; soConcreteira?: boolean };
+type Item = { rotulo: string; para?: string; arquivo?: string; etapa?: number; perfis?: Perfil[]; soDemo?: boolean; soAdmin?: boolean; livre?: boolean; soConstrutora?: boolean; soConcreteira?: boolean; secao?: string; recolhida?: boolean };
 type Modulo = { id: string; numero?: number; titulo: string; icone: ReactNode; perfis?: Perfil[]; itens: Item[] };
 
 const GESTAO: Perfil[] = ['dono', 'gestor'];
@@ -87,21 +87,21 @@ export const MODULOS: Modulo[] = [
     icone: <IconeCapacete />,
     perfis: GESTAO,
     itens: [
-      { rotulo: 'Obras', para: '/eng/obras' },
-      { rotulo: 'Insumos', para: '/eng/insumos' },
-      { rotulo: 'Grupos de insumos', para: '/eng/grupos-insumos' },
-      { rotulo: 'Serviços', para: '/eng/servicos' },
-      { rotulo: 'Grupos de serviços', para: '/eng/grupos-servicos' },
-      { rotulo: 'EAP e orçamento', para: '/eng/eap' },
-      { rotulo: 'Importar quantitativos', para: '/eng/importar-quantitativos' },
-      { rotulo: 'Planejamento', para: '/eng/planejamento' },
-      { rotulo: 'Canteiro de obra', para: '/eng/canteiro' },
-      { rotulo: 'Acompanhamento de obra', para: '/eng/acompanhamento' },
-      { rotulo: 'Diário de obra (RDO)', para: '/eng/rdo' },
-      { rotulo: 'Visitas de acompanhamento', para: '/eng/visitas' },
-      { rotulo: 'Tabelas de referência', para: '/eng/tabelas' },
-      { rotulo: 'Unidades', para: '/eng/unidades' },
-      { rotulo: 'Relatórios', para: '/eng/relatorios' },
+      { rotulo: 'Obras', para: '/eng/obras', secao: 'Obra' },
+      { rotulo: 'EAP e orçamento', para: '/eng/eap', secao: 'Obra' },
+      { rotulo: 'Planejamento', para: '/eng/planejamento', secao: 'Obra' },
+      { rotulo: 'Importar quantitativos', para: '/eng/importar-quantitativos', secao: 'Obra' },
+      { rotulo: 'Canteiro de obra', para: '/eng/canteiro', secao: 'Campo' },
+      { rotulo: 'Diário de obra (RDO)', para: '/eng/rdo', secao: 'Campo' },
+      { rotulo: 'Visitas de acompanhamento', para: '/eng/visitas', secao: 'Campo' },
+      { rotulo: 'Acompanhamento de obra', para: '/eng/acompanhamento', secao: 'Campo' },
+      { rotulo: 'Insumos', para: '/eng/insumos', secao: 'Cadastros', recolhida: true },
+      { rotulo: 'Grupos de insumos', para: '/eng/grupos-insumos', secao: 'Cadastros', recolhida: true },
+      { rotulo: 'Serviços', para: '/eng/servicos', secao: 'Cadastros', recolhida: true },
+      { rotulo: 'Grupos de serviços', para: '/eng/grupos-servicos', secao: 'Cadastros', recolhida: true },
+      { rotulo: 'Tabelas de referência', para: '/eng/tabelas', secao: 'Cadastros', recolhida: true },
+      { rotulo: 'Unidades', para: '/eng/unidades', secao: 'Cadastros', recolhida: true },
+      { rotulo: 'Relatórios', para: '/eng/relatorios', secao: '' },
     ],
   },
   {
@@ -190,6 +190,7 @@ function MenuModulos({ perfil, caminho, aoNavegar }: { perfil: Perfil; caminho: 
   const demo = empresa?.plano === 'demonstracao';
   // Sanfona: um clique no módulo abre os itens; outro clique fecha. O módulo da tela atual abre sozinho.
   const [aberto, setAberto] = useState<string | null>(null);
+  const [secoes, setSecoes] = useState<Record<string, boolean>>({});
   // Módulos liberados para o usuário; dentro deles, as telas do perfil (ou todas, se o módulo foi dado a mais).
   const itemOk = (m: Modulo, i: Item) => {
     if (i.soDemo && !demo) return false;
@@ -241,8 +242,12 @@ function MenuModulos({ perfil, caminho, aoNavegar }: { perfil: Perfil; caminho: 
             </button>
             <div className="sub" id={`sub-${m.id}`}>
               <div className="sub-dentro">
-                {m.itens.map((it) =>
-                  it.arquivo ? (
+                {m.itens.map((it, n) => {
+                  const nova = it.secao && it.secao !== m.itens[n - 1]?.secao;
+                  const semSecao = it.secao === '' && m.itens[n - 1]?.secao;
+                  // Seção recolhida abre no clique, ou sozinha quando a tela atual é uma das dela.
+                  const aberta = !it.recolhida || secoes[it.secao!] || m.itens.some((x) => x.secao === it.secao && x.para && caminho.startsWith(x.para));
+                  const link = it.arquivo ? (
                     <a key={it.rotulo} href={it.arquivo} download onClick={aoNavegar}>
                       {it.rotulo}
                     </a>
@@ -255,8 +260,22 @@ function MenuModulos({ perfil, caminho, aoNavegar }: { perfil: Perfil; caminho: 
                       {it.rotulo}
                       <span className="etapa">em breve</span>
                     </span>
-                  ),
-                )}
+                  );
+                  return (
+                    <Fragment key={it.rotulo}>
+                      {nova &&
+                        (it.recolhida ? (
+                          <button type="button" className="sub-secao" aria-expanded={!!aberta} onClick={() => setSecoes((s) => ({ ...s, [it.secao!]: !s[it.secao!] }))}>
+                            {aberta ? '▾' : '▸'} {it.secao} ({m.itens.filter((x) => x.secao === it.secao).length})
+                          </button>
+                        ) : (
+                          <span className="sub-secao">{it.secao}</span>
+                        ))}
+                      {semSecao && <span className="sub-secao" />}
+                      {aberta && link}
+                    </Fragment>
+                  );
+                })}
               </div>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { combina, FiltroLista } from '../componentes/FiltroLista';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AvisoLista } from '../componentes/AvisoLista';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
@@ -31,15 +32,29 @@ const FILTROS = [
 export function SupPedidos() {
   const [params, setParams] = useSearchParams();
   const filtro = params.get('status') ?? '';
-  const [lista, setLista] = useState<PedidoResumo[] | null>(null);
+  const [recebida, setLista] = useState<PedidoResumo[] | null>(null);
+  const [busca, setBusca] = useState('');
+  const [contagem, setContagem] = useState<Record<string, number>>({});
   const [temMais, setTemMais] = useState(false);
   const [erro, setErro] = useState('');
   useEffect(() => {
     setLista(null);
     api<{ pedidos: PedidoResumo[]; temMais?: boolean }>(`/sup/pedidos${filtro ? `?status=${filtro}` : ''}`)
-      .then((r) => { setLista(r.pedidos); setTemMais(!!r.temMais); })
+      .then((r) => {
+        setLista(r.pedidos);
+        setTemMais(!!r.temMais);
+        // A lista sem filtro traz todos os pedidos em aberto: dá para contar o que espera ação.
+        if (!filtro && !r.temMais) {
+          setContagem({
+            aprovacao: r.pedidos.filter((p) => p.status === 'aguardando_aprovacao').length,
+            receber: r.pedidos.filter((p) => ['aprovado', 'enviado', 'parcial'].includes(p.status)).length,
+            atrasados: r.pedidos.filter((p) => p.atrasado).length,
+          });
+        }
+      })
       .catch((e) => setErro((e as Error).message));
   }, [filtro]);
+  const lista = recebida && recebida.filter((p) => combina(busca, numeroDoc(p.numero), p.fornecedor, p.resumo));
   const total = (lista ?? []).reduce((s, p) => s + p.total, 0);
 
   return (
@@ -52,18 +67,12 @@ export function SupPedidos() {
       </div>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       <AvisoLista temMais={temMais} limite={500} />
-      <div className="abas" role="tablist">
-        {FILTROS.map((f) => (
-          <button key={f.id} type="button" role="tab" aria-selected={filtro === f.id} className={filtro === f.id ? 'ativa' : ''} onClick={() => setParams(f.id ? { status: f.id } : {}, { replace: true })}>
-            {f.texto}
-          </button>
-        ))}
-      </div>
+      <FiltroLista opcoes={FILTROS.map((f) => ({ ...f, n: contagem[f.id] }))} valor={filtro} aoMudar={(id) => setParams(id ? { status: id } : {}, { replace: true })} busca={busca} aoBuscar={setBusca} placeholder="Buscar fornecedor ou item…" />
       <div className="card tabela-caixa">
         {!lista ? (
           <p className="muted">Carregando…</p>
         ) : lista.length === 0 ? (
-          <p className="muted">Nenhum pedido aqui.</p>
+          <p className="muted">{busca ? 'Nada encontrado para essa busca.' : 'Nenhum pedido aqui.'}</p>
         ) : (
           <table className="tabela">
             <thead>
@@ -419,6 +428,7 @@ export function PedidoDetalhe() {
       <div className="nao-imprimir">
         <Link to="/sup/pedidos" className="small">← Pedidos de compra</Link>
       </div>
+      <div className="sem-faixa-tela">
       <CabecalhoDocumento
         modulo="Suprimentos"
         titulo={`Pedido de compra nº ${numeroDoc(p.numero)}`}
@@ -430,6 +440,43 @@ export function PedidoDetalhe() {
           `Situação: ${SELO_PEDIDO[p.status].texto}`,
         ]}
       />
+      </div>
+          {!modo && !somenteLeitura && (
+            <div className="acoes nao-imprimir">
+              {editavel && (
+                <>
+                  <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar(`${base}/enviar-aprovacao`, 'Pedido enviado para aprovação. Ele aparece em Gerencial › Aprovações e no painel do dono.')}>
+                    Enviar para aprovação
+                  </button>
+                  <button className="btn btn-secundario" type="button" onClick={() => setModo('editar')}>Editar</button>
+                </>
+              )}
+              {p.status === 'aguardando_aprovacao' && p.podeAprovar && (
+                <>
+                  <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar(`${base}/aprovar`, 'Pedido aprovado.')}>Aprovar</button>
+                  <button className="btn btn-secundario" type="button" onClick={() => setModo('reprovar')}>Reprovar</button>
+                </>
+              )}
+              {p.status === 'aprovado' && (
+                <button className="btn btn-secundario" type="button" disabled={ocupado} onClick={() => executar(`${base}/enviado`, 'Marcado como enviado ao fornecedor.')}>Marcar como enviado ao fornecedor</button>
+              )}
+              {aReceber && <button className="btn btn-primario" type="button" onClick={() => setModo('receber')}>Receber com nota fiscal</button>}
+              {p.status === 'cancelado' && p.notas.length === 0 && (
+                <button className="btn btn-secundario" type="button" disabled={ocupado} onClick={() => executar(`${base}/reabrir`, 'Pedido reaberto como rascunho.')}>Reabrir pedido</button>
+              )}
+              {(p.status === 'parcial' || (['rascunho', 'reprovado', 'aguardando_aprovacao', 'aprovado', 'enviado'].includes(p.status) && p.notas.length === 0)) && (
+                <details className="mais-acoes">
+                  <summary className="btn btn-secundario">Mais ▾</summary>
+                  <div>
+                    {p.status === 'parcial' && <button className="btn btn-link" type="button" onClick={() => setModo('encerrar')}>Encerrar com saldo</button>}
+                    {['rascunho', 'reprovado', 'aguardando_aprovacao', 'aprovado', 'enviado'].includes(p.status) && p.notas.length === 0 && (
+                <button className="btn btn-link" type="button" onClick={() => setModo('cancelar')}>Cancelar pedido</button>
+              )}
+                  </div>
+                </details>
+              )}
+            </div>
+          )}
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {aviso && <div className="alerta alerta-ok" role="status">{aviso}</div>}
       {p.status === 'reprovado' && p.motivoReprovacao && (
@@ -583,36 +630,6 @@ export function PedidoDetalhe() {
                 <button className="btn btn-secundario" type="button" onClick={() => setModo(null)}>Voltar</button>
               </div>
             </form>
-          )}
-
-          {!modo && !somenteLeitura && (
-            <div className="acoes nao-imprimir">
-              {editavel && (
-                <>
-                  <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar(`${base}/enviar-aprovacao`, 'Pedido enviado para aprovação. Ele aparece em Gerencial › Aprovações e no painel do dono.')}>
-                    Enviar para aprovação
-                  </button>
-                  <button className="btn btn-secundario" type="button" onClick={() => setModo('editar')}>Editar</button>
-                </>
-              )}
-              {p.status === 'aguardando_aprovacao' && p.podeAprovar && (
-                <>
-                  <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar(`${base}/aprovar`, 'Pedido aprovado.')}>Aprovar</button>
-                  <button className="btn btn-secundario" type="button" onClick={() => setModo('reprovar')}>Reprovar</button>
-                </>
-              )}
-              {p.status === 'aprovado' && (
-                <button className="btn btn-secundario" type="button" disabled={ocupado} onClick={() => executar(`${base}/enviado`, 'Marcado como enviado ao fornecedor.')}>Marcar como enviado ao fornecedor</button>
-              )}
-              {aReceber && <button className="btn btn-primario" type="button" onClick={() => setModo('receber')}>Receber com nota fiscal</button>}
-              {p.status === 'parcial' && <button className="btn btn-link" type="button" onClick={() => setModo('encerrar')}>Encerrar com saldo</button>}
-              {['rascunho', 'reprovado', 'aguardando_aprovacao', 'aprovado', 'enviado'].includes(p.status) && p.notas.length === 0 && (
-                <button className="btn btn-link" type="button" onClick={() => setModo('cancelar')}>Cancelar pedido</button>
-              )}
-              {p.status === 'cancelado' && p.notas.length === 0 && (
-                <button className="btn btn-secundario" type="button" disabled={ocupado} onClick={() => executar(`${base}/reabrir`, 'Pedido reaberto como rascunho.')}>Reabrir pedido</button>
-              )}
-            </div>
           )}
 
           <div className="assinaturas">

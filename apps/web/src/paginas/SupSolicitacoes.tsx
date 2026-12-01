@@ -1,3 +1,4 @@
+import { combina, FiltroLista } from '../componentes/FiltroLista';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { AvisoLista } from '../componentes/AvisoLista';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -30,6 +31,7 @@ const FILTROS = [
   { id: 'finalizada', texto: 'Finalizadas' },
   { id: 'atendida', texto: 'Atendidas' },
   { id: 'cancelada', texto: 'Canceladas' },
+  { id: 'todas', texto: 'Todas' },
 ];
 
 type ObraLista = { id: string; codigo: string; nome: string; ativo?: boolean };
@@ -48,19 +50,28 @@ const CAMINHO_LISTA: Record<TipoSolicitacao, string> = { insumo: '/sup/solicitac
 export function SupSolicitacoes({ tipo = 'insumo' }: { tipo?: TipoSolicitacao }) {
   const [params, setParams] = useSearchParams();
   const filtro = params.get('status') ?? '';
-  const [lista, setLista] = useState<SolicitacaoResumo[] | null>(null);
+  const [recebida, setLista] = useState<SolicitacaoResumo[] | null>(null);
+  const [busca, setBusca] = useState('');
+  const [emAndamento, setEmAndamento] = useState<number>();
   const [temMais, setTemMais] = useState(false);
   const [erro, setErro] = useState('');
   useEffect(() => {
     setLista(null);
     const q = new URLSearchParams({ tipo });
-    if (filtro) q.set('status', filtro);
+    if (filtro && filtro !== 'todas') q.set('status', filtro);
     api<{ solicitacoes: SolicitacaoResumo[]; temMais?: boolean }>(`/sup/solicitacoes?${q}`)
-      .then((r) => { setLista(r.solicitacoes); setTemMais(!!r.temMais); })
+      .then((r) => {
+        const andando = r.solicitacoes.filter((s) => ['aberta', 'finalizada', 'em_cotacao'].includes(s.status));
+        // Sem filtro vêm também as recentes já atendidas: "Em andamento" fica só com o que está em andamento.
+        setLista(filtro ? r.solicitacoes : andando);
+        if (!filtro || filtro === 'todas') setEmAndamento(andando.length);
+        setTemMais(!!r.temMais);
+      })
       .catch((e) => setErro((e as Error).message));
   }, [filtro, tipo]);
 
   const servico = tipo === 'servico';
+  const lista = recebida && recebida.filter((s) => combina(busca, numeroDoc(s.numero), s.obra?.codigo, s.obra?.nome, s.resumo, s.solicitante));
   return (
     <>
       <div className="cabecalho">
@@ -78,18 +89,12 @@ export function SupSolicitacoes({ tipo = 'insumo' }: { tipo?: TipoSolicitacao })
       </div>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       <AvisoLista temMais={temMais} limite={500} />
-      <div className="segmentado" role="group" aria-label="Situação" style={{ maxWidth: 640 }}>
-        {FILTROS.map((f) => (
-          <button key={f.id} type="button" aria-pressed={filtro === f.id} className={filtro === f.id ? 'ativo' : ''} onClick={() => setParams(f.id ? { status: f.id } : {}, { replace: true })}>
-            {f.texto}
-          </button>
-        ))}
-      </div>
+      <FiltroLista opcoes={FILTROS.map((f) => (f.id === '' ? { ...f, n: emAndamento } : f))} valor={filtro} aoMudar={(id) => setParams(id ? { status: id } : {}, { replace: true })} busca={busca} aoBuscar={setBusca} placeholder="Buscar insumo, obra ou número…" />
       <div className="card tabela-caixa">
         {!lista ? (
           <p className="muted">Carregando…</p>
         ) : lista.length === 0 ? (
-          <p className="muted">Nenhuma solicitação {filtro ? 'nesta situação' : 'em andamento'}.</p>
+          <p className="muted">{busca ? 'Nada encontrado para essa busca.' : `Nenhuma solicitação ${filtro ? 'nesta situação' : 'em andamento'}.`}</p>
         ) : (
           <table className="tabela">
             <thead>

@@ -96,7 +96,8 @@ export function CardMural() {
   const { d } = usePainelMural();
   if (!d) return null;
   const temAlgo = d.avisos.length || (d.config.aniversariantes && d.aniversariantes.length) || (d.config.ranking && d.rankings.some((r) => r.linhas.length));
-  if (!temAlgo && !d.podePublicar) return null;
+  // Sem nada para mostrar, o mural não ocupa o topo do painel (publica-se em Configurações › Mural de avisos).
+  if (!temAlgo) return null;
   return (
     <section className="card cartao-mural">
       <div className="cartao-topo">

@@ -1,5 +1,6 @@
 // Engenharia · Relatório Diário de Obra (RDO). Organização de referência: diário do Sienge
 // (clima por período, mão de obra, equipamentos, atividades executadas, ocorrências, observações e assinatura).
+import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, formatarData } from '../api';
@@ -256,8 +257,16 @@ export function EngRdoDetalhe() {
   const titulo = `RDO nº ${r.numero} · ${formatarData(r.data)}`;
 
   return (
-    <>
+    <div className="rel-doc rel-rdo">
       <div className="nao-imprimir"><Link to={`/eng/rdo/${obraId}`} className="small">← RDOs da obra</Link></div>
+      <CabecalhoImpresso
+        tipo="Diário de obra"
+        numero={`RDO nº ${r.numero}`}
+        data={formatarData(r.data)}
+        titulo="Relatório diário de obra"
+        sub={`Obra ${obra.codigo} · ${obra.nome}`}
+        resumo={[['Responsável', r.responsavel || '—'], ['Manhã', ROTULO_CLIMA[r.climaManha ?? ''] || '—'], ['Tarde', ROTULO_CLIMA[r.climaTarde ?? ''] || '—'], ['Noite', ROTULO_CLIMA[r.climaNoite ?? ''] || '—'], ['Efetivo', String(r.maoDeObra.reduce((s, m) => s + (Number(m.quantidade) || 0), 0))]]}
+      />
       <CabecalhoDocumento
         modulo="Engenharia"
         titulo={`Relatório Diário de Obra · ${titulo}`}
@@ -283,7 +292,7 @@ export function EngRdoDetalhe() {
           </div>
         </div>
 
-        <div className="card">
+        <div className="card nao-imprimir">
           <h2>Condições climáticas</h2>
           <div className="campos">
             {([['climaManha', 'Manhã'], ['climaTarde', 'Tarde'], ['climaNoite', 'Noite']] as const).map(([campo, rotulo]) => (
@@ -383,7 +392,7 @@ export function EngRdoDetalhe() {
           </div>
         </div>
 
-        <div className="card rdo-fotos-bloco">
+        <div className={`card rdo-fotos-bloco${r.fotos.length ? '' : ' nao-imprimir'}`}>
           <h2>Registro fotográfico <span className="small muted" style={{ fontWeight: 400 }}>· {r.fotos.length} {r.fotos.length === 1 ? 'foto' : 'fotos'}</span></h2>
           <p className="small muted nao-imprimir">Escolha uma ou mais fotos (JPEG ou PNG). Elas são reduzidas no celular ou no computador antes do envio.</p>
           <div className="acoes nao-imprimir">
@@ -437,7 +446,6 @@ export function EngRdoDetalhe() {
             </div>
           </div>
         )}
-        <p className="small"><b>Clima:</b> manhã {ROTULO_CLIMA[r.climaManha ?? ''] || '—'} · tarde {ROTULO_CLIMA[r.climaTarde ?? ''] || '—'} · noite {ROTULO_CLIMA[r.climaNoite ?? ''] || '—'}</p>
         {r.ocorrencias.length > 0 && (
           <p className="small"><b>Ocorrências:</b> {r.ocorrencias.map((o) => `${ROTULO_OCORRENCIA[o.tipo] ?? o.tipo}${o.descricao ? ` (${o.descricao})` : ''}`).join('; ')}.</p>
         )}
@@ -447,6 +455,6 @@ export function EngRdoDetalhe() {
           <Assinatura nome="" papel="Fiscalização / Proprietário" />
         </div>
       </div>
-    </>
+    </div>
   );
 }
