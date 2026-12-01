@@ -24,7 +24,7 @@ import {
   IconeVenda,
 } from './Icones';
 
-type Item = { rotulo: string; para?: string; arquivo?: string; etapa?: number; perfis?: Perfil[]; soDemo?: boolean; soAdmin?: boolean; livre?: boolean; soConstrutora?: boolean; soConcreteira?: boolean; secao?: string; recolhida?: boolean };
+type Item = { rotulo: string; para?: string; arquivo?: string; etapa?: number; perfis?: Perfil[]; soDemo?: boolean; soAdmin?: boolean; livre?: boolean; soConstrutora?: boolean; soConcreteira?: boolean; secao?: string };
 type Modulo = { id: string; numero?: number; titulo: string; icone: ReactNode; perfis?: Perfil[]; itens: Item[] };
 
 const GESTAO: Perfil[] = ['dono', 'gestor'];
@@ -95,12 +95,12 @@ export const MODULOS: Modulo[] = [
       { rotulo: 'Diário de obra (RDO)', para: '/eng/rdo', secao: 'Campo' },
       { rotulo: 'Visitas de acompanhamento', para: '/eng/visitas', secao: 'Campo' },
       { rotulo: 'Acompanhamento de obra', para: '/eng/acompanhamento', secao: 'Campo' },
-      { rotulo: 'Insumos', para: '/eng/insumos', secao: 'Cadastros', recolhida: true },
-      { rotulo: 'Grupos de insumos', para: '/eng/grupos-insumos', secao: 'Cadastros', recolhida: true },
-      { rotulo: 'Serviços', para: '/eng/servicos', secao: 'Cadastros', recolhida: true },
-      { rotulo: 'Grupos de serviços', para: '/eng/grupos-servicos', secao: 'Cadastros', recolhida: true },
-      { rotulo: 'Tabelas de referência', para: '/eng/tabelas', secao: 'Cadastros', recolhida: true },
-      { rotulo: 'Unidades', para: '/eng/unidades', secao: 'Cadastros', recolhida: true },
+      { rotulo: 'Insumos', para: '/eng/insumos', secao: 'Cadastros' },
+      { rotulo: 'Grupos de insumos', para: '/eng/grupos-insumos', secao: 'Cadastros' },
+      { rotulo: 'Serviços', para: '/eng/servicos', secao: 'Cadastros' },
+      { rotulo: 'Grupos de serviços', para: '/eng/grupos-servicos', secao: 'Cadastros' },
+      { rotulo: 'Tabelas de referência', para: '/eng/tabelas', secao: 'Cadastros' },
+      { rotulo: 'Unidades', para: '/eng/unidades', secao: 'Cadastros' },
       { rotulo: 'Relatórios', para: '/eng/relatorios', secao: '' },
     ],
   },
@@ -232,7 +232,11 @@ function MenuModulos({ perfil, caminho, aoNavegar }: { perfil: Perfil; caminho: 
               className="modulo-topo"
               aria-expanded={aberto === m.id}
               aria-controls={`sub-${m.id}`}
-              onClick={() => setAberto((a) => (a === m.id ? null : m.id))}
+              onClick={() => {
+                // Ao abrir o módulo, as seções voltam ao estado inicial (fechadas).
+                setSecoes({});
+                setAberto((a) => (a === m.id ? null : m.id));
+              }}
             >
               {m.icone}
               <span>{m.titulo}</span>
@@ -245,8 +249,8 @@ function MenuModulos({ perfil, caminho, aoNavegar }: { perfil: Perfil; caminho: 
                 {m.itens.map((it, n) => {
                   const nova = it.secao && it.secao !== m.itens[n - 1]?.secao;
                   const semSecao = it.secao === '' && m.itens[n - 1]?.secao;
-                  // Seção recolhida abre no clique, ou sozinha quando a tela atual é uma das dela.
-                  const aberta = !it.recolhida || secoes[it.secao!] || m.itens.some((x) => x.secao === it.secao && x.para && caminho.startsWith(x.para));
+                  // Seção começa fechada (menos a da tela atual) e cada clique abre ou fecha. Item sem seção aparece sempre.
+                  const aberta = !it.secao || (secoes[it.secao] ?? m.itens.some((x) => x.secao === it.secao && x.para && (caminho === x.para || caminho.startsWith(`${x.para}/`))));
                   const link = it.arquivo ? (
                     <a key={it.rotulo} href={it.arquivo} download onClick={aoNavegar}>
                       {it.rotulo}
@@ -263,14 +267,11 @@ function MenuModulos({ perfil, caminho, aoNavegar }: { perfil: Perfil; caminho: 
                   );
                   return (
                     <Fragment key={it.rotulo}>
-                      {nova &&
-                        (it.recolhida ? (
-                          <button type="button" className="sub-secao" aria-expanded={!!aberta} onClick={() => setSecoes((s) => ({ ...s, [it.secao!]: !s[it.secao!] }))}>
-                            {aberta ? '▾' : '▸'} {it.secao} ({m.itens.filter((x) => x.secao === it.secao).length})
-                          </button>
-                        ) : (
-                          <span className="sub-secao">{it.secao}</span>
-                        ))}
+                      {nova && (
+                        <button type="button" className="sub-secao" aria-expanded={aberta} onClick={() => setSecoes((s) => ({ ...s, [it.secao!]: !aberta }))}>
+                          {aberta ? '▾' : '▸'} {it.secao} ({m.itens.filter((x) => x.secao === it.secao).length})
+                        </button>
+                      )}
                       {semSecao && <span className="sub-secao" />}
                       {aberta && link}
                     </Fragment>
