@@ -1,3 +1,4 @@
+import { LimitesCompradores } from '../componentes/LimitesCompradores';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, formatarDataHora, formatarMoeda, lerNumero, moedaCampo } from '../api';
@@ -138,6 +139,8 @@ export function SupAprovacoes() {
       <div className="card">
         {!dados ? <p className="muted">Carregando…</p> : <ListaAprovacoes itens={dados.itens} aoMudar={carregar} />}
       </div>
+
+      {(dono || usuario?.perfil === 'gestor') && <LimitesCompradores />}
 
       <form className="card form" onSubmit={salvarRegras}>
         <h2>Regras de aprovação</h2>

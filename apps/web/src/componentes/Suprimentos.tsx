@@ -82,6 +82,7 @@ export type ItemPedido = ItemEap & {
   saldo: number; precoNota: number | null; diferencaPreco: number | null; diferencaQuantidade: number | null;
 };
 export type Pedido = {
+  aprovadoPeloLimiteDe?: string | null;
   faturamento?: { razaoSocial: string; cnpj: string; inscricaoEstadual: string | null; endereco: string | null; cidade: string | null; uf: string | null } | null;
   id: string; numero: number; data: string; status: StatusPedido; fornecedorId: string;
   fornecedor: { nome: string; razaoSocial: string; documento: string | null; telefone: string | null; email: string | null; cidade: string | null };

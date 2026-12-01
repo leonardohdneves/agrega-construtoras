@@ -35,6 +35,22 @@ export function textoRegras(r: RegrasAprovacao): string {
   return partes.join('; ') + '.';
 }
 
+/** Soma, no mês corrente (Brasília), do que o comprador aprovou pelo próprio limite e continua valendo. */
+export const SQL_USADO_NO_MES = (usuario: string) => `(SELECT coalesce(sum(pc.total_centavos), 0) FROM pedidos_compra pc
+  WHERE pc.limite_comprador_id = ${usuario} AND pc.status IN ('aprovado', 'enviado', 'parcial', 'recebido', 'encerrado')
+    AND date_trunc('month', pc.aprovado_em AT TIME ZONE 'America/Sao_Paulo') = date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo'))`;
+
+/** O comprador (principal ou segundo perfil) pode aprovar este pedido pelo limite dele? */
+export async function cabeNoLimiteDoComprador(c: Cliente, usuarioId: string, valorCentavos: number): Promise<boolean> {
+  // Trava a linha do comprador: dois pedidos enviados juntos não passam por cima do teto.
+  const u = (await c.query('SELECT perfil, perfil_secundario, limite_pedido_centavos, teto_mensal_centavos FROM usuarios WHERE id = $1 FOR UPDATE', [usuarioId])).rows[0];
+  if (!u || (u.perfil !== 'comprador' && u.perfil_secundario !== 'comprador') || u.limite_pedido_centavos === null) return false;
+  if (valorCentavos > Number(u.limite_pedido_centavos)) return false;
+  if (u.teto_mensal_centavos === null) return true;
+  const usado = Number((await c.query(`SELECT ${SQL_USADO_NO_MES('$1')} AS n`, [usuarioId])).rows[0].n);
+  return usado + valorCentavos <= Number(u.teto_mensal_centavos);
+}
+
 /** Próximo número sequencial da empresa numa tabela com coluna `numero` (dentro da transação). */
 export async function proximoNumero(c: Cliente, tabela: 'solicitacoes_compra' | 'cotacoes' | 'pedidos_compra' | 'contratos' | 'medicoes' | 'autorizacoes_pagamento', empresaId: string): Promise<number> {
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${tabela}:${empresaId}`]);

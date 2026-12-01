@@ -13,7 +13,7 @@ import { obrasPermitidas } from '../lib/obras-acesso.ts';
 import { somarDias, somarMeses } from '../lib/financeiro.ts';
 import { normalizar } from '../lib/sugestoes.ts';
 import { fornecedorAtende } from '../lib/atuacao.ts';
-import { dispensaAprovacao, lerRegras, lerRegrasDe, podeAprovar, proximoNumero, textoRegras, type RegrasAprovacao } from '../lib/aprovacao.ts';
+import { cabeNoLimiteDoComprador, SQL_USADO_NO_MES, dispensaAprovacao, lerRegras, lerRegrasDe, podeAprovar, proximoNumero, textoRegras, type RegrasAprovacao } from '../lib/aprovacao.ts';
 import { empresaDo, exigir } from '../sessao.ts';
 import { LIMITE_IA } from '../lib/limites.ts';
 import { ErroIa, iaDisponivel } from '../lib/ia-nota.ts';
@@ -581,7 +581,8 @@ async function detalharPedido(c: Cliente, empresaId: string, id: string, usuario
               ob.contato_obra_nome, ob.contato_obra_telefone, ob.referencia_entrega,
               (SELECT json_build_object('razaoSocial', eg.razao_social, 'cnpj', trim(eg.cnpj), 'inscricaoEstadual', eg.inscricao_estadual, 'endereco', eg.endereco, 'cidade', eg.cidade, 'uf', eg.uf)
                  FROM empresas_grupo eg WHERE eg.id = ob.empresa_grupo_id) AS faturamento,
-              tr.razao_social AS transportadora_nome
+              tr.razao_social AS transportadora_nome,
+              (SELECT lu.nome FROM usuarios lu WHERE lu.id = p.limite_comprador_id) AS limite_nome
          FROM pedidos_compra p JOIN fornecedores f ON f.id = p.fornecedor_id
          LEFT JOIN fornecedores tr ON tr.id = p.transportadora_id
          LEFT JOIN obras ob ON ob.id = (SELECT s2.obra_id FROM solicitacoes_compra s2 WHERE s2.id = p.solicitacao_id)
@@ -689,6 +690,7 @@ async function detalharPedido(c: Cliente, empresaId: string, id: string, usuario
     aprovadoPor: p.aprovado_por as string | null,
     aprovadoEm: p.aprovado_em as string | null,
     aprovacaoAutomatica: !!p.aprovacao_automatica,
+    aprovadoPeloLimiteDe: (p.limite_nome ?? null) as string | null,
     motivoReprovacao: p.motivo_reprovacao as string | null,
     enviadoFornecedorEm: p.enviado_fornecedor_em as string | null,
     encerradoMotivo: p.encerrado_motivo as string | null,
@@ -2024,7 +2026,12 @@ export function rotasSuprimentos(banco: Banco) {
         if (!itens) throw new ErroHttp(400, 'O pedido não tem itens.');
         const regras = await lerRegras(c, empresaId);
         const valor = Number(p.total_centavos);
-        if (dispensaAprovacao(valor, regras)) {
+        // Envio novo: a marca de um limite usado antes (pedido reaberto) não vale mais.
+        await c.query('UPDATE pedidos_compra SET limite_comprador_id = NULL WHERE id = $1', [p.id]);
+        const geral = dispensaAprovacao(valor, regras);
+        const peloLimite = !geral && (await cabeNoLimiteDoComprador(c, u.id, valor));
+        if (peloLimite) await c.query('UPDATE pedidos_compra SET limite_comprador_id = $2 WHERE id = $1', [p.id, u.id]);
+        if (geral || peloLimite) {
           await c.query(
             "UPDATE pedidos_compra SET status = 'aprovado', enviado_aprovacao_em = now(), aprovado_em = now(), aprovado_por_id = NULL, aprovacao_automatica = true, motivo_reprovacao = NULL, atualizado_em = now() WHERE id = $1",
             [p.id],
@@ -2033,7 +2040,7 @@ export function rotasSuprimentos(banco: Banco) {
           // Sempre passa pela fila de aprovações (inclusive quando quem envia é o próprio aprovador).
           await c.query("UPDATE pedidos_compra SET status = 'aguardando_aprovacao', enviado_aprovacao_em = now(), motivo_reprovacao = NULL, atualizado_em = now() WHERE id = $1", [p.id]);
         }
-        await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'pedidos_compra', entidadeId: p.id, depois: { acao: 'enviar para aprovação', valor: reais(valor) } });
+        await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'pedidos_compra', entidadeId: p.id, depois: { acao: 'enviar para aprovação', valor: reais(valor), aprovadoPeloLimite: peloLimite } });
       });
       return { pedido: await detalharPedido(banco, empresaId, req.params.id, u) };
     });
@@ -2484,6 +2491,54 @@ export function rotasAprovacoes(banco: Banco) {
       }
       itens.sort((x, y) => new Date(x.enviadoEm).getTime() - new Date(y.enviadoEm).getTime());
       return { itens, regras: { adminAte: reais(regras.adminAte), dispensaAte: reais(regras.dispensaAte), texto: textoRegras(regras) } };
+    });
+
+    // ----- Limite de cada comprador (dono ou gestor)
+    const soDonoOuGestor = (req: FastifyRequest) => {
+      const perfil = usuarioDe(req).perfil;
+      if (perfil !== 'dono' && perfil !== 'gestor') throw new ErroHttp(403, 'Só o dono ou o gestor definem os limites dos compradores.');
+    };
+    app.get('/compradores', async (req) => {
+      soDonoOuGestor(req);
+      const empresaId = empresaDo(req);
+      const compradores = (
+        await banco.query(
+          `SELECT u.id, u.nome, u.limite_pedido_centavos, u.teto_mensal_centavos, ${SQL_USADO_NO_MES('u.id')} AS usado
+             FROM usuarios u WHERE u.empresa_id = $1 AND u.ativo AND u.excluido_em IS NULL AND (u.perfil = 'comprador' OR u.perfil_secundario = 'comprador') ORDER BY u.nome`,
+          [empresaId],
+        )
+      ).rows;
+      const aprovados = (
+        await banco.query(
+          `SELECT p.id, p.numero, p.total_centavos, p.aprovado_em, u.nome AS comprador, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor
+             FROM pedidos_compra p JOIN usuarios u ON u.id = p.limite_comprador_id JOIN fornecedores f ON f.id = p.fornecedor_id
+            WHERE p.empresa_id = $1 AND p.status IN ('aprovado', 'enviado', 'parcial', 'recebido', 'encerrado')
+              AND date_trunc('month', p.aprovado_em AT TIME ZONE 'America/Sao_Paulo') = date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')
+            ORDER BY p.aprovado_em DESC LIMIT 200`,
+          [empresaId],
+        )
+      ).rows;
+      return {
+        compradores: compradores.map((x) => ({ id: x.id as string, nome: x.nome as string, limite: reais(x.limite_pedido_centavos), tetoMensal: reais(x.teto_mensal_centavos), usadoNoMes: reais(x.usado)! })),
+        aprovados: aprovados.map((x) => ({ id: x.id as string, numero: x.numero as number, comprador: x.comprador as string, fornecedor: x.fornecedor as string, total: reais(x.total_centavos)!, aprovadoEm: new Date(x.aprovado_em).toISOString() })),
+      };
+    });
+
+    const corpoPutComprador = z.object({ limite: z.union([naoNegativo('Valor inválido.'), z.null()]), tetoMensal: z.union([naoNegativo('Valor inválido.'), z.null()]) });
+    app.put<{ Params: { id: string } }>('/compradores/:id', { schema: { body: corpoPutComprador } }, async (req) => {
+      soDonoOuGestor(req);
+      const d = corpoPutComprador.parse(req.body);
+      const empresaId = empresaDo(req);
+      if (d.limite === null && d.tetoMensal !== null) throw new ErroHttp(400, 'Informe também o limite por pedido.');
+      await emTransacao(banco, async (c) => {
+        const antes = UUID.test(req.params.id)
+          ? (await c.query("SELECT id, limite_pedido_centavos, teto_mensal_centavos FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL AND (perfil = 'comprador' OR perfil_secundario = 'comprador') FOR UPDATE", [req.params.id, empresaId])).rows[0]
+          : null;
+        if (!antes) throw naoEncontrado('Comprador');
+        await c.query('UPDATE usuarios SET limite_pedido_centavos = $2, teto_mensal_centavos = $3, atualizado_em = now() WHERE id = $1', [antes.id, d.limite === null ? null : cent(d.limite), d.tetoMensal === null ? null : cent(d.tetoMensal)]);
+        await auditar(c, { empresaId, usuarioId: usuarioDe(req).id, acao: 'alterar', entidade: 'usuarios', entidadeId: antes.id, antes, depois: { limitePedido: d.limite, tetoMensal: d.tetoMensal } });
+      });
+      return { ok: true };
     });
 
     app.get('/config', async (req) => {

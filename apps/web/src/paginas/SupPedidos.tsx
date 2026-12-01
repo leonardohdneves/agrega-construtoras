@@ -445,7 +445,7 @@ export function PedidoDetalhe() {
             <div className="acoes nao-imprimir">
               {editavel && (
                 <>
-                  <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar(`${base}/enviar-aprovacao`, 'Pedido enviado para aprovação. Ele aparece em Gerencial › Aprovações e no painel do dono.')}>
+                  <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar(`${base}/enviar-aprovacao`, 'Pedido enviado. Dentro do limite ele já sai aprovado; acima, aguarda em Gerencial › Aprovações.')}>
                     Enviar para aprovação
                   </button>
                   <button className="btn btn-secundario" type="button" onClick={() => setModo('editar')}>Editar</button>
@@ -635,7 +635,7 @@ export function PedidoDetalhe() {
           <div className="assinaturas">
             <Assinatura nome={p.criadoPor ?? ''} papel="Comprador" />
             <Assinatura
-              nome={p.aprovacaoAutomatica ? 'Aprovação automática' : p.aprovadoPor && p.status !== 'reprovado' ? p.aprovadoPor : ''}
+              nome={p.aprovadoPeloLimiteDe ? `Limite do comprador ${p.aprovadoPeloLimiteDe}` : p.aprovacaoAutomatica ? 'Aprovação automática' : p.aprovadoPor && p.status !== 'reprovado' ? p.aprovadoPor : ''}
               papel="Aprovado por"
               detalhe={p.aprovadoEm && p.status !== 'reprovado' ? `em ${formatarDataHora(p.aprovadoEm)}` : 'aguardando aprovação'}
             />

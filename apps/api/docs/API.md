@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 435 rotas, 10 públicas, 4 do legado da concreteira.
+Total: 437 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -408,7 +408,7 @@ Total: 435 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Gerencial
 
-12 rotas.
+14 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -418,6 +418,8 @@ Total: 435 rotas, 10 públicas, 4 do legado da concreteira.
 | `GET /api/rel/comercial` | Comercial mês a mês: vendas aprovadas (pela data de entrega) e propostas emitidas × fechadas (pela data de criação). | Dono, Gestor, Financeiro |  |  |
 | `GET /api/rel/indicadores` |  | Dono, Gestor, Financeiro |  |  |
 | `GET /api/ger/aprovacoes` |  | Dono, Gestor, Financeiro |  |  |
+| `GET /api/ger/compradores` |  | Dono, Gestor |  |  |
+| `PUT /api/ger/compradores/{id}` |  | Dono, Gestor |  | `limite`*, `tetoMensal`* |
 | `GET /api/ger/config` |  | Dono, Gestor, Financeiro |  |  |
 | `PUT /api/ger/config` |  | Dono |  | `adminAte`*, `dispensaAte`* |
 | `GET /api/ger/regras-producao` |  | Dono, Gestor, Financeiro |  |  |
