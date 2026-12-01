@@ -52,8 +52,8 @@ type Dados = { frota: ResumoFrota | null; fin: ResumoFin | null; consumo: Consum
 
 type Aba = 'geral' | 'frota' | 'financeiro' | 'indicadores' | 'obras';
 const ABAS: { id: Aba; texto: string; soDono?: boolean; soConstrutora?: boolean }[] = [
-  { id: 'geral', texto: 'Geral' },
-  { id: 'obras', texto: 'Obras', soConstrutora: true },
+  { id: 'geral', texto: 'Geral', soDono: true },
+  { id: 'obras', texto: 'Obras', soDono: true, soConstrutora: true },
   { id: 'frota', texto: 'Frota' },
   { id: 'financeiro', texto: 'Financeiro' },
   { id: 'indicadores', texto: 'Indicadores', soDono: true },
@@ -576,10 +576,12 @@ function PainelGestao() {
   const construtora = lerEscolha() === 'construtora';
   const frotaOk = temModulo(usuario, 'frota') && !construtora;
   const engOk = construtora && temModulo(usuario, 'engenharia');
-  const finOk = temModulo(usuario, 'financeiro');
+  // Aba Financeiro: só dono, gestor e perfil Financeiro (principal ou segundo).
+  const finOk = temModulo(usuario, 'financeiro') && temPerfil(usuario, 'dono', 'gestor', 'financeiro');
   const abas = ABAS.filter((a) => (!a.soDono || dono) && (!a.soConstrutora || engOk) && (a.id !== 'frota' || frotaOk) && (a.id !== 'financeiro' || finOk));
   const padrao: Aba = engOk ? 'obras' : 'geral';
-  const aba = (abas.some((a) => a.id === params.get('aba')) ? params.get('aba') : padrao) as Aba;
+  // Quem não tem a aba padrão abre na primeira que pode ver; sem nenhuma, o painel fica só com os avisos.
+  const aba = (abas.find((a) => a.id === params.get('aba')) ?? abas.find((a) => a.id === padrao) ?? abas[0])?.id;
   const [d, setD] = useState<Dados>({ frota: null, fin: null, consumo: [], manut: [], erro: '' });
 
   const carregar = useCallback(async () => {
@@ -598,7 +600,7 @@ function PainelGestao() {
 
   return (
     <>
-      <div className="abas" role="tablist" aria-label="Painel">
+      {abas.length > 0 && <div className="abas" role="tablist" aria-label="Painel">
         {abas.map((a) => (
           <button
             key={a.id}
@@ -611,7 +613,7 @@ function PainelGestao() {
             {a.texto}
           </button>
         ))}
-      </div>
+      </div>}
       {d.erro && <div className="alerta alerta-erro" role="alert">{d.erro}</div>}
       {aba === 'geral' && (dono || usuario?.perfil === 'gestor' || usuario?.administrador) && temModulo(usuario, 'gerencial') && <CardAprovacoes />}
       {aba === 'geral' && <AbaGeral d={d} />}
