@@ -105,7 +105,7 @@ export function ContasPagarReceber() {
             {pagas ? 'Nada foi baixado neste mês.' : situacao === 'vencidas' ? 'Nenhuma conta vencida.' : 'Nenhuma conta neste período.'}
           </p>
         ) : (
-          <table className="tabela">
+          <table className="tabela cartoes-celular">
             <thead>
               <tr>
                 <th>{pagas ? (tipo === 'despesa' ? 'Pago em' : 'Recebido em') : 'Vencimento'}</th>

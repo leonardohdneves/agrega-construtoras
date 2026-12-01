@@ -59,9 +59,9 @@ const tomIndice = (n: number | null | undefined) => (n === null || n === undefin
 function Tile({ rotulo, valor, detalhe, tom }: { rotulo: string; valor: string; detalhe?: string; tom?: 'ok' | 'aviso' | 'perigo' }) {
   const cor = tom === 'perigo' ? 'var(--perigo, #b42318)' : tom === 'aviso' ? 'var(--aviso, #b54708)' : tom === 'ok' ? 'var(--ok, #067647)' : 'inherit';
   return (
-    <div className="card" style={{ flex: '1 1 160px', minWidth: 0 }}>
+    <div className="card pbi-kpi">
       <div className="small muted">{rotulo}</div>
-      <div className="mono" style={{ fontSize: 20, fontWeight: 600, color: cor, overflowWrap: 'anywhere' }}>{valor}</div>
+      <div className="mono pbi-valor" style={{ color: cor }}>{valor}</div>
       {detalhe && <div className="small muted">{detalhe}</div>}
     </div>
   );
@@ -232,14 +232,13 @@ export function PainelObraBI({ obras }: { obras: ObraLista[] }) {
 
       {t && (
         <>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-            <Tile rotulo="Orçado" valor={formatarMoeda(t.custoPrevisto)} detalhe={info?.bdiPercentual !== null && info?.bdiPercentual !== undefined ? `Custo direto. Com BDI de ${formatarNumero(info.bdiPercentual, 1)}%: ${formatarMoeda(t.custoPrevisto * (1 + info.bdiPercentual / 100))}` : 'Custo direto (sem BDI)'} />
-            <Tile rotulo="Previsto até a data" valor={formatarMoeda(t.previstoAte)} detalhe={`Referência: ${formatarData(pr!.dataRef)}`} />
-            <Tile rotulo="Executado (medições)" valor={formatarMoeda(t.executado)} />
-            <Tile rotulo="Realizado (despesas)" valor={formatarMoeda(t.realizado)} detalhe="Lançamentos confirmados no centro de custo" />
-            <Tile rotulo="Saldo a executar" valor={formatarMoeda(t.saldo)} tom={t.saldo < 0 ? 'perigo' : undefined} />
-            <Tile rotulo="SPI (prazo/avanço)" valor={indice(t.spi)} tom={tomIndice(t.spi)} detalhe="Executado ÷ previsto até a data" />
-            <Tile rotulo="CPI (custo)" valor={indice(t.cpi)} tom={tomIndice(t.cpi)} detalhe="Executado ÷ realizado" />
+          <div className="pbi-kpis">
+            <Tile rotulo="Orçado (custo direto)" valor={formatarMoeda(t.custoPrevisto)} detalhe={info?.bdiPercentual !== null && info?.bdiPercentual !== undefined ? `com BDI de ${formatarNumero(info.bdiPercentual, 1)}%: ${formatarMoeda(t.custoPrevisto * (1 + info.bdiPercentual / 100))}` : 'sem BDI'} />
+            <Tile rotulo="Executado (medições)" valor={formatarMoeda(t.executado)} detalhe={`previsto até ${formatarData(pr!.dataRef)}: ${formatarMoeda(t.previstoAte)}`} />
+            <Tile rotulo="Realizado (despesas)" valor={formatarMoeda(t.realizado)} detalhe="lançamentos no centro de custo" tom={t.realizado > t.custoPrevisto ? 'perigo' : undefined} />
+            <Tile rotulo="Saldo a executar" valor={formatarMoeda(t.saldo)} detalhe="orçado − executado" tom={t.saldo < 0 ? 'perigo' : undefined} />
+            <Tile rotulo="SPI (prazo/avanço)" valor={indice(t.spi)} tom={tomIndice(t.spi)} detalhe="executado ÷ previsto até a data" />
+            <Tile rotulo="CPI (custo)" valor={indice(t.cpi)} tom={tomIndice(t.cpi)} detalhe="executado ÷ realizado" />
           </div>
 
           <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))' }}>

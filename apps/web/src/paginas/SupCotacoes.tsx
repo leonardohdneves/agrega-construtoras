@@ -1,3 +1,4 @@
+import { combina, FiltroLista } from '../componentes/FiltroLista';
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, lerNumero, moedaCampo } from '../api';
@@ -32,14 +33,22 @@ const FILTROS = [
 export function SupCotacoes() {
   const [params, setParams] = useSearchParams();
   const filtro = params.get('status') ?? '';
-  const [lista, setLista] = useState<CotacaoResumo[] | null>(null);
+  const [recebida, setLista] = useState<CotacaoResumo[] | null>(null);
+  const [busca, setBusca] = useState('');
+  const [abertas, setAbertas] = useState<number>();
   const [erro, setErro] = useState('');
   useEffect(() => {
     setLista(null);
     api<{ cotacoes: CotacaoResumo[] }>(`/sup/cotacoes${filtro ? `?status=${filtro}` : ''}`)
-      .then((r) => setLista(r.cotacoes))
+      .then((r) => {
+        const andando = r.cotacoes.filter((c) => c.status === 'aberta');
+        setLista(filtro ? r.cotacoes : andando);
+        if (!filtro) setAbertas(andando.length);
+      })
       .catch((e) => setErro((e as Error).message));
   }, [filtro]);
+
+  const lista = recebida && recebida.filter((c) => combina(busca, numeroDoc(c.numero), c.resumo, c.solicitacaoNumero ? numeroDoc(c.solicitacaoNumero) : null));
 
   return (
     <>
@@ -51,18 +60,12 @@ export function SupCotacoes() {
         <Link className="btn btn-primario" to="/sup/cotacoes/nova">Nova cotação</Link>
       </div>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
-      <div className="segmentado tres-opcoes" role="group" aria-label="Situação" style={{ maxWidth: 480 }}>
-        {FILTROS.map((f) => (
-          <button key={f.id} type="button" aria-pressed={filtro === f.id} className={filtro === f.id ? 'ativo' : ''} onClick={() => setParams(f.id ? { status: f.id } : {}, { replace: true })}>
-            {f.texto}
-          </button>
-        ))}
-      </div>
+      <FiltroLista opcoes={FILTROS.map((f) => (f.id === '' ? { ...f, n: abertas } : f))} valor={filtro} aoMudar={(id) => setParams(id ? { status: id } : {}, { replace: true })} busca={busca} aoBuscar={setBusca} placeholder="Buscar item ou número…" />
       <div className="card tabela-caixa">
         {!lista ? (
           <p className="muted">Carregando…</p>
         ) : lista.length === 0 ? (
-          <p className="muted">Nenhuma cotação {filtro ? 'nesta situação' : 'em andamento'}. Comece por uma solicitação ou por "Nova cotação".</p>
+          <p className="muted">{busca ? 'Nada encontrado para essa busca.' : `Nenhuma cotação ${filtro ? 'nesta situação' : 'em andamento'}. Comece por uma solicitação ou por "Nova cotação".`}</p>
         ) : (
           <table className="tabela">
             <thead>

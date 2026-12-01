@@ -1,3 +1,4 @@
+import { lerEscolha } from '../componentes/EscolhaTipo';
 import { Fragment, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { FormBaixa } from '../componentes/FormBaixa';
@@ -394,7 +395,9 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
         </div>
       )}
       {!editando && <LeituraIa tipoLancamento={tipo} aoLer={aplicarLeitura} />}
-      <div className="campos">
+      <fieldset className="grupo-marcar">
+        <legend>Quem e quanto</legend>
+        <div className="campos">
         {!editando && tipo === 'despesa' && pedidos.length > 0 && (
           <div className="campo largo">
             <label htmlFor="l-pedido">Preencher pelo pedido de compra aprovado (opcional)</label>
@@ -409,50 +412,20 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
             <span className="small muted">Preenche fornecedor, descrição e valor com o pedido. O pedido fica ligado a esta despesa.</span>
           </div>
         )}
-        <div className="campo largo">
-          <label htmlFor="l-desc">Descrição</label>
-          <input id="l-desc" value={f.descricao} placeholder={tipo === 'despesa' ? 'Ex.: Cimento CP-II 30 t' : 'Ex.: Concreto fck 25 · 20 m³ · obra X'} onChange={(e) => setF({ ...f, descricao: e.target.value })} required />
-        </div>
         <div className="campo">
-          <label htmlFor="l-valor">Valor total (R$)</label>
-          <input id="l-valor" className="mono" inputMode="decimal" placeholder="0,00" value={f.valorTotal} onChange={(e) => setF({ ...f, valorTotal: e.target.value })} required />
-        </div>
-        <div className="campo">
-          <label htmlFor="l-pessoa">{rotuloPessoa}</label>
-          <select id="l-pessoa" value={f.pessoaId} onChange={(e) => setF({ ...f, pessoaId: e.target.value })}>
-            <option value="">Não informado</option>
-            {tipo === 'despesa'
-              ? (['fornecedor', 'credor'] as const).map((cat) => (
-                  <optgroup key={cat} label={cat === 'fornecedor' ? 'Fornecedores' : 'Credores'}>
-                    {pessoas
-                      .filter((p) => p.categoria === cat && (p.ativo || p.id === f.pessoaId))
-                      .map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.nomeFantasia || p.razaoSocial}
-                        </option>
-                      ))}
-                  </optgroup>
-                ))
-              : pessoas
-                  .filter((p) => p.ativo || p.id === f.pessoaId)
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.nomeFantasia || p.razaoSocial}
-                    </option>
-                  ))}
-          </select>
+          <SeletorBusca
+            id="l-pessoa"
+            label={rotuloPessoa}
+            vazio="Não informado"
+            valor={f.pessoaId}
+            onChange={(id) => setF((atual) => ({ ...atual, pessoaId: id }))}
+            opcoes={pessoas
+              .filter((p) => p.ativo || p.id === f.pessoaId)
+              .map((p) => ({ id: p.id, rotulo: p.nomeFantasia || p.razaoSocial, busca: `${p.razaoSocial} ${p.nomeFantasia ?? ''}` }))}
+          />
           <span className="small muted">
             Não está na lista? <Link to={tipo === 'receita' ? '/adm/clientes' : '/adm/fornecedores'}>Cadastre em Administrativo</Link>.
           </span>
-        </div>
-        <div className="campo">
-          <label htmlFor="l-comp">Competência</label>
-          <input id="l-comp" type="date" value={f.competencia} onChange={(e) => setF({ ...f, competencia: e.target.value })} required />
-          <span className="small muted">Data do fato: entrega, compra ou serviço. É a que vale na DRE por competência.</span>
-        </div>
-        <div className="campo">
-          <label htmlFor="l-doc">Documento (nota, recibo)</label>
-          <input id="l-doc" value={f.documento} placeholder="Ex.: NF 1234" onChange={(e) => setF({ ...f, documento: e.target.value })} />
         </div>
         {tipo === 'despesa' && (
           <div className="campo">
@@ -460,7 +433,31 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
             <SelectFaturado id="l-faturado" valor={f.faturado} aoMudar={(v) => setF({ ...f, faturado: v })} />
           </div>
         )}
-      </div>
+        <div className="campo">
+          <label htmlFor="l-valor">Valor total (R$)</label>
+          <input id="l-valor" className="mono" inputMode="decimal" placeholder="0,00" value={f.valorTotal} onChange={(e) => setF({ ...f, valorTotal: e.target.value })} required />
+        </div>
+        </div>
+      </fieldset>
+
+      <fieldset className="grupo-marcar">
+        <legend>Documento</legend>
+        <div className="campos">
+        <div className="campo">
+          <label htmlFor="l-doc">Documento (nota, recibo)</label>
+          <input id="l-doc" value={f.documento} placeholder="Ex.: NF 1234" onChange={(e) => setF({ ...f, documento: e.target.value })} />
+        </div>
+        <div className="campo">
+          <label htmlFor="l-comp">Competência</label>
+          <input id="l-comp" type="date" value={f.competencia} onChange={(e) => setF({ ...f, competencia: e.target.value })} required />
+          <span className="small muted">Data do fato: entrega, compra ou serviço. É a que vale na DRE por competência.</span>
+        </div>
+        <div className="campo largo">
+          <label htmlFor="l-desc">Descrição</label>
+          <input id="l-desc" value={f.descricao} placeholder={tipo === 'despesa' ? 'Ex.: Cimento CP-II 30 t' : 'Ex.: Concreto fck 25 · 20 m³ · obra X'} onChange={(e) => setF({ ...f, descricao: e.target.value })} required />
+        </div>
+        </div>
+      </fieldset>
 
       <fieldset className="grupo-marcar">
         <legend>Categoria (apropriação)</legend>
@@ -485,7 +482,8 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
                   ))}
               </select>
             </div>
-            <div className="campo">
+            {/* Veículo não se aplica à construtora; continua visível se o lançamento já tiver um. */}
+            {(lerEscolha() !== 'construtora' || a.veiculoId) && <div className="campo">
               <label htmlFor={`ap-v-${i}`}>Veículo</label>
               <select id={`ap-v-${i}`} value={a.veiculoId} onChange={(e) => mudarAp(i, 'veiculoId', e.target.value)}>
                 <option value="">Nenhum</option>
@@ -495,7 +493,7 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
                   </option>
                 ))}
               </select>
-            </div>
+            </div>}
             {aps.length > 1 && (
               <div className="campo">
                 <label htmlFor={`ap-val-${i}`}>Valor (R$)</label>

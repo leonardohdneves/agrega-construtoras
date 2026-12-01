@@ -27,13 +27,10 @@ export function Campo() {
 
   return (
     <div className="pagina">
-      <div className="cabecalho">
+      <div className="cabecalho" style={{ marginBottom: 14 }}>
         <div className="titulo">
           <h1>Modo campo</h1>
           <span className="muted">{usuario?.nome}</span>
-        </div>
-        <div className="acoes">
-          <button type="button" className="btn btn-secundario" onClick={irParaErp}>Usar ERP completo</button>
         </div>
       </div>
       {!(PERFIS_CAMPO as readonly string[]).includes(perfil) || visiveis.length === 0 ? (
@@ -48,6 +45,9 @@ export function Campo() {
           ))}
         </div>
       )}
+      <p style={{ textAlign: 'center', marginTop: 20 }}>
+        <button type="button" className="btn btn-link" onClick={irParaErp}>Usar ERP completo</button>
+      </p>
     </div>
   );
 }
