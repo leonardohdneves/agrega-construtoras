@@ -862,6 +862,13 @@ export function SolicitacaoDetalhe() {
   const [editar, setEditar] = useState(false);
   const [cotar, setCotar] = useState<{ fornecedorIds: string[]; prazoResposta: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [busca] = useSearchParams();
+  const pedirCotacao = busca.get('cotar') === '1';
+
+  // Vindo do aviso do comprador (?cotar=1): já abre a escolha de fornecedores.
+  useEffect(() => {
+    if (pedirCotacao && s?.status === 'finalizada') setCotar((atual) => atual ?? { fornecedorIds: [], prazoResposta: somarDias(hojeLocal(), 3) });
+  }, [pedirCotacao, s?.id, s?.status]);
 
   const carregar = useCallback(() => {
     api<{ solicitacao: Solicitacao }>(`/sup/solicitacoes/${id}`).then((r) => setS(r.solicitacao)).catch((e) => setErro((e as Error).message));

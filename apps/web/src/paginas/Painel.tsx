@@ -26,6 +26,7 @@ import { mesCurto } from '../componentes/Periodo';
 import { MinhaEscala } from './ProdMotoristas';
 import { InicioLaboratorio } from './Qualidade';
 import { CardAprovacoes } from './SupAprovacoes';
+import { CardCotar } from '../componentes/CardCotar';
 import { lerEscolha } from '../componentes/EscolhaTipo';
 import { PainelObraBI } from '../componentes/PainelObraBI';
 
@@ -737,6 +738,7 @@ export function Painel() {
 
       {usuario.perfil === 'motorista' && <MinhasCargas compacta />}
       <CardMural />
+      {usuario.perfil === 'comprador' && temModulo(usuario, 'suprimentos') && <CardCotar />}
 
       {usuario.perfil === 'motorista' ? (
         <>
