@@ -276,6 +276,11 @@ function LeituraProjeto({
   }
 
   const comComposicao = escolhas.filter((e) => !!e.fonte).length;
+  // Marcar/desmarcar todos vale para as linhas com composição (as outras não podem ser lançadas).
+  const marcadas = escolhas.filter((e) => !!e.fonte && e.marcado).length;
+  const todasMarcadas = comComposicao > 0 && marcadas === comComposicao;
+  const marcarTodas = (marcado: boolean) => setEscolhas((es) => es.map((e) => (e.fonte ? { ...e, marcado } : e)));
+  const parcial = (el: HTMLInputElement | null) => { if (el) el.indeterminate = marcadas > 0 && !todasMarcadas; };
 
   return (
     <div className="card form">
@@ -327,6 +332,10 @@ function LeituraProjeto({
             <button className="btn" type="button" onClick={atualizarItens}>Atualizar composições</button>
             <span className="small muted">Recarrega a tabela própria da obra com as composições que você acabou de criar.</span>
           </div>
+          <label className="marcar" style={{ margin: 0 }}>
+            <input type="checkbox" ref={parcial} checked={todasMarcadas} disabled={!comComposicao} onChange={(ev) => marcarTodas(ev.target.checked)} />
+            <span>Marcar/desmarcar todos · {marcadas} de {comComposicao} marcadas</span>
+          </label>
           <div style={{ overflowX: 'auto' }}>
             <table className="tabela">
               <thead>
