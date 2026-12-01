@@ -127,7 +127,6 @@ export function SupSolicitacoes({ tipo = 'insumo' }: { tipo?: TipoSolicitacao })
 }
 
 // ---------- Formulário (nova e edição): obra e insumos apropriados ----------
-const indentoEapSol = (codigo: string) => codigo.split('.').length - 1;
 type InsumoPlanilha = { id: string; codigo: string; descricao: string; unidade: string; unidadesCompra: { unidade: string; fator: number }[] };
 type NoEapLista = { id: string; nivel: string; codigo: string; descricao: string };
 /** Insumo escolhido direto na planilha da obra, ainda não gravado na solicitação. */
@@ -390,7 +389,7 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
                     <label htmlFor={`sol-no-${k}`}>Nó da EAP ({(ROTULO_NIVEL as Record<string, string>)[nivel] ?? nivel})</label>
                     <select id={`sol-no-${k}`} value={l.eapNoId} onChange={(e) => atualizar({ eapNoId: e.target.value })}>
                       <option value="">Escolha…</option>
-                      {nos.map((n) => <option key={n.id} value={n.id}>{' '.repeat(indentoEapSol(n.codigo))}{n.codigo} · {n.descricao}</option>)}
+                      {opcoesEap(nos, nivel).map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
                     </select>
                     {l.eapNoId && nesta && <span className="ajuda">Nesta etapa já há {nesta.quantidade.toLocaleString('pt-BR')} {estoqueObra.find((x) => x.obraItemId === add.obraItemId)?.unidade ?? ''} em estoque.</span>}
                   </div>
