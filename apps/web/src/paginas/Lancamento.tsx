@@ -26,6 +26,7 @@ import {
   type Veiculo,
 } from '../api';
 import { SelectUnidade } from '../componentes/SelectUnidade';
+import { comFaturamento, SelectFaturado } from '../componentes/FaturadoPara';
 
 type Ap = { planoContaId: string; centroCustoId: string; veiculoId: string; valor: string };
 type Pa = { chave: string; vencimento: string; valor: string; paga?: Parcela };
@@ -184,6 +185,7 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
     competencia: inicial?.competencia ?? hoje,
     descricao: inicial?.descricao ?? '',
     documento: inicial?.documento ?? '',
+    faturado: inicial?.faturadoDocumento ?? '',
     pessoaId: (tipo === 'receita' ? inicial?.clienteId : inicial?.fornecedorId) ?? '',
     valorTotal: inicial ? moedaCampo(inicial.valorTotal) : '',
     observacoes: inicial?.observacoes ?? '',
@@ -269,6 +271,7 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
       ...atual,
       descricao: typeof d.descricao === 'string' ? d.descricao : atual.descricao,
       documento: typeof d.documento === 'string' ? d.documento : atual.documento,
+      faturado: typeof d.destinatarioDocumento === 'string' ? d.destinatarioDocumento : atual.faturado,
       competencia: typeof d.competencia === 'string' ? d.competencia : atual.competencia,
       pessoaId: typeof d.pessoaId === 'string' ? d.pessoaId : atual.pessoaId,
       valorTotal: typeof d.valorTotal === 'number' ? moedaCampo(d.valorTotal) : atual.valorTotal,
@@ -331,6 +334,7 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
       fornecedorId: tipo === 'despesa' ? f.pessoaId || null : null,
       observacoes: f.observacoes,
       valorTotal: f.valorTotal,
+      ...(tipo === 'despesa' ? { faturadoDocumento: f.faturado || null } : {}),
       apropriacoes: aps.map((a) => ({ planoContaId: a.planoContaId, centroCustoId: a.centroCustoId || null, veiculoId: a.veiculoId || null, ...(aps.length > 1 ? { valor: a.valor } : {}) })),
     };
     if (editando) corpo.parcelas = parcelas.filter((p) => !p.paga).map((p) => ({ vencimento: p.vencimento, valor: p.valor }));
@@ -366,9 +370,11 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
     }
     setOcupado(true);
     try {
-      const r = editando
-        ? await api<{ lancamento: Lanc }>(`/fin/lancamentos/${inicial!.id}`, { metodo: 'PUT', corpo })
-        : await api<{ lancamento: Lanc; criados: number }>('/fin/lancamentos', { corpo });
+      const r = await comFaturamento((extra) =>
+        editando
+          ? api<{ lancamento: Lanc }>(`/fin/lancamentos/${inicial!.id}`, { metodo: 'PUT', corpo: { ...corpo, ...extra } })
+          : api<{ lancamento: Lanc; criados: number }>('/fin/lancamentos', { corpo: { ...corpo, ...extra } }),
+      );
       aoSalvar(r.lancamento, 'criados' in r ? (r as { criados: number }).criados : undefined);
     } catch (err) {
       setErro((err as Error).message);
@@ -448,6 +454,12 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
           <label htmlFor="l-doc">Documento (nota, recibo)</label>
           <input id="l-doc" value={f.documento} placeholder="Ex.: NF 1234" onChange={(e) => setF({ ...f, documento: e.target.value })} />
         </div>
+        {tipo === 'despesa' && (
+          <div className="campo">
+            <label htmlFor="l-faturado">Faturado para</label>
+            <SelectFaturado id="l-faturado" valor={f.faturado} aoMudar={(v) => setF({ ...f, faturado: v })} />
+          </div>
+        )}
       </div>
 
       <fieldset className="grupo-marcar">

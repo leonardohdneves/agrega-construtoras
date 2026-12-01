@@ -6,6 +6,7 @@ import type { Banco, Cliente } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { auditar } from '../auditoria.ts';
 import { acessaFinanceiro } from '../lib/perfis.ts';
+import { conferirFaturamento } from '../lib/faturamento.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
 import { hojeBrasil } from '../lib/frota.ts';
 import {
@@ -127,6 +128,12 @@ const camposLancamento = {
   apropriacoes: z.array(esquemaApropriacao).min(1, 'Informe a categoria.').max(50),
   parcelas: z.array(esquemaParcela).min(1, 'Informe o vencimento.').max(120, 'No máximo 120 parcelas.'),
 };
+// Em nome de quem o documento saiu (CNPJ do grupo ou de fora). Opcional: quem não informa não é conferido.
+const camposFaturamento = {
+  faturadoDocumento: z.union([z.string().max(20), z.null()]).optional().transform((v) => (v === undefined ? undefined : (v ?? '').replace(/\D/g, '') || null)),
+  confirmarFaturamento: z.boolean().optional(),
+  faturamentoJustificativa: textoOpc(300),
+};
 // Item que dá entrada no estoque da construtora: mesma apropriação de um item de nota (obra, insumo da obra, etapa e estoque).
 const esquemaItemEstoque = z.object({
   descricao: z.string({ required_error: 'Descreva o item.' }).trim().min(2, 'Descreva o item.').max(200),
@@ -140,6 +147,7 @@ const esquemaItemEstoque = z.object({
 });
 const esquemaLancamento = z.object({
   ...camposLancamento,
+  ...camposFaturamento,
   baixa: esquemaBaixa.optional().nullable(),
   recorrencia: z.enum(['nenhuma', 'semanal', 'mensal', 'anual']).optional().default('nenhuma'),
   repeticoes: z.coerce.number().int().min(1).max(60, 'No máximo 60 repetições.').optional().default(1),
@@ -153,6 +161,7 @@ const textoExigido = (max: number, campo: string) => z.string(exigidoLanc(campo)
 const uuidExigido = (campo: string) => z.union([z.string().uuid(), z.literal(''), z.null()], exigidoLanc(campo)).transform((v) => v || null);
 const esquemaEditarLancamento = z.object({
   ...camposLancamento,
+  ...camposFaturamento,
   documento: textoExigido(60, 'documento'),
   clienteId: uuidExigido('clienteId'),
   fornecedorId: uuidExigido('fornecedorId'),
@@ -305,6 +314,7 @@ function lancamentoPublico({ l, ap, pa, es }: Awaited<ReturnType<typeof carregar
     competencia: l.competencia,
     descricao: l.descricao,
     documento: l.documento,
+    faturadoDocumento: l.faturado_documento ?? null,
     valorTotal: reais(l.valor_total_centavos),
     clienteId: l.cliente_id,
     clienteNome: l.cliente_nome,
@@ -893,6 +903,12 @@ export function rotasFinanceiro(banco: Banco) {
       if (d.pedidoId && (d.tipo !== 'despesa' || d.recorrencia !== 'nenhuma')) throw new ErroHttp(400, 'Só uma despesa avulsa pode ser lançada a partir de um pedido de compra.');
       const { primeiroId, criados } = await emTransacao(banco, async (c) => {
         await validarReferencias(c, empresaId, d);
+        if (d.tipo === 'despesa') {
+          await conferirFaturamento(c, {
+            empresaId, documento: d.faturadoDocumento ?? null, obraIds: d.estoque.map((i) => i.obraId), centroIds: d.apropriacoes.map((x) => x.centroCustoId ?? null),
+            confirmar: d.confirmarFaturamento, justificativa: d.faturamentoJustificativa,
+          });
+        }
         if (d.pedidoId) {
           // Pedido aprovado do mesmo fornecedor, ainda sem despesa lançada (nem por nota fiscal).
           const p = (await c.query('SELECT status, fornecedor_id, total_centavos FROM pedidos_compra WHERE id = $1 AND empresa_id = $2 FOR UPDATE', [d.pedidoId, empresaId])).rows[0];
@@ -921,6 +937,7 @@ export function rotasFinanceiro(banco: Banco) {
               ],
             )
           ).rows[0];
+          if (d.faturadoDocumento) await c.query('UPDATE lancamentos SET faturado_documento = $2, faturamento_justificativa = $3 WHERE id = $1', [l.id, d.faturadoDocumento, d.faturamentoJustificativa ?? null]);
           if (k === 0) {
             primeiroId = l.id;
             if (d.recorrencia !== 'nenhuma') await c.query('UPDATE lancamentos SET recorrencia_pai_id = id WHERE id = $1', [l.id]);
@@ -974,6 +991,14 @@ export function rotasFinanceiro(banco: Banco) {
                   observacoes = $9, atualizado_em = now() WHERE id = $1 AND empresa_id = $2`,
           [antes.id, empresaId, d.competencia, d.descricao, d.documento, d.valorTotal, d.clienteId, d.fornecedorId, d.observacoes],
         );
+        if (d.faturadoDocumento !== undefined) {
+          // Mesmo CNPJ já justificado antes não pede a justificativa de novo.
+          const justificativa = d.faturamentoJustificativa ?? (d.faturadoDocumento === antes.faturado_documento ? antes.faturamento_justificativa : null);
+          if (d.tipo === 'despesa') {
+            await conferirFaturamento(c, { empresaId, documento: d.faturadoDocumento, centroIds: d.apropriacoes.map((x) => x.centroCustoId ?? null), confirmar: d.confirmarFaturamento, justificativa });
+          }
+          await c.query('UPDATE lancamentos SET faturado_documento = $2, faturamento_justificativa = $3 WHERE id = $1', [antes.id, d.faturadoDocumento, justificativa]);
+        }
         await c.query('DELETE FROM apropriacoes WHERE lancamento_id = $1', [antes.id]);
         await c.query("DELETE FROM parcelas WHERE lancamento_id = $1 AND status <> 'paga'", [antes.id]);
         await inserirApropriacoesEParcelas(c, empresaId, antes.id, d.apropriacoes, d.parcelas, 1000);

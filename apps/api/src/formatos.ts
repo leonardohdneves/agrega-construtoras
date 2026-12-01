@@ -73,6 +73,7 @@ export function empresaGrupoPublica(r: Record<string, any>) {
     razaoSocial: r.razao_social as string,
     nomeFantasia: (r.nome_fantasia as string | null) ?? null,
     cnpj: ((r.cnpj as string) ?? '').trim(),
+    inscricaoEstadual: (r.inscricao_estadual as string | null) ?? null,
     regimeTributario: r.regime_tributario as 'simples' | 'presumido' | 'real',
     simplesAnexo: (r.simples_anexo as string | null) ?? null,
     simplesFaixa: r.simples_faixa === null || r.simples_faixa === undefined ? null : Number(r.simples_faixa),

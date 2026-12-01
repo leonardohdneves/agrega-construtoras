@@ -13,6 +13,8 @@ export type LancamentoLido = {
   valorTotal: number | null;
   pessoaNome: string | null;
   pessoaCnpjCpf: string | null;
+  /** CNPJ/CPF em nome de quem o documento saiu (o destinatário ou pagador). */
+  destinatarioDocumento?: string | null;
   parcelas: number | null;
   /** Itens do documento, para pré-preencher a entrada no estoque. */
   itens: { descricao: string; quantidade: number | null; unidade: string | null; valor: number | null }[];
@@ -33,6 +35,7 @@ const FERRAMENTA = {
       parcelas: { type: 'integer', description: 'Quantas parcelas o documento mostra. 1 se for à vista ou parcela única.' },
       pessoaNome: { type: 'string', description: 'Nome ou razão social da outra parte: quem recebe o pagamento (despesa) ou quem paga a construtora (receita).' },
       pessoaCnpjCpf: { type: 'string', description: 'CNPJ ou CPF dessa outra parte, só com números ou como impresso.' },
+      destinatarioCnpjCpf: { type: 'string', description: 'CNPJ ou CPF do destinatário ou pagador do documento (em nome de quem foi emitido). Vazio se não aparecer.' },
       itens: {
         type: 'array',
         description: 'Um registro por linha da tabela de produtos ou serviços. Vazio se o documento não lista itens (boleto, comprovante).',
@@ -80,6 +83,7 @@ export function lancamentoDaIa(bruto: Record<string, unknown>): LancamentoLido {
     valorTotal: valorDaIa(bruto.valorTotal),
     pessoaNome: texto(bruto.pessoaNome, 200),
     pessoaCnpjCpf: doc.length === 11 || doc.length === 14 ? doc : null,
+    destinatarioDocumento: [11, 14].includes(texto(bruto.destinatarioCnpjCpf, 20)?.replace(/\D/g, '').length ?? 0) ? texto(bruto.destinatarioCnpjCpf, 20)!.replace(/\D/g, '') : null,
     parcelas,
     itens: (Array.isArray(bruto.itens) ? (bruto.itens as Record<string, unknown>[]) : []).slice(0, 100).flatMap((i) => {
       const descricao = texto(i?.descricao, 200);

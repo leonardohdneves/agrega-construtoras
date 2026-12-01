@@ -579,6 +579,8 @@ async function detalharPedido(c: Cliente, empresaId: string, id: string, usuario
               cc.nome AS centro_custo, ua.nome AS aprovado_por, uc.nome AS criado_por, ct.numero AS cotacao_numero, s.numero AS solicitacao_numero,
               ob.codigo AS obra_codigo, ob.nome AS obra_nome, ob.endereco AS obra_endereco, ob.cidade AS obra_cidade, ob.uf AS obra_uf,
               ob.contato_obra_nome, ob.contato_obra_telefone, ob.referencia_entrega,
+              (SELECT json_build_object('razaoSocial', eg.razao_social, 'cnpj', trim(eg.cnpj), 'inscricaoEstadual', eg.inscricao_estadual, 'endereco', eg.endereco, 'cidade', eg.cidade, 'uf', eg.uf)
+                 FROM empresas_grupo eg WHERE eg.id = ob.empresa_grupo_id) AS faturamento,
               tr.razao_social AS transportadora_nome
          FROM pedidos_compra p JOIN fornecedores f ON f.id = p.fornecedor_id
          LEFT JOIN fornecedores tr ON tr.id = p.transportadora_id
@@ -657,6 +659,7 @@ async function detalharPedido(c: Cliente, empresaId: string, id: string, usuario
     cotacaoNumero: p.cotacao_numero as number | null,
     solicitacaoId: p.solicitacao_id as string | null,
     solicitacaoNumero: p.solicitacao_numero as number | null,
+    faturamento: (p.faturamento ?? null) as { razaoSocial: string; cnpj: string; inscricaoEstadual: string | null; endereco: string | null; cidade: string | null; uf: string | null } | null,
     previsaoEntrega: p.previsao_entrega as string | null,
     atrasado: !!atrasado,
     diasAtraso: atrasado ? diasEntre(p.previsao_entrega, hoje) : 0,

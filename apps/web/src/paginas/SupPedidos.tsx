@@ -457,10 +457,14 @@ export function PedidoDetalhe() {
             </div>
             <div>
               <span className="rotulo">Comprador</span>
-              <strong>{empresa?.razaoSocial}</strong>
-              {empresa?.cnpj && <span>CNPJ {formatarDocumento(empresa.cnpj)}</span>}
+              {/* Obra de uma empresa do grupo: o pedido sai com o CNPJ dela, para o fornecedor faturar certo. */}
+              <strong>{p.faturamento?.razaoSocial ?? empresa?.razaoSocial}</strong>
+              {(p.faturamento?.cnpj ?? empresa?.cnpj) && <span>CNPJ {formatarDocumento((p.faturamento?.cnpj ?? empresa?.cnpj)!)}</span>}
+              {p.faturamento?.inscricaoEstadual && <span>Inscrição estadual {p.faturamento.inscricaoEstadual}</span>}
+              {p.faturamento?.endereco && <span>{p.faturamento.endereco}</span>}
               {(empresa?.telefone || empresa?.email) && <span>{[empresa?.telefone, empresa?.email].filter(Boolean).join(' · ')}</span>}
-              {empresa?.cidade && <span>{empresa.cidade}{empresa.uf ? `/${empresa.uf}` : ''}</span>}
+              {(p.faturamento ?? empresa)?.cidade && <span>{(p.faturamento ?? empresa)!.cidade}{(p.faturamento ?? empresa)!.uf ? `/${(p.faturamento ?? empresa)!.uf}` : ''}</span>}
+              <span><b>Faturar a nota para este CNPJ.</b></span>
             </div>
           </div>
 

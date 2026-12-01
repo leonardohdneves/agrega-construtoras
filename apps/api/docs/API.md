@@ -349,13 +349,13 @@ Total: 435 rotas, 10 públicas, 4 do legado da concreteira.
 | `POST /api/fin/centros-custo` |  | Dono, Gestor, Financeiro |  | `nome`*, `ativo` |
 | `PATCH /api/fin/centros-custo/{id}` |  | Dono, Gestor, Financeiro |  | `nome`, `ativo` |
 | `GET /api/fin/lancamentos` |  | Dono, Gestor, Financeiro |  |  |
-| `POST /api/fin/lancamentos` |  | Dono, Gestor, Financeiro |  | `tipo`*, `competencia`*, `descricao`*, `documento`, `clienteId`, `fornecedorId`, `observacoes`, `valorTotal`*, `apropriacoes`*, `parcelas`*, `baixa`, `recorrencia`, `repeticoes`, `estoque`, `pedidoId` |
+| `POST /api/fin/lancamentos` |  | Dono, Gestor, Financeiro |  | `tipo`*, `competencia`*, `descricao`*, `documento`, `clienteId`, `fornecedorId`, `observacoes`, `valorTotal`*, `apropriacoes`*, `parcelas`*, `faturadoDocumento`, `confirmarFaturamento`, `faturamentoJustificativa`, `baixa`, `recorrencia`, `repeticoes`, `estoque`, `pedidoId` |
 | `GET /api/fin/lancamentos/leitura` | Pedidos de compra aprovados (ou já em andamento) que ainda não viraram despesa: para preencher o lançamento. A IA só sugere os campos; o lançamento só é salvo depois de conferido no formulário. | Dono, Gestor, Financeiro |  |  |
 | `POST /api/fin/lancamentos/leitura` |  | Dono, Gestor, Financeiro |  | `arquivo`*, `tipo`*, `tipoLancamento`* |
 | `GET /api/fin/lancamentos/pedidos-disponiveis` |  | Dono, Gestor, Financeiro |  |  |
 | `GET /api/fin/lancamentos/pedidos-disponiveis/{id}/estoque` | Itens de estoque sugeridos pelo pedido: obra, insumo da obra e etapa vêm da solicitação de compra que originou o pedido; quantidade, unidade e valor são os comprados (do pedido). | Dono, Gestor, Financeiro |  |  |
 | `GET /api/fin/lancamentos/{id}` |  | Dono, Gestor, Financeiro |  |  |
-| `PUT /api/fin/lancamentos/{id}` | Edição: as parcelas pagas ficam como estão; "parcelas" traz só as parcelas em aberto (substituídas). | Dono, Gestor, Financeiro |  | `tipo`*, `competencia`*, `descricao`*, `documento`*, `clienteId`*, `fornecedorId`*, `observacoes`*, `valorTotal`*, `apropriacoes`*, `parcelas`* |
+| `PUT /api/fin/lancamentos/{id}` | Edição: as parcelas pagas ficam como estão; "parcelas" traz só as parcelas em aberto (substituídas). | Dono, Gestor, Financeiro |  | `tipo`*, `competencia`*, `descricao`*, `documento`*, `clienteId`*, `fornecedorId`*, `observacoes`*, `valorTotal`*, `apropriacoes`*, `parcelas`*, `faturadoDocumento`, `confirmarFaturamento`, `faturamentoJustificativa` |
 | `POST /api/fin/lancamentos/{id}/cancelar` |  | Dono, Gestor, Financeiro |  | `seguintes` |
 | `GET /api/fin/parcelas` |  | Dono, Gestor, Financeiro |  |  |
 | `POST /api/fin/parcelas/{id}/baixar` |  | Dono, Gestor, Financeiro |  | `data`*, `contaId`*, `forma`, `juros`, `desconto`, `observacoes` |
@@ -367,7 +367,7 @@ Total: 435 rotas, 10 públicas, 4 do legado da concreteira.
 | `GET /api/fin/notas` |  | Dono, Gestor, Financeiro |  |  |
 | `POST /api/fin/notas` |  | Dono, Gestor, Financeiro |  | `direcao`, `modelo`, `numero`, `serie`, `chaveAcesso`, `dataEmissao`*, `competencia`, `fornecedorId`, `clienteId`, `frete`, `desconto`, `outras`, `formaPagamento`, `observacoes`, `itens`*, `duplicatas` |
 | `GET /api/fin/notas/{id}` |  | Dono, Gestor, Financeiro |  |  |
-| `PATCH /api/fin/notas/{id}` |  | Dono, Gestor, Financeiro |  | `competencia`, `observacoes`, `fornecedorId`, `clienteId`, `formaPagamento`, `duplicatas`, `modelo`, `numero`, `serie`, `dataEmissao`, `frete`, `desconto`, `outras` |
+| `PATCH /api/fin/notas/{id}` |  | Dono, Gestor, Financeiro |  | `competencia`, `observacoes`, `faturadoDocumento`, `fornecedorId`, `clienteId`, `formaPagamento`, `duplicatas`, `modelo`, `numero`, `serie`, `dataEmissao`, `frete`, `desconto`, `outras` |
 | `DELETE /api/fin/notas/{id}` | Exclusão do rascunho (importou errado): libera a chave para importar de novo. | Dono, Gestor, Financeiro |  |  |
 | `PUT /api/fin/notas/{id}/pedido` |  | Dono, Gestor, Financeiro |  | `itens`*, `pedidoId`* |
 | `GET /api/fin/notas/{id}/pedidos-candidatos` | Pedidos de compra do mesmo fornecedor que podem receber esta nota, com o cruzamento sugerido dos itens. | Dono, Gestor, Financeiro |  |  |
@@ -385,7 +385,7 @@ Total: 435 rotas, 10 públicas, 4 do legado da concreteira.
 | `POST /api/fin/notas/{id}/apropriar` |  | Dono, Gestor, Financeiro |  | `planoContaId`, `centroCustoId`, `veiculoId`, `obraId`, `obraEstoqueId`, `somenteSemCategoria` |
 | `GET /api/fin/notas/itens/{id}/candidatos` |  | Dono, Gestor, Financeiro |  |  |
 | `PUT /api/fin/notas/itens/{id}/vinculos` |  | Dono, Gestor, Financeiro |  | `abastecimentoIds`, `osItemIds` |
-| `POST /api/fin/notas/{id}/confirmar` |  | Dono, Gestor, Financeiro |  | `vencimento`, `baixa`, `aprender` |
+| `POST /api/fin/notas/{id}/confirmar` |  | Dono, Gestor, Financeiro |  | `confirmarFaturamento`, `faturamentoJustificativa`, `vencimento`, `baixa`, `aprender` |
 | `POST /api/fin/notas/{id}/reabrir` |  | Dono, Gestor, Financeiro |  |  |
 | `POST /api/fin/notas/{id}/cancelar` | Cancelamento: a nota foi cancelada pelo emitente. Fica no histórico, sem valor. | Dono, Gestor, Financeiro |  |  |
 | `GET /api/fin/regras-apropriacao` |  | Dono, Gestor, Financeiro |  |  |
@@ -496,8 +496,8 @@ Total: 435 rotas, 10 públicas, 4 do legado da concreteira.
 | `GET /api/empresa` |  | Todos da empresa |  |  |
 | `PUT /api/empresa` |  | Dono |  | `razaoSocial`*, `nomeFantasia`, `cnpj`*, `regimeTributario`*, `aliquotasDre`, `simplesAnexo`, `simplesFaixa`, `telefone`, `email`, `cidade`, `uf` |
 | `GET /api/empresa/grupo` |  | Todos da empresa |  |  |
-| `POST /api/empresa/grupo` |  | Dono |  | `razaoSocial`*, `nomeFantasia`, `cnpj`*, `regimeTributario`*, `simplesAnexo`, `simplesFaixa`, `endereco`, `cidade`, `uf`, `ativo` |
-| `PUT /api/empresa/grupo/{id}` |  | Dono |  | `razaoSocial`*, `nomeFantasia`, `cnpj`*, `regimeTributario`*, `simplesAnexo`, `simplesFaixa`, `endereco`, `cidade`, `uf`, `ativo` |
+| `POST /api/empresa/grupo` |  | Dono |  | `razaoSocial`*, `nomeFantasia`, `cnpj`*, `inscricaoEstadual`, `regimeTributario`*, `simplesAnexo`, `simplesFaixa`, `endereco`, `cidade`, `uf`, `ativo` |
+| `PUT /api/empresa/grupo/{id}` |  | Dono |  | `razaoSocial`*, `nomeFantasia`, `cnpj`*, `inscricaoEstadual`, `regimeTributario`*, `simplesAnexo`, `simplesFaixa`, `endereco`, `cidade`, `uf`, `ativo` |
 | `GET /api/empresa/logo` |  | Todos da empresa |  |  |
 | `PUT /api/empresa/logo` |  | Dono, Gestor |  | `imagem`* |
 | `DELETE /api/empresa/logo` |  | Dono, Gestor |  |  |
