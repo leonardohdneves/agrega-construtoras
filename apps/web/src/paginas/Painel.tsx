@@ -27,6 +27,7 @@ import { MinhaEscala } from './ProdMotoristas';
 import { InicioLaboratorio } from './Qualidade';
 import { CardAprovacoes } from './SupAprovacoes';
 import { CardCotar } from '../componentes/CardCotar';
+import { PainelEngenheiro } from '../componentes/PainelEngenheiro';
 import { lerEscolha } from '../componentes/EscolhaTipo';
 import { PainelObraBI } from '../componentes/PainelObraBI';
 
@@ -741,6 +742,7 @@ export function Painel() {
       {usuario.perfil === 'motorista' && <MinhasCargas compacta />}
       <CardMural />
       {temPerfil(usuario, 'comprador') && temModulo(usuario, 'suprimentos') && <CardCotar />}
+      {usuario.perfil === 'engenheiro_obra' && temModulo(usuario, 'engenharia') && <PainelEngenheiro />}
 
       {usuario.perfil === 'motorista' ? (
         <>

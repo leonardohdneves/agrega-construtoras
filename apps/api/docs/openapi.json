@@ -30100,6 +30100,44 @@
         "x-fonte": "src/rotas/unidades.ts:137"
       }
     },
+    "/api/eng/meu-resumo": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "get_eng_meu_resumo",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "orcamentista",
+            "engenheiro_obra",
+            "mestre_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/painel-engenheiro.ts:9"
+      }
+    },
     "/api/eng/acompanhamento/obras": {
       "get": {
         "responses": {
