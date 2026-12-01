@@ -278,7 +278,7 @@ export function Layout() {
   const perfil = usuario.perfil;
   const gestao = perfil === 'dono' || perfil === 'gestor';
   // Quem tem módulos a mais (ou é administrador) usa o menu completo no celular.
-  const menuCompleto = gestao || !!usuario.administrador || !!usuario.modulos || ['financeiro', 'administrativo', 'vendedor'].includes(perfil);
+  const menuCompleto = gestao || !!usuario.administrador || !!usuario.modulos || !!usuario.perfilSecundario || ['financeiro', 'administrativo', 'vendedor'].includes(perfil);
 
   function alternarModo() {
     const proximo = modoAtual() === 'campo' ? 'erp' : 'campo';
@@ -295,7 +295,7 @@ export function Layout() {
     <div className="rodape">
       <strong>{empresa?.nomeFantasia || empresa?.razaoSocial || 'Agrega'}</strong>
       <span>
-        {usuario.nome} · {NOMES_PERFIL[perfil]}
+        {usuario.nome} · {NOMES_PERFIL[perfil]}{usuario.perfilSecundario ? ` · ${NOMES_PERFIL[usuario.perfilSecundario]}` : ''}
       </span>
       {(PERFIS_CAMPO as readonly string[]).includes(perfil) && (
         <button type="button" onClick={alternarModo}>

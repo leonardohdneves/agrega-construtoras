@@ -141,7 +141,7 @@ export function rotasProducaoEquipe(banco: Banco) {
               WHERE c.empresa_id = $1 AND c.status = 'produzida' AND ${DIA_LOCAL('c.data_hora')} BETWEEN $2 AND $3 GROUP BY v.vendedor_id
            )
            SELECT u.id, u.nome, coalesce(e.m3, 0) AS m3 FROM usuarios u LEFT JOIN e ON e.vendedor_id = u.id
-            WHERE u.empresa_id = $1 AND u.excluido_em IS NULL AND ((u.perfil = 'vendedor' AND u.ativo) OR e.m3 IS NOT NULL)
+            WHERE u.empresa_id = $1 AND u.excluido_em IS NULL AND (((u.perfil = 'vendedor' OR u.perfil_secundario = 'vendedor') AND u.ativo) OR e.m3 IS NOT NULL)
             ORDER BY u.nome`,
           [empresaId, de, ate],
         )

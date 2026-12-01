@@ -19,6 +19,7 @@ import {
 import { TabelaRelatorio } from '../componentes/Relatorio';
 import { SeletorPeriodo, type Periodo } from '../componentes/Periodo';
 import { useSessao } from '../sessao';
+import { temPerfil } from '../acesso';
 import { podeAcessar } from '../acesso';
 
 const m3 = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `${formatarNumero(n, Number.isInteger(n) ? 0 : 1)} m³`);
@@ -510,7 +511,7 @@ function Faturamento({ r, aoMudar }: { r: Detalhe; aoMudar: (aviso: string) => v
   const [ocupado, setOcupado] = useState(false);
   const somaNovos = ad.reduce((s, a) => s + (lerNumero(a.valor) ?? 0), 0);
   const total = Math.round((f.total + somaNovos) * 100) / 100;
-  const veFin = usuario?.perfil === 'dono' || usuario?.perfil === 'financeiro';
+  const veFin = temPerfil(usuario, 'dono', 'financeiro');
 
   async function finalizar() {
     setErro('');

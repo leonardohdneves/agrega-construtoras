@@ -133,7 +133,14 @@ const SUPRIMENTOS_ENGENHEIRO: { rx: RegExp; metodos: string[] }[] = [
   { rx: /^\/api\/sup\/obras\/[^/]+\/estoques\/?$/, metodos: ['GET'] },
 ];
 
-export function acessoPermitido(o: { perfil: Perfil; modulos: string[] | null; perfisRota: Perfil[]; url: string; metodo: string; contratados?: readonly string[] }): boolean {
+export function acessoPermitido(o: Pedido & { perfilSecundario?: Perfil | null }): boolean {
+  // Quem acumula perfis entra se qualquer um deles permitir.
+  return permitidoAoPerfil(o) || (!!o.perfilSecundario && permitidoAoPerfil({ ...o, perfil: o.perfilSecundario }));
+}
+
+type Pedido = { perfil: Perfil; modulos: string[] | null; perfisRota: Perfil[]; url: string; metodo: string; contratados?: readonly string[] };
+
+function permitidoAoPerfil(o: Pedido): boolean {
   const porPerfil = !o.perfisRota.length || o.perfisRota.includes(o.perfil);
   const modulo = moduloDaRota(o.url);
   if (!modulo || o.perfil === 'admin_sistema') return porPerfil;
@@ -179,8 +186,10 @@ export function contratoComBase(modulos: readonly string[] | null | undefined): 
 }
 
 /** Lista de módulos gravada no usuário, com Configurações garantida para administradores. */
-export function listaDoUsuario(perfil: Perfil, modulos: string[] | null | undefined, administrador: boolean): string[] | null {
-  if (!administrador || perfil === 'dono') return modulos ?? null;
-  const base = modulos ?? MODULOS_PADRAO[perfil] ?? [];
-  return base.includes('configuracoes') ? (modulos ?? null) : [...base, 'configuracoes'];
+export function listaDoUsuario(perfil: Perfil, modulos: string[] | null | undefined, administrador: boolean, secundario?: Perfil | null): string[] | null {
+  // Segundo perfil: os módulos padrão dele somam aos do principal (ou aos escolhidos).
+  const proprios: string[] | null = secundario ? [...new Set<string>([...(modulos ?? MODULOS_PADRAO[perfil]), ...MODULOS_PADRAO[secundario]])] : (modulos ?? null);
+  if (!administrador || perfil === 'dono') return proprios;
+  const base: string[] = proprios ?? MODULOS_PADRAO[perfil] ?? [];
+  return base.includes('configuracoes') ? proprios : [...base, 'configuracoes'];
 }

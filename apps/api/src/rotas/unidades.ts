@@ -53,7 +53,7 @@ export function rotasUnidades(banco: Banco) {
   return async function (app: FastifyInstance) {
     app.addHook('preHandler', exigir(banco));
     const podeCadastrar = (req: FastifyRequest) => {
-      if (!['dono', 'gestor', 'orcamentista'].includes(req.usuario!.perfil)) throw semPermissao();
+      if (![req.usuario!.perfil, req.usuario!.perfilSecundario].some((p) => p === 'dono' || p === 'gestor' || p === 'orcamentista')) throw semPermissao();
     };
 
     app.get('/unidades', async (req) => {

@@ -215,7 +215,7 @@ export function rotasRelatorios(banco: Banco) {
 
     // ======================= Administrativo =======================
     app.get<{ Querystring: Record<string, string | undefined> }>('/administrativo', async (req) => {
-      const ve = acessaFinanceiro(req.usuario!.perfil);
+      const ve = acessaFinanceiro(req.usuario!.perfil, req.usuario!.perfilSecundario);
       const empresaId = empresaDo(req);
       const { inicio, fim, hoje } = periodo(req.query, 3);
       const p = [empresaId, inicio, fim];

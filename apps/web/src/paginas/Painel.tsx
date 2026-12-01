@@ -20,7 +20,7 @@ import {
   type ItemManutencao,
 } from '../api';
 import { useSessao } from '../sessao';
-import { temModulo } from '../acesso';
+import { temModulo, temPerfil } from '../acesso';
 import { fmtIndicador, type IndicadorDados, type RespIndicadores } from '../componentes/Indicadores';
 import { mesCurto } from '../componentes/Periodo';
 import { MinhaEscala } from './ProdMotoristas';
@@ -731,14 +731,14 @@ export function Painel() {
         <div className="titulo">
           <h1>Olá, {primeiroNome}</h1>
           <span className="muted">
-            {empresa?.nomeFantasia || empresa?.razaoSocial} · {NOMES_PERFIL[usuario.perfil]}
+            {empresa?.nomeFantasia || empresa?.razaoSocial} · {NOMES_PERFIL[usuario.perfil]}{usuario.perfilSecundario ? ` · ${NOMES_PERFIL[usuario.perfilSecundario]}` : ''}
           </span>
         </div>
       </div>
 
       {usuario.perfil === 'motorista' && <MinhasCargas compacta />}
       <CardMural />
-      {usuario.perfil === 'comprador' && temModulo(usuario, 'suprimentos') && <CardCotar />}
+      {temPerfil(usuario, 'comprador') && temModulo(usuario, 'suprimentos') && <CardCotar />}
 
       {usuario.perfil === 'motorista' ? (
         <>
@@ -764,8 +764,11 @@ export function Painel() {
         <InicioUsina />
       ) : usuario.perfil === 'laboratorista' ? (
         <InicioLaboratorio />
-      ) : usuario.perfil === 'vendedor' ? (
-        <InicioVendedor />
+      ) : temPerfil(usuario, 'vendedor') ? (
+        <>
+          <InicioVendedor />
+          {usuario.perfilSecundario && <PainelGestao />}
+        </>
       ) : (
         <PainelGestao />
       )}

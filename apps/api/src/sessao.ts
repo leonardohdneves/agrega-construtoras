@@ -18,6 +18,7 @@ export type UsuarioSessao = {
   nome: string;
   email: string;
   perfil: Perfil;
+  perfilSecundario?: Perfil | null;
   empresaId: string | null;
   administrador: boolean;
   modulos: Modulo[];
@@ -91,7 +92,7 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
   return async function (req: FastifyRequest, reply: FastifyReply): Promise<void> {
     if (!req.sessao) throw naoAutenticado();
     const r = await banco.query(
-      `SELECT u.id, u.nome, u.email, u.perfil, u.empresa_id, u.ativo, u.administrador, u.modulos, u.senha_provisoria, u.sessao_versao, e.ativo AS empresa_ativa, e.modulos_contratados
+      `SELECT u.id, u.nome, u.email, u.perfil, u.perfil_secundario, u.empresa_id, u.ativo, u.administrador, u.modulos, u.senha_provisoria, u.sessao_versao, e.ativo AS empresa_ativa, e.modulos_contratados
          FROM usuarios u LEFT JOIN empresas e ON e.id = u.empresa_id
         WHERE u.id = $1 AND u.excluido_em IS NULL`,
       [req.sessao.sub],
@@ -102,15 +103,15 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
     if ((req.sessao.ver ?? 0) !== (u.sessao_versao ?? 0)) throw naoAutenticado();
     if (u.empresa_id && !u.empresa_ativa) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
     const administrador = u.perfil === 'dono' || u.perfil === 'gestor' || !!u.administrador;
-    const lista = listaDoUsuario(u.perfil, u.modulos, administrador);
+    const lista = listaDoUsuario(u.perfil, u.modulos, administrador, u.perfil_secundario);
     // Sem empresa (administrador do sistema) não há contrato; com empresa, vale o que foi vendido.
     const contratados = u.empresa_id ? contratoComBase(u.modulos_contratados) : undefined;
     const senhaProvisoria = !!u.senha_provisoria;
-    req.usuario = { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, empresaId: u.empresa_id, administrador, modulos: modulosEfetivos(u.perfil, lista, contratados), senhaProvisoria };
+    req.usuario = { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, perfilSecundario: u.perfil_secundario ?? null, empresaId: u.empresa_id, administrador, modulos: modulosEfetivos(u.perfil, lista, contratados), senhaProvisoria };
     if (senhaProvisoria && !ROTAS_COM_SENHA_PROVISORIA.has(`${req.method} ${caminhoDaRota(req)}`)) {
       throw new ErroHttp(403, 'Troque a senha inicial para continuar.', { senhaProvisoria: true });
     }
-    if (!acessoPermitido({ perfil: u.perfil, modulos: lista, perfisRota: perfis, url: caminhoDaRota(req), metodo: req.method, contratados })) throw semPermissao();
+    if (!acessoPermitido({ perfil: u.perfil, perfilSecundario: u.perfil_secundario, modulos: lista, perfisRota: perfis, url: caminhoDaRota(req), metodo: req.method, contratados })) throw semPermissao();
     renovarSessao(req, reply);
   };
 }

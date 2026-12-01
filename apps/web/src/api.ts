@@ -62,6 +62,8 @@ export type Usuario = {
   nome: string;
   email: string;
   perfil: Perfil;
+  /** Segundo perfil acumulado: as permissões se somam. */
+  perfilSecundario?: Perfil | null;
   /** Senha inicial ainda não trocada: o sistema só libera a tela Conta. */
   senhaProvisoria?: boolean;
   empresaId: string | null;
