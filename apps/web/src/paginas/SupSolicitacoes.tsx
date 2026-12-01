@@ -244,6 +244,16 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
     });
   }
 
+  const [editandoNovo, setEditandoNovo] = useState<{ chave: string; texto: string } | null>(null);
+  function confirmarNovo() {
+    if (!editandoNovo) return;
+    const q = lerNumero(editandoNovo.texto);
+    if (q === null || q <= 0) return setErro('Informe uma quantidade maior que zero.');
+    setErro('');
+    setNovos(novos.map((n) => (n.chave === editandoNovo.chave ? { ...n, quantidade: q } : n)));
+    setEditandoNovo(null);
+  }
+
   function incluirNovo() {
     setErro('');
     const insumo = insumos.find((x) => x.id === add.obraItemId);
@@ -294,7 +304,7 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
         necessidade: f.necessidade || null,
         observacao: f.observacao || null,
         itens: [
-          ...[...marcadas].map((necessidadeId) => ({ necessidadeId, observacao: null, ...(qtdEditada[necessidadeId] !== undefined ? { quantidade: qtdEditada[necessidadeId] } : {}) })),
+          ...[...marcadas].map((necessidadeId) => ({ necessidadeId, observacao: inicial?.itens.find((i) => i.necessidadeId === necessidadeId)?.observacao ?? null, ...(qtdEditada[necessidadeId] !== undefined ? { quantidade: qtdEditada[necessidadeId] } : {}) })),
           ...novos.map((n) => ({ obraItemId: n.obraItemId, eapNoId: n.eapNoId, quantidade: n.quantidade, unidade: n.unidadeCompra, dataNecessaria: n.dataNecessaria, observacao: n.observacao })),
         ],
       };
@@ -463,7 +473,7 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
       {novos.length > 0 && (
         <table className="tabela">
           <thead>
-            <tr><th>EAP</th><th>Insumo</th><th>Un.</th><th className="num">Quantidade</th><th>Precisa até</th><th style={{ width: 90 }} /></tr>
+            <tr><th>EAP</th><th>Insumo</th><th>Un.</th><th className="num">Quantidade</th><th>Precisa até</th><th style={{ width: 230 }} /></tr>
           </thead>
           <tbody>
             {novos.map((n) => (
@@ -473,7 +483,20 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
                 <td>{unidadeTexto(n.unidadeCompra ?? n.unidade)}</td>
                 <td className="num">{qtd(n.quantidade, n.unidadeCompra ?? n.unidade)}{n.fatorCompra ? <div className="small muted">= {qtd(n.quantidade * n.fatorCompra, n.unidade)}</div> : null}</td>
                 <td>{n.dataNecessaria ? formatarData(n.dataNecessaria) : '—'}</td>
-                <td><button className="btn btn-link" type="button" onClick={() => setNovos(novos.filter((x) => x.chave !== n.chave))}>Remover</button></td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  {editandoNovo?.chave === n.chave ? (
+                    <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
+                      <input aria-label="Nova quantidade" className="mono" style={{ width: 90 }} inputMode="decimal" value={editandoNovo.texto} onChange={(e) => setEditandoNovo({ chave: n.chave, texto: e.target.value })} />
+                      <button className="btn btn-link" type="button" onClick={confirmarNovo}>Confirmar</button>
+                      <button className="btn btn-link" type="button" onClick={() => setEditandoNovo(null)}>Cancelar</button>
+                    </span>
+                  ) : (
+                    <span style={{ display: 'inline-flex', gap: 12 }}>
+                      <button className="btn btn-link" type="button" onClick={() => setEditandoNovo({ chave: n.chave, texto: String(n.quantidade).replace('.', ',') })}>Editar</button>
+                      <button className="btn btn-link" type="button" onClick={() => setNovos(novos.filter((x) => x.chave !== n.chave))}>Excluir</button>
+                    </span>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>
@@ -888,6 +911,43 @@ export function SolicitacaoDetalhe() {
     setOcupado(false);
   }
 
+  const [linhaEdit, setLinhaEdit] = useState<{ id: string; quantidade: string; observacao: string } | null>(null);
+
+  /** Regrava a solicitação aberta alterando ou tirando um insumo (os demais ficam como estão). */
+  async function gravarItem(itemId: string, mudanca: { quantidade: number; observacao: string | null } | null) {
+    if (!s?.obra) return;
+    setErro('');
+    setOcupado(true);
+    try {
+      const itens = s.itens
+        .filter((i) => mudanca || i.id !== itemId)
+        .map((i) => ({
+          necessidadeId: i.necessidadeId,
+          observacao: i.id === itemId && mudanca ? mudanca.observacao : i.observacao,
+          ...(i.id === itemId && mudanca && mudanca.quantidade !== i.quantidade ? { quantidade: mudanca.quantidade } : {}),
+        }));
+      const r = await api<{ solicitacao: Solicitacao }>(`/sup/solicitacoes/${s.id}`, { metodo: 'PUT', corpo: { obraId: s.obra.id, data: s.data, necessidade: s.necessidade, observacao: s.observacao, itens } });
+      setS(r.solicitacao);
+      setLinhaEdit(null);
+    } catch (err) {
+      setErro((err as Error).message);
+    }
+    setOcupado(false);
+  }
+
+  function salvarLinha() {
+    if (!linhaEdit) return;
+    const q = lerNumero(linhaEdit.quantidade);
+    if (q === null || q <= 0) return setErro('Informe uma quantidade maior que zero.');
+    gravarItem(linhaEdit.id, { quantidade: q, observacao: linhaEdit.observacao.trim() || null });
+  }
+
+  function excluirLinha(itemId: string, descricao: string) {
+    if (!s) return;
+    if (s.itens.length === 1) return setErro('Este é o único insumo. Para desistir dele, use "Cancelar solicitação".');
+    if (window.confirm(`Excluir ${descricao} desta solicitação?`)) gravarItem(itemId, null);
+  }
+
   async function criarCotacao(e: FormEvent) {
     e.preventDefault();
     if (!s || !cotar) return;
@@ -906,6 +966,7 @@ export function SolicitacaoDetalhe() {
   if (!s) return erro ? <div className="alerta alerta-erro">{erro}</div> : <p className="muted">Carregando…</p>;
   const emAberto = s.status === 'aberta' || s.status === 'finalizada' || s.status === 'em_cotacao';
   const servico = s.tipo === 'servico';
+  const mexeNosItens = !servico && s.status === 'aberta' && !!s.obra;
 
   return (
     <>
@@ -933,14 +994,36 @@ export function SolicitacaoDetalhe() {
             <h2>{servico ? 'Serviços' : 'Insumos'} <span className="small muted" style={{ fontWeight: 400 }}>· {s.itens.length} {s.itens.length === 1 ? 'item' : 'itens'}</span></h2>
             <table className="tabela">
               <thead>
-                <tr><th style={{ width: '18%' }}>Código</th><th>{servico ? 'Serviço' : 'Insumo'}</th><th className="num" style={{ width: '16%' }}>Quantidade</th></tr>
+                <tr><th style={{ width: '18%' }}>Código</th><th>{servico ? 'Serviço' : 'Insumo'}</th><th className="num" style={{ width: '16%' }}>Quantidade</th>{mexeNosItens && <th className="nao-imprimir" style={{ width: 170 }} />}</tr>
               </thead>
               <tbody>
                 {s.itens.map((i) => (
                   <tr key={i.id}>
                     <td className="mono small">{i.codigo ?? '—'}</td>
                     <td>{i.descricao}</td>
-                    <td className="mono" style={{ textAlign: 'right' }}>{qtd(i.quantidade, i.unidade)}</td>
+                    <td className="mono" style={{ textAlign: 'right' }}>
+                      {linhaEdit?.id === i.id ? (
+                        <input aria-label="Quantidade" className="mono" style={{ width: 90 }} inputMode="decimal" value={linhaEdit.quantidade} onChange={(e) => setLinhaEdit({ ...linhaEdit, quantidade: e.target.value })} />
+                      ) : (
+                        qtd(i.quantidade, i.unidade)
+                      )}
+                    </td>
+                    {mexeNosItens && (
+                      <td className="nao-imprimir" style={{ whiteSpace: 'nowrap' }}>
+                        {linhaEdit?.id === i.id ? (
+                          <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center' }}>
+                            <input aria-label="Observação" placeholder="Observação" maxLength={200} value={linhaEdit.observacao} onChange={(e) => setLinhaEdit({ ...linhaEdit, observacao: e.target.value })} />
+                            <button className="btn btn-link" type="button" disabled={ocupado} onClick={salvarLinha}>Salvar</button>
+                            <button className="btn btn-link" type="button" onClick={() => setLinhaEdit(null)}>Cancelar</button>
+                          </span>
+                        ) : (
+                          <span style={{ display: 'inline-flex', gap: 12 }}>
+                            <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => setLinhaEdit({ id: i.id, quantidade: String(i.quantidade).replace('.', ','), observacao: i.observacao ?? '' })}>Editar</button>
+                            <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => excluirLinha(i.id, i.descricao)}>Excluir</button>
+                          </span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
