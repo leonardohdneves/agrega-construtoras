@@ -3,9 +3,9 @@
 // com a logo e as cores da empresa, para enviar ao cliente.
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, formatarData, formatarDataHora, formatarCnpj, type Empresa } from '../api';
+import { api, formatarData, formatarDataHora, formatarCnpj, type Empresa, type Impressao } from '../api';
 import { AssinaturaPad } from '../componentes/AssinaturaPad';
-import { OpcoesPagina, imprimirPagina, usePaginaImpressao } from '../componentes/Documento';
+import { OpcoesPagina, imprimirPagina } from '../componentes/Documento';
 import { comprimirImagem } from '../lib/comprimirFoto';
 
 type ObraVisitas = { id: string; codigo: string; nome: string; cidade: string | null; uf: string | null; status: string; visitas: number; ultimaVisita: string | null };
@@ -379,13 +379,22 @@ export function EngVisitaDetalhe() {
   );
 }
 
+function ItemRelatorio({ n, texto }: { n: number; texto: string }) {
+  return (
+    <div className="rel-item">
+      <span>{n}</span>
+      <p>{texto}</p>
+    </div>
+  );
+}
+
 /** Relatório da visita para o cliente: logo, cores e dados da empresa; sai em PDF pela janela de impressão. */
 export function EngVisitaRelatorio() {
   const { obraId, visitaId } = useParams();
   const [dados, setDados] = useState<VisitaCompleta | null>(null);
   const [empresa, setEmpresa] = useState<Empresa | null>(null);
   const [erro, setErro] = useState('');
-  const [pagina, setPagina] = usePaginaImpressao();
+  const [pagina, setPagina] = useState<Impressao>({ orientacao: 'retrato', papel: 'A4' });
 
   useEffect(() => {
     api<VisitaCompleta>(`${apiBase(obraId!, visitaId!)}`).then(setDados).catch((e) => setErro((e as Error).message));
@@ -400,6 +409,9 @@ export function EngVisitaRelatorio() {
   const assinaturaResponsavel = visita.assinaturas.find((a) => a.papel === 'responsavel');
   const assinaturaDono = visita.assinaturas.find((a) => a.papel === 'dono_obra');
   const codigoVerificacao = visita.assinaturas[0]?.codigo ?? '';
+  // Cada linha digitada vira um item numerado; marcadores digitados ("-", "1.") saem para não repetir o número.
+  const topicos = (visita.observacoes ?? '').split('\n').map((t) => t.trim().replace(/^([-•*]|\d{1,2}[.)])\s+/, '')).filter(Boolean);
+  const linhasFotos = Array.from({ length: Math.ceil(visita.fotos.length / 2) }, (_, i) => visita.fotos.slice(i * 2, i * 2 + 2));
 
   return (
     <>
@@ -419,39 +431,54 @@ export function EngVisitaRelatorio() {
               {empresa?.cnpj && <span>CNPJ {formatarCnpj(empresa.cnpj)}</span>}
             </div>
           </div>
-          <div className="rel-titulo">
-            <span>Relatório de visita de acompanhamento</span>
-            <b>Visita nº {visita.numero} · {formatarData(visita.data)}</b>
+          <div className="rel-numero">
+            <span>Visita nº</span>
+            <b>{String(visita.numero).padStart(2, '0')}</b>
+            <span>{formatarData(visita.data)}</span>
           </div>
         </header>
 
-        <section className="rel-bloco">
-          <h2>Obra</h2>
-          <dl>
-            <div><dt>Código</dt><dd>{obra.codigo}</dd></div>
-            <div><dt>Obra</dt><dd>{obra.nome}</dd></div>
-            {local && <div><dt>Local</dt><dd>{local}</dd></div>}
-            {obra.responsavel && <div><dt>Responsável na obra</dt><dd>{obra.responsavel}</dd></div>}
-            <div><dt>Responsável pela visita</dt><dd>{visita.responsavel || '—'}</dd></div>
-          </dl>
-        </section>
+        <div className="rel-titulo">
+          <h1>Relatório de visita de acompanhamento</h1>
+          <p>{obra.nome}</p>
+        </div>
 
-        <section className="rel-bloco">
-          <h2>Observações e orientações</h2>
-          <p className="rel-texto">{visita.observacoes || 'Sem observações registradas nesta visita.'}</p>
+        <dl className="rel-ficha">
+          <div><dt>Código da obra</dt><dd>{obra.codigo}</dd></div>
+          {obra.responsavel && <div><dt>Responsável na obra</dt><dd>{obra.responsavel}</dd></div>}
+          <div><dt>Responsável pela visita</dt><dd>{visita.responsavel || '—'}</dd></div>
+          {local && <div className="rel-ficha-larga"><dt>Local</dt><dd>{local}</dd></div>}
+        </dl>
+
+        <section className="rel-secao">
+          {/* O título anda junto com o primeiro item; a página só quebra entre um item e outro. */}
+          <div className="rel-junto">
+            <h2>Observações e orientações</h2>
+            {topicos.length > 0 ? <ItemRelatorio n={1} texto={topicos[0]} /> : <p className="rel-texto">Sem observações registradas nesta visita.</p>}
+          </div>
+          {topicos.slice(1).map((t, i) => (
+            <ItemRelatorio key={i} n={i + 2} texto={t} />
+          ))}
         </section>
 
         {visita.fotos.length > 0 && (
-          <section className="rel-bloco">
-            <h2>Registro fotográfico</h2>
-            <div className="rel-fotos">
-              {visita.fotos.map((f, i) => (
-                <figure key={f.id}>
-                  <img src={`/api${apiBase(obraId!, visitaId!)}/fotos/${f.id}`} alt={f.legenda || `Foto ${i + 1}`} />
-                  <figcaption>Foto {i + 1}{f.legenda ? ` – ${f.legenda}` : ''}</figcaption>
-                </figure>
-              ))}
-            </div>
+          <section className="rel-secao">
+            {linhasFotos.map((linha, l) => (
+              <div key={linha[0].id} className="rel-junto">
+                {l === 0 && <h2>Registro fotográfico</h2>}
+                <div className="rel-fotos">
+                  {linha.map((f, k) => {
+                    const n = l * 2 + k + 1;
+                    return (
+                      <figure key={f.id}>
+                        <img src={`/api${apiBase(obraId!, visitaId!)}/fotos/${f.id}`} alt={f.legenda || `Foto ${n}`} />
+                        <figcaption>Foto {n}{f.legenda ? ` · ${f.legenda}` : ''}</figcaption>
+                      </figure>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </section>
         )}
 
