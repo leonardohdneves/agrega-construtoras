@@ -14,11 +14,11 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 430 rotas, 10 públicas, 4 do legado da concreteira.
+Total: 434 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
-134 rotas.
+138 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -144,6 +144,10 @@ Total: 430 rotas, 10 públicas, 4 do legado da concreteira.
 | `GET /api/eng/obras/{obraId}/rdos/{id}/fotos/{fotoId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `PUT /api/eng/obras/{obraId}/rdos/{id}/fotos/{fotoId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `legenda` |
 | `DELETE /api/eng/obras/{obraId}/rdos/{id}/fotos/{fotoId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
+| `GET /api/eng/unidades` |  | Administrador do sistema, Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra, Comprador, Financeiro, Administrativo, Comercial |  |  |
+| `POST /api/eng/unidades` |  | Dono, Gestor, Orçamentista |  | `sigla`*, `nome`, `apelidos`, `ativo` |
+| `PUT /api/eng/unidades/{id}` |  | Dono, Gestor, Orçamentista |  | `sigla`*, `nome`, `apelidos`, `ativo` |
+| `DELETE /api/eng/unidades/{id}` |  | Dono, Gestor, Orçamentista |  |  |
 | `GET /api/eng/acompanhamento/obras` | Obras de acompanhamento que o usuário enxerga (engenheiro de obra: só as atribuídas a ele). | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `GET /api/eng/obras/{obraId}/visitas` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `POST /api/eng/obras/{obraId}/visitas` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `data`, `responsavel`, `observacoes` |

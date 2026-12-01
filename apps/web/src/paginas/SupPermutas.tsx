@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, formatarData, formatarMoeda, hojeLocal, lerNumero } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
-import { Assinatura, Selo, UNIDADES, useCadastrosCompra, nomeFornecedor } from '../componentes/Suprimentos';
+import { Assinatura, Selo, useCadastrosCompra, nomeFornecedor } from '../componentes/Suprimentos';
+import { SelectUnidade } from '../componentes/SelectUnidade';
 
 type Status = 'aberta' | 'compensada' | 'cancelada';
 const SELO_PERMUTA: Record<Status, { texto: string; classe: string }> = {
@@ -104,7 +105,7 @@ function Linhas({ titulo, lado, linhas, aoMudar }: { titulo: string; lado: strin
         <div key={i} className="grade-campos" style={{ display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0,3fr) 90px 100px 130px auto', alignItems: 'end', marginBottom: 8 }}>
           <div className="campo"><label htmlFor={`${lado}-d-${i}`}>Descrição</label><input id={`${lado}-d-${i}`} value={l.descricao} onChange={(e) => set(i, 'descricao', e.target.value)} /></div>
           <div className="campo"><label htmlFor={`${lado}-u-${i}`}>Unid.</label>
-            <select id={`${lado}-u-${i}`} value={l.unidade} onChange={(e) => set(i, 'unidade', e.target.value)}>{UNIDADES.map((u) => <option key={u}>{u}</option>)}</select>
+            <SelectUnidade id={`${lado}-u-${i}`} value={l.unidade} onChange={(valor) => set(i, 'unidade', valor)} />
           </div>
           <div className="campo"><label htmlFor={`${lado}-q-${i}`}>Quantidade</label><input id={`${lado}-q-${i}`} inputMode="decimal" value={l.quantidade} onChange={(e) => set(i, 'quantidade', e.target.value)} /></div>
           <div className="campo"><label htmlFor={`${lado}-p-${i}`}>Preço acordado (R$)</label><input id={`${lado}-p-${i}`} inputMode="decimal" value={l.preco} onChange={(e) => set(i, 'preco', e.target.value)} /></div>

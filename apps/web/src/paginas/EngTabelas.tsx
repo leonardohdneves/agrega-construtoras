@@ -2,6 +2,7 @@
 import { Fragment, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, formatarData, formatarMoeda, lerNumero, type ErroApi } from '../api';
+import { SelectUnidade } from '../componentes/SelectUnidade';
 import { abrirXlsx, linhasParaTexto, type Planilha } from '../lib/xlsx';
 
 export type Tabela = {
@@ -645,7 +646,7 @@ export function EngTabelaDetalhe() {
                           </div>
                           <div className="campo">
                             <label htmlFor="ei-un">Unidade de orçamento</label>
-                            <input id="ei-un" value={edicao.unidade} onChange={(e) => setEdicao({ ...edicao, unidade: e.target.value })} />
+                            <SelectUnidade id="ei-un" value={edicao.unidade} onChange={(valor) => setEdicao({ ...edicao, unidade: valor })} />
                           </div>
                           <div className="campo">
                             <span className="rotulo">Preço</span>
@@ -661,7 +662,7 @@ export function EngTabelaDetalhe() {
                         <span className="rotulo">Unidades de compra</span>
                         {edicao.linhas.map((u, n) => (
                           <div key={n} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                            <input aria-label={`Unidade de compra ${n + 1}`} placeholder="ex.: barra" value={u.unidade} style={{ maxWidth: 140 }} onChange={(e) => setEdicao({ ...edicao, linhas: edicao.linhas.map((x, k) => (k === n ? { ...x, unidade: e.target.value } : x)) })} />
+                            <SelectUnidade aria-label={`Unidade de compra ${n + 1}`} value={u.unidade} style={{ maxWidth: 140 }} onChange={(valor) => setEdicao({ ...edicao, linhas: edicao.linhas.map((x, k) => (k === n ? { ...x, unidade: valor } : x)) })} />
                             <span className="small muted">1 {u.unidade.trim() || 'unidade'} =</span>
                             <input aria-label={`Quantos ${edicao.unidade || 'unidades'} cabem em 1 ${u.unidade.trim() || 'unidade'}`} placeholder="ex.: 46,2" inputMode="decimal" value={u.fator} style={{ maxWidth: 120 }} onChange={(e) => setEdicao({ ...edicao, linhas: edicao.linhas.map((x, k) => (k === n ? { ...x, fator: e.target.value } : x)) })} />
                             <span className="small muted">{edicao.unidade || 'unidade'}</span>
@@ -689,7 +690,7 @@ export function EngTabelaDetalhe() {
                           </div>
                           <div className="campo">
                             <label htmlFor="ec-un">Unidade</label>
-                            <input id="ec-un" value={edicaoComp.unidade} onChange={(e) => setEdicaoComp({ ...edicaoComp, unidade: e.target.value })} />
+                            <SelectUnidade id="ec-un" value={edicaoComp.unidade} onChange={(valor) => setEdicaoComp({ ...edicaoComp, unidade: valor })} />
                           </div>
                         </div>
                         <span className="rotulo">Componentes</span>
@@ -1169,7 +1170,7 @@ function NovoItem({ tabelaId, tabelaNome, seletorTabela, aoSalvar, tipoFixo, obr
         <div className="campo" style={{ gridColumn: 'span 2' }}><label htmlFor="ni-desc">Descrição</label><input id="ni-desc" value={d.descricao} onChange={(e) => setD({ ...d, descricao: e.target.value })} /></div>
         <div className="campo">
           <label htmlFor="ni-un">{eInsumo ? 'Unidade de orçamento' : 'Unidade'}</label>
-          <input id="ni-un" value={d.unidade} onChange={(e) => setD({ ...d, unidade: e.target.value })} placeholder={eInsumo ? 'ex.: kg' : undefined} />
+          <SelectUnidade id="ni-un" value={d.unidade} onChange={(valor) => setD({ ...d, unidade: valor })} />
         </div>
       </div>
       {eInsumo && (
@@ -1189,7 +1190,7 @@ function NovoItem({ tabelaId, tabelaNome, seletorTabela, aoSalvar, tipoFixo, obr
             <span className="rotulo">Unidades de compra (opcional)</span>
             {unidades.map((u, n) => (
               <div key={n} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
-                <input aria-label={`Unidade de compra ${n + 1}`} placeholder="ex.: barra" value={u.unidade} onChange={(e) => setUnidades(unidades.map((x, i) => (i === n ? { ...x, unidade: e.target.value } : x)))} style={{ maxWidth: 140 }} />
+                <SelectUnidade aria-label={`Unidade de compra ${n + 1}`} value={u.unidade} onChange={(valor) => setUnidades(unidades.map((x, i) => (i === n ? { ...x, unidade: valor } : x)))} style={{ maxWidth: 140 }} />
                 <span className="small muted">1 {u.unidade.trim() || 'unidade'} =</span>
                 <input aria-label={`Quantos ${base} cabem em 1 ${u.unidade.trim() || 'unidade'}`} placeholder="ex.: 46,2" inputMode="decimal" value={u.fator} onChange={(e) => setUnidades(unidades.map((x, i) => (i === n ? { ...x, fator: e.target.value } : x)))} style={{ maxWidth: 120 }} />
                 <span className="small muted">{base}</span>

@@ -25,6 +25,7 @@ import {
   type NotaFiscal,
   type TipoLanc,
 } from '../api';
+import { SelectUnidade } from '../componentes/SelectUnidade';
 import { SeletorBusca } from '../componentes/SeletorBusca';
 import { opcoesEap } from '../componentes/eapOpcoes';
 import { OpcoesCategoria, useCadastros, type Cadastros } from './Lancamento';
@@ -158,7 +159,7 @@ function NovaNota({ cadastros }: { cadastros: Cadastros }) {
             </div>
             <div className="campo">
               <label htmlFor={`i-un-${i.chave}`}>Unidade</label>
-              <input id={`i-un-${i.chave}`} value={i.unidade} placeholder="L, un, t…" onChange={(e) => mudarItem(i.chave, { unidade: e.target.value })} />
+              <SelectUnidade id={`i-un-${i.chave}`} value={i.unidade} onChange={(valor) => mudarItem(i.chave, { unidade: valor })} />
             </div>
             <div className="campo">
               <label htmlFor={`i-valor-${i.chave}`}>Valor total do item (R$)</label>

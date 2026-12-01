@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, formatarMoeda, lerNumero } from '../api';
+import { SelectUnidade } from '../componentes/SelectUnidade';
 import { ConferenciaComposicao, type DetalheComposicao, type Tabela } from './EngTabelas';
 import { rotuloEmpresaGrupo, type EmpresaGrupo } from './EmpresasGrupo';
 import { useSessao } from '../sessao';
@@ -733,7 +734,7 @@ export function AbaInsumos({ obraId, itens, aoMudar, setErro, tipo }: { obraId: 
                           <span className="ajuda">Se o insumo é orçado em {i.unidade} e comprado em outra unidade, informe quantos {i.unidade} cabem em cada unidade de compra. Ex.: 1 barra = 46,2 {i.unidade}.</span>
                           {unidEdit.linhas.map((u, n) => (
                             <div key={n} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                              <input aria-label={`Unidade de compra ${n + 1}`} placeholder="ex.: barra" value={u.unidade} style={{ maxWidth: 140 }} onChange={(e) => setUnidEdit({ ...unidEdit, linhas: unidEdit.linhas.map((x, k) => (k === n ? { ...x, unidade: e.target.value } : x)) })} />
+                              <SelectUnidade aria-label={`Unidade de compra ${n + 1}`} value={u.unidade} style={{ maxWidth: 140 }} onChange={(valor) => setUnidEdit({ ...unidEdit, linhas: unidEdit.linhas.map((x, k) => (k === n ? { ...x, unidade: valor } : x)) })} />
                               <span className="small muted">1 {u.unidade.trim() || 'unidade'} =</span>
                               <input aria-label={`Quantos ${i.unidade} cabem em 1 ${u.unidade.trim() || 'unidade'}`} placeholder="ex.: 46,2" inputMode="decimal" value={u.fator} style={{ maxWidth: 120 }} onChange={(e) => setUnidEdit({ ...unidEdit, linhas: unidEdit.linhas.map((x, k) => (k === n ? { ...x, fator: e.target.value } : x)) })} />
                               <span className="small muted">{i.unidade}</span>
@@ -927,7 +928,7 @@ function CopiaInsumo({ obraId, item, tabelas, grupos, setErro, aoFechar, aoSalvo
         </div>
         <div className="campo">
           <label htmlFor="ci-unidade">Unidade</label>
-          <input id="ci-unidade" value={unidade} onChange={(e) => setUnidade(e.target.value)} />
+          <SelectUnidade id="ci-unidade" value={unidade} onChange={(valor) => setUnidade(valor)} />
         </div>
         <div className="campo">
           <label htmlFor="ci-preco">Preço</label>
@@ -1094,7 +1095,7 @@ function EditorServico({ obraId, modo, item, tabelas, setErro, aoFechar, aoSalvo
             </div>
             <div className="campo">
               <label htmlFor="es-unid">Unidade</label>
-              <input id="es-unid" value={unidade} onChange={(e) => setUnidade(e.target.value)} />
+              <SelectUnidade id="es-unid" value={unidade} onChange={(valor) => setUnidade(valor)} />
             </div>
             <div className="campo" style={{ gridColumn: 'span 2' }}>
               <label htmlFor="es-tab">Tabela própria onde será salvo</label>

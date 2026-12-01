@@ -25,6 +25,7 @@ import {
   type TipoLanc,
   type Veiculo,
 } from '../api';
+import { SelectUnidade } from '../componentes/SelectUnidade';
 
 type Ap = { planoContaId: string; centroCustoId: string; veiculoId: string; valor: string };
 type Pa = { chave: string; vencimento: string; valor: string; paga?: Parcela };
@@ -132,7 +133,7 @@ function LinhaEstoque({ item, numero, aoMudar, aoRemover }: { item: ItemEstoque;
       </div>
       <div className="campo">
         <label htmlFor={`es-un-${item.chave}`}>Unidade</label>
-        <input id={`es-un-${item.chave}`} maxLength={20} value={item.unidade} placeholder="Ex.: saco" onChange={(e) => aoMudar({ unidade: e.target.value })} />
+        <SelectUnidade id={`es-un-${item.chave}`} value={item.unidade} onChange={(valor) => aoMudar({ unidade: valor })} />
       </div>
       <div className="campo">
         <label htmlFor={`es-val-${item.chave}`}>Valor do item (R$)</label>
