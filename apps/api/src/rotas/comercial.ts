@@ -199,7 +199,7 @@ export function rotasComercial(banco: Banco) {
         banco.query('SELECT id, coalesce(nome_fantasia, razao_social) AS nome, cidade FROM clientes WHERE empresa_id = $1 AND excluido_em IS NULL AND ativo ORDER BY 2', [empresaId]),
         banco.query('SELECT id, codigo, descricao, fck, slump FROM tracos WHERE empresa_id = $1 AND excluido_em IS NULL AND ativo ORDER BY fck NULLS LAST, codigo', [empresaId]),
         banco.query(
-          `SELECT id, nome, perfil FROM usuarios WHERE empresa_id = $1 AND excluido_em IS NULL AND ativo AND (perfil = 'vendedor' OR id = $2) ORDER BY nome`,
+          `SELECT id, nome, perfil FROM usuarios WHERE empresa_id = $1 AND excluido_em IS NULL AND ativo AND (perfil = 'vendedor' OR perfil_secundario = 'vendedor' OR id = $2) ORDER BY nome`,
           [empresaId, req.usuario!.id],
         ),
       ]);

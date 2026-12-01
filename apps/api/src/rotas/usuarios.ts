@@ -7,7 +7,7 @@ import { usuarioPublico } from '../formatos.ts';
 import { ErroHttp, naoEncontrado, semPermissao } from '../lib/erros.ts';
 import { MODULOS_PADRAO } from '../lib/modulos.ts';
 import { limitesVigentes, SQL_EM_TESTE } from '../lib/teste.ts';
-import { PERFIS_EMPRESA, podeGerenciarPerfil } from '../lib/perfis.ts';
+import { PERFIS_EMPRESA, podeGerenciarPerfil, podeAcumular } from '../lib/perfis.ts';
 import { gerarHashSenha } from '../lib/senha.ts';
 import type { Perfil } from '../lib/token.ts';
 import { empresaDo, exigir, gravarSessao } from '../sessao.ts';
@@ -39,12 +39,14 @@ async function perfilLivreNoTeste(c: Cliente, empresaId: string, perfil: Perfil,
   if (!e?.em_teste) return;
   const ocupado = (
     await c.query(
-      `SELECT nome FROM usuarios WHERE empresa_id = $1 AND perfil = $2 AND ativo AND excluido_em IS NULL AND ($3::uuid IS NULL OR id <> $3::uuid) LIMIT 1`,
+      `SELECT nome FROM usuarios WHERE empresa_id = $1 AND (perfil = $2 OR perfil_secundario = $2) AND ativo AND excluido_em IS NULL AND ($3::uuid IS NULL OR id <> $3::uuid) LIMIT 1`,
       [empresaId, perfil, ignorarId ?? null],
     )
   ).rows[0];
   if (ocupado) throw new ErroHttp(403, `Durante o período de teste, cada perfil tem um único usuário ativo. O perfil ${perfil} já é usado por ${ocupado.nome}.`);
 }
+
+const MSG_ACUMULO = 'Só dá para acumular dois perfis diferentes entre Comprador, Financeiro, Administrativo, Vendedor e Orçamentista.';
 
 function normalizarModulos(perfil: Perfil, modulos: string[] | null | undefined) {
   if (modulos === undefined) return undefined;
@@ -71,16 +73,18 @@ export function rotasUsuarios(banco: Banco) {
       exigirAdministrador(req);
       const d = esquemaNovoUsuario.parse(req.body);
       if (!podeGerenciarPerfil(req.usuario!.perfil, d.perfil)) throw semPermissao();
+      if (d.perfilSecundario && !podeAcumular(d.perfil, d.perfilSecundario)) throw new ErroHttp(400, MSG_ACUMULO);
       const empresaId = empresaDo(req);
       const hash = await gerarHashSenha(d.senha);
       const novo = await emTransacao(banco, async (c) => {
         await limiteUsuarios(c, empresaId);
         await perfilLivreNoTeste(c, empresaId, d.perfil);
+        if (d.perfilSecundario) await perfilLivreNoTeste(c, empresaId, d.perfilSecundario);
         const u = (
           await c.query(
-            `INSERT INTO usuarios (empresa_id, nome, email, senha_hash, perfil, telefone_whatsapp, administrador, modulos, senha_provisoria)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true) RETURNING *`,
-            [empresaId, d.nome, d.email, hash, d.perfil, d.telefoneWhatsapp, d.perfil === 'dono' || d.administrador, normalizarModulos(d.perfil, d.modulos) ?? null],
+            `INSERT INTO usuarios (empresa_id, nome, email, senha_hash, perfil, telefone_whatsapp, administrador, modulos, senha_provisoria, perfil_secundario)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, $9) RETURNING *`,
+            [empresaId, d.nome, d.email, hash, d.perfil, d.telefoneWhatsapp, d.perfil === 'dono' || d.administrador, normalizarModulos(d.perfil, d.modulos) ?? null, d.perfilSecundario ?? null],
           )
         ).rows[0];
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'criar', entidade: 'usuarios', entidadeId: u.id, depois: u });
@@ -107,7 +111,7 @@ export function rotasUsuarios(banco: Banco) {
         if (antes.ativo && d.perfil && d.perfil !== antes.perfil) await perfilLivreNoTeste(c, empresaId, d.perfil, antes.id);
         if (!podeGerenciarPerfil(eu.perfil, antes.perfil)) throw semPermissao();
         if (d.perfil && !podeGerenciarPerfil(eu.perfil, d.perfil)) throw semPermissao();
-        if (antes.id === eu.id && ((d.perfil && d.perfil !== antes.perfil) || d.ativo === false || d.administrador === false || d.modulos !== undefined)) {
+        if (antes.id === eu.id && ((d.perfil && d.perfil !== antes.perfil) || d.ativo === false || d.administrador === false || d.modulos !== undefined || (d.perfilSecundario !== undefined && d.perfilSecundario !== antes.perfil_secundario))) {
           throw new ErroHttp(400, 'Você não pode mudar o próprio perfil, acesso ou módulos.');
         }
         const deixaDeSerDono = antes.perfil === 'dono' && ((d.perfil && d.perfil !== 'dono') || d.ativo === false);
@@ -119,6 +123,11 @@ export function rotasUsuarios(banco: Banco) {
           if (donos.rows[0].n <= 1) throw new ErroHttp(400, 'A empresa precisa ter pelo menos um dono ativo.');
         }
         const perfilFinal: Perfil = d.perfil ?? antes.perfil;
+        // Sem mandar o segundo perfil, ele fica; sai sozinho se não combinar com o novo principal.
+        const secundario: Perfil | null =
+          d.perfilSecundario !== undefined ? d.perfilSecundario : antes.perfil_secundario && podeAcumular(perfilFinal, antes.perfil_secundario) ? antes.perfil_secundario : null;
+        if (secundario && !podeAcumular(perfilFinal, secundario)) throw new ErroHttp(400, MSG_ACUMULO);
+        if (secundario && secundario !== antes.perfil_secundario && (antes.ativo || d.ativo === true)) await perfilLivreNoTeste(c, empresaId, secundario, antes.id);
         // Mudou o perfil sem mandar módulos: volta para o padrão do novo perfil.
         const modulos = d.modulos !== undefined ? normalizarModulos(perfilFinal, d.modulos) : d.perfil && d.perfil !== antes.perfil ? null : undefined;
         const administrador = perfilFinal === 'dono' ? true : d.administrador;
@@ -135,10 +144,11 @@ export function rotasUsuarios(banco: Banco) {
                senha_provisoria = CASE WHEN $12::boolean THEN true ELSE senha_provisoria END,
                administrador = COALESCE($9, administrador),
                modulos = CASE WHEN $10::boolean THEN $11::text[] ELSE modulos END,
+               perfil_secundario = $13::perfil,
                atualizado_em = now()
              WHERE id = $1 AND empresa_id = $2 RETURNING *`,
             [antes.id, empresaId, d.nome ?? null, d.perfil ?? null, d.ativo ?? null, 'telefoneWhatsapp' in (req.body as object), d.telefoneWhatsapp ?? null, hash,
-              administrador ?? null, modulos !== undefined, modulos ?? null, !!hash && antes.id !== eu.id],
+              administrador ?? null, modulos !== undefined, modulos ?? null, !!hash && antes.id !== eu.id, secundario],
           )
         ).rows[0];
         // Senha redefinida: os tokens de sessão do usuário deixam de valer (sessao_versao) e as conexões de assistentes são encerradas (P20).

@@ -1341,7 +1341,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:59"
+        "x-fonte": "src/rotas/usuarios.ts:61"
       },
       "post": {
         "requestBody": {
@@ -1373,6 +1373,22 @@
                       "vendedor",
                       "almoxarife"
                     ]
+                  },
+                  "perfilSecundario": {
+                    "type": "string",
+                    "enum": [
+                      "dono",
+                      "gestor",
+                      "orcamentista",
+                      "engenheiro_obra",
+                      "mestre_obra",
+                      "comprador",
+                      "financeiro",
+                      "administrativo",
+                      "vendedor",
+                      "almoxarife"
+                    ],
+                    "nullable": true
                   },
                   "senha": {
                     "type": "string",
@@ -1451,7 +1467,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:70"
+        "x-fonte": "src/rotas/usuarios.ts:72"
       }
     },
     "/api/usuarios/{id}": {
@@ -1481,6 +1497,22 @@
                       "vendedor",
                       "almoxarife"
                     ]
+                  },
+                  "perfilSecundario": {
+                    "type": "string",
+                    "enum": [
+                      "dono",
+                      "gestor",
+                      "orcamentista",
+                      "engenheiro_obra",
+                      "mestre_obra",
+                      "comprador",
+                      "financeiro",
+                      "administrativo",
+                      "vendedor",
+                      "almoxarife"
+                    ],
+                    "nullable": true
                   },
                   "ativo": {
                     "type": "boolean"
@@ -1565,7 +1597,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:93"
+        "x-fonte": "src/rotas/usuarios.ts:97"
       }
     },
     "/api/admin/material/{arquivo}": {

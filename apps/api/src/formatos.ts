@@ -10,6 +10,7 @@ export function usuarioPublico(r: Record<string, any>, contratados?: readonly st
     nome: r.nome,
     email: r.email,
     perfil: r.perfil,
+    perfilSecundario: r.perfil_secundario ?? null,
     empresaId: r.empresa_id ?? null,
     telefoneWhatsapp: r.telefone_whatsapp ?? null,
     ativo: r.ativo,
@@ -19,7 +20,7 @@ export function usuarioPublico(r: Record<string, any>, contratados?: readonly st
     senhaProvisoria: !!r.senha_provisoria,
     // null = segue o padrão do perfil
     modulos: r.perfil === 'dono' ? null : (r.modulos ?? null),
-    modulosEfetivos: r.perfil === 'admin_sistema' ? [] : modulosEfetivos(r.perfil, listaDoUsuario(r.perfil, r.modulos, r.perfil === 'dono' || r.perfil === 'gestor' || !!r.administrador), contratados ? contratoComBase(contratados) : undefined),
+    modulosEfetivos: r.perfil === 'admin_sistema' ? [] : modulosEfetivos(r.perfil, listaDoUsuario(r.perfil, r.modulos, r.perfil === 'dono' || r.perfil === 'gestor' || !!r.administrador, r.perfil_secundario), contratados ? contratoComBase(contratados) : undefined),
   };
 }
 

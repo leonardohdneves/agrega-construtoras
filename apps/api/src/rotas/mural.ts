@@ -103,9 +103,9 @@ export function rotasMural(banco: Banco) {
       const avisos = (
         await banco.query(
           `SELECT a.*, u.nome AS autor FROM avisos a LEFT JOIN usuarios u ON u.id = a.criado_por_id
-            WHERE a.empresa_id = $1 AND a.excluido_em IS NULL AND (a.ate IS NULL OR a.ate >= $2) AND (a.perfis IS NULL OR $3 = ANY(a.perfis) OR $4)
+            WHERE a.empresa_id = $1 AND a.excluido_em IS NULL AND (a.ate IS NULL OR a.ate >= $2) AND (a.perfis IS NULL OR a.perfis && $3::text[] OR $4)
             ORDER BY a.fixado DESC, a.criado_em DESC LIMIT 30`,
-          [empresaId, hoje, req.usuario!.perfil, podePublicar(req)],
+          [empresaId, hoje, [req.usuario!.perfil, req.usuario!.perfilSecundario].filter(Boolean), podePublicar(req)],
         )
       ).rows.map(avisoPublico);
       const aniversariantes = cfg.aniversariantes
@@ -202,9 +202,9 @@ export function rotasMural(banco: Banco) {
       if (ate < de) throw new ErroHttp(400, 'A data final é antes da inicial.');
       const r = await banco.query(
         `SELECT a.*, u.nome AS autor, ue.nome AS excluido_por FROM avisos a LEFT JOIN usuarios u ON u.id = a.criado_por_id LEFT JOIN usuarios ue ON ue.id = a.excluido_por_id
-          WHERE a.empresa_id = $1 AND ${DIA('a.criado_em')} BETWEEN $2 AND $3 AND (a.perfis IS NULL OR $4 = ANY(a.perfis) OR $5)
+          WHERE a.empresa_id = $1 AND ${DIA('a.criado_em')} BETWEEN $2 AND $3 AND (a.perfis IS NULL OR a.perfis && $4::text[] OR $5)
           ORDER BY a.criado_em DESC LIMIT 2000`,
-        [empresaId, de, ate, req.usuario!.perfil, podePublicar(req)],
+        [empresaId, de, ate, [req.usuario!.perfil, req.usuario!.perfilSecundario].filter(Boolean), podePublicar(req)],
       );
       return { de, ate, avisos: r.rows.map((x) => ({ ...avisoPublico(x), excluidoPor: x.excluido_por ?? null })) };
     });

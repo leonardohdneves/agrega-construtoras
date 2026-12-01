@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { api, formatarDataHora, MODULOS, NOMES_MODULO, NOMES_PERFIL, type Modulo, type Perfil, type Usuario } from '../api';
-import { MODULOS_PADRAO } from '../acesso';
+import { MODULOS_PADRAO, PERFIS_COMBINAVEIS } from '../acesso';
 import { useSessao } from '../sessao';
 
 type PerfilEmpresa = Exclude<Perfil, 'admin_sistema'>;
 const PERFIS: PerfilEmpresa[] = ['dono', 'gestor', 'orcamentista', 'engenheiro_obra', 'mestre_obra', 'comprador', 'financeiro', 'administrativo', 'vendedor', 'almoxarife'];
 
-type Acesso = { perfil: PerfilEmpresa; administrador: boolean; padrao: boolean; modulos: Modulo[] };
+type Acesso = { perfil: PerfilEmpresa; segundo: PerfilEmpresa | ''; administrador: boolean; padrao: boolean; modulos: Modulo[] };
 type Novo = { nome: string; email: string; senha: string; telefoneWhatsapp: string } & Acesso;
-const VAZIO: Novo = { nome: '', email: '', senha: '', telefoneWhatsapp: '', perfil: 'engenheiro_obra', administrador: false, padrao: true, modulos: MODULOS_PADRAO.engenheiro_obra };
+const VAZIO: Novo = { nome: '', email: '', senha: '', telefoneWhatsapp: '', perfil: 'engenheiro_obra', segundo: '', administrador: false, padrao: true, modulos: MODULOS_PADRAO.engenheiro_obra };
 
 /** Quem não é dono cuida de todos, menos dos donos. */
 function podeGerenciar(eu: Usuario, alvo: Perfil) {
@@ -35,6 +35,8 @@ const DESCRICAO_MODULO: Record<Modulo, string> = {
 function EditorAcesso({ valor, aoMudar, eu }: { valor: Acesso; aoMudar: (a: Acesso) => void; eu: Usuario }) {
   const perfis = PERFIS.filter((p) => podeGerenciar(eu, p));
   const dono = valor.perfil === 'dono';
+  const combina = PERFIS_COMBINAVEIS.includes(valor.perfil);
+  const doSegundo = valor.segundo ? padraoDe(valor.segundo) : [];
   return (
     <>
       <div className="campos">
@@ -45,7 +47,7 @@ function EditorAcesso({ valor, aoMudar, eu }: { valor: Acesso; aoMudar: (a: Aces
             value={valor.perfil}
             onChange={(e) => {
               const p = e.target.value as PerfilEmpresa;
-              aoMudar({ ...valor, perfil: p, padrao: true, modulos: padraoDe(p), administrador: p === 'dono' ? true : valor.administrador });
+              aoMudar({ ...valor, perfil: p, segundo: PERFIS_COMBINAVEIS.includes(p) && valor.segundo !== p ? valor.segundo : '', padrao: true, modulos: padraoDe(p), administrador: p === 'dono' ? true : valor.administrador });
             }}
           >
             {perfis.map((p) => (
@@ -53,6 +55,18 @@ function EditorAcesso({ valor, aoMudar, eu }: { valor: Acesso; aoMudar: (a: Aces
             ))}
           </select>
         </div>
+        {combina && (
+          <div className="campo">
+            <label htmlFor="ac-segundo">Segundo perfil (opcional)</label>
+            <select id="ac-segundo" value={valor.segundo} onChange={(e) => aoMudar({ ...valor, segundo: e.target.value as PerfilEmpresa | '' })}>
+              <option value="">Nenhum</option>
+              {perfis.filter((p) => PERFIS_COMBINAVEIS.includes(p) && p !== valor.perfil).map((p) => (
+                <option key={p} value={p}>{NOMES_PERFIL[p]}</option>
+              ))}
+            </select>
+            <span className="ajuda">As permissões dos dois se somam.</span>
+          </div>
+        )}
       </div>
       <label className="marcar">
         <input type="checkbox" checked={dono || valor.administrador} disabled={dono} onChange={(e) => aoMudar({ ...valor, administrador: e.target.checked })} />
@@ -71,15 +85,15 @@ function EditorAcesso({ valor, aoMudar, eu }: { valor: Acesso; aoMudar: (a: Aces
             <div className="grupo-marcar" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 6 }}>
               {MODULOS.map((m) => {
                 // Financeiro (saldos e contas) é só do dono e do perfil Financeiro.
-                const bloqueado = m === 'financeiro' && valor.perfil !== 'financeiro';
-                const marcado = !bloqueado && (valor.modulos.includes(m) || (m === 'configuracoes' && valor.administrador));
-                const extra = !padraoDe(valor.perfil).includes(m);
+                const bloqueado = m === 'financeiro' && valor.perfil !== 'financeiro' && valor.segundo !== 'financeiro';
+                const marcado = !bloqueado && (doSegundo.includes(m) || valor.modulos.includes(m) || (m === 'configuracoes' && valor.administrador));
+                const extra = !padraoDe(valor.perfil).includes(m) && !doSegundo.includes(m);
                 return (
                   <label key={m} className="marcar" style={{ alignItems: 'flex-start', margin: 0 }}>
                     <input
                       type="checkbox"
                       checked={marcado}
-                      disabled={bloqueado || valor.padrao || (m === 'configuracoes' && valor.administrador)}
+                      disabled={bloqueado || valor.padrao || doSegundo.includes(m) || (m === 'configuracoes' && valor.administrador)}
                       onChange={(e) => aoMudar({ ...valor, modulos: e.target.checked ? [...valor.modulos, m] : valor.modulos.filter((x) => x !== m) })}
                     />
                     <span>
@@ -110,10 +124,10 @@ const padraoDe = (p: Perfil): Modulo[] => padraoServidor?.[p] ?? MODULOS_PADRAO[
 
 function deUsuario(u: Usuario): Acesso {
   const perfil = u.perfil as PerfilEmpresa;
-  return { perfil, administrador: u.administrador, padrao: u.modulos === null, modulos: u.modulos ?? padraoDe(perfil) };
+  return { perfil, segundo: (u.perfilSecundario ?? '') as PerfilEmpresa | '', administrador: u.administrador, padrao: u.modulos === null, modulos: u.modulos ?? padraoDe(perfil) };
 }
 
-const corpoAcesso = (a: Acesso) => ({ perfil: a.perfil, administrador: a.perfil === 'dono' || a.administrador, modulos: a.padrao || a.perfil === 'dono' ? null : a.modulos });
+const corpoAcesso = (a: Acesso) => ({ perfil: a.perfil, perfilSecundario: a.segundo || null, administrador: a.perfil === 'dono' || a.administrador, modulos: a.padrao || a.perfil === 'dono' ? null : a.modulos });
 
 export function Usuarios() {
   const { usuario: eu } = useSessao();
@@ -288,6 +302,7 @@ export function Usuarios() {
                     </td>
                     <td>
                       {NOMES_PERFIL[u.perfil]}
+                      {u.perfilSecundario && <div>{NOMES_PERFIL[u.perfilSecundario]}</div>}
                       {u.administrador && <div><span className="selo selo-neutro">administrador</span></div>}
                     </td>
                     <td className="small">

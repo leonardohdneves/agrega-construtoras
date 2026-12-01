@@ -452,7 +452,7 @@ export function rotasFinanceiro(banco: Banco) {
         [empresaDo(req)],
       );
       // Quem não é do financeiro vê as contas só pelo nome (para escolher em listas), sem saldo.
-      if (!acessaFinanceiro(req.usuario!.perfil)) return { contas: r.rows.map((x) => ({ ...contaPublica(x), saldoInicial: null, saldo: null })) };
+      if (!acessaFinanceiro(req.usuario!.perfil, req.usuario!.perfilSecundario)) return { contas: r.rows.map((x) => ({ ...contaPublica(x), saldoInicial: null, saldo: null })) };
       return { contas: r.rows.map(contaPublica) };
     });
 
@@ -1247,7 +1247,7 @@ export function rotasFinanceiro(banco: Banco) {
           [empresaId, hojeBrasil()],
         )
       ).rows[0];
-      const ve = acessaFinanceiro(req.usuario!.perfil);
+      const ve = acessaFinanceiro(req.usuario!.perfil, req.usuario!.perfilSecundario);
       return {
         qualidade: { cpsAtrasados: qual.cps, calibracoesVencidas: qual.calib, abaixoFck: qual.abaixo },
         estoqueBaixo,

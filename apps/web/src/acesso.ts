@@ -54,8 +54,20 @@ export function temModulo(usuario: Usuario | null, modulo: Modulo): boolean {
   return !!usuario && (usuario.modulosEfetivos ?? []).includes(modulo);
 }
 
+export const PERFIS_COMBINAVEIS: Perfil[] = ['comprador', 'financeiro', 'administrativo', 'vendedor', 'orcamentista'];
+
+/** O usuário tem este perfil, como principal ou como segundo? */
+export function temPerfil(usuario: Usuario | null, ...perfis: Perfil[]): boolean {
+  return !!usuario && (perfis.includes(usuario.perfil) || (!!usuario.perfilSecundario && perfis.includes(usuario.perfilSecundario)));
+}
+
 /** Pode abrir a tela? Módulo liberado além do padrão do perfil dá acesso a todas as telas dele. */
 export function podeAcessar(usuario: Usuario | null, perfis: Perfil[] | undefined, caminho: string): boolean {
+  if (!usuario) return false;
+  return acessaComo(usuario, perfis, caminho) || (!!usuario.perfilSecundario && acessaComo({ ...usuario, perfil: usuario.perfilSecundario }, perfis, caminho));
+}
+
+function acessaComo(usuario: Usuario | null, perfis: Perfil[] | undefined, caminho: string): boolean {
   if (!usuario) return false;
   if (usuario.perfil === 'almoxarife') return /^\/sup\/(estoque|pedidos|patrimonio)(\/|$)/.test(caminho) && temModulo(usuario, 'suprimentos');
   const porPerfil = !perfis || perfis.includes(usuario.perfil);

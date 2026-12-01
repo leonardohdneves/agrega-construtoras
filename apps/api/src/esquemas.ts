@@ -88,6 +88,7 @@ export const esquemaNovoUsuario = z.object({
   nome: texto('o nome', 2),
   email: esquemaEmail,
   perfil: z.enum(PERFIS_EMPRESA, { message: 'Escolha o perfil.' }),
+  perfilSecundario: z.enum(PERFIS_EMPRESA).nullable().optional(),
   senha: esquemaSenha,
   telefoneWhatsapp: opcional,
   administrador: z.boolean().optional().default(false),
@@ -98,6 +99,7 @@ export const esquemaAlterarUsuario = z
   .object({
     nome: texto('o nome', 2).optional(),
     perfil: z.enum(PERFIS_EMPRESA).optional(),
+    perfilSecundario: z.enum(PERFIS_EMPRESA).nullable().optional(),
     ativo: z.boolean().optional(),
     telefoneWhatsapp: opcional,
     senha: esquemaSenha.optional(),

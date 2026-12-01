@@ -23,8 +23,15 @@ export const NOMES_PERFIL: Record<Perfil, string> = {
 
 /** O dono, o gestor e o perfil Financeiro veem saldo bancário, contas a pagar e contas a receber. */
 export const PERFIS_FINANCEIRO: Perfil[] = ['dono', 'gestor', 'financeiro'];
-export function acessaFinanceiro(perfil: Perfil): boolean {
-  return PERFIS_FINANCEIRO.includes(perfil);
+export function acessaFinanceiro(...perfis: (Perfil | null | undefined)[]): boolean {
+  return perfis.some((p) => !!p && PERFIS_FINANCEIRO.includes(p));
+}
+
+/** Perfis que podem ser acumulados (o acesso deles é definido só pelos módulos). */
+export const PERFIS_COMBINAVEIS = ['comprador', 'financeiro', 'administrativo', 'vendedor', 'orcamentista'] as const satisfies readonly Perfil[];
+export function podeAcumular(principal: Perfil, secundario: Perfil): boolean {
+  const c = PERFIS_COMBINAVEIS as readonly Perfil[];
+  return principal !== secundario && c.includes(principal) && c.includes(secundario);
 }
 
 /** Um administrador pode criar ou alterar um usuário com o perfil `alvo`? (quem chama já é administrador) */
