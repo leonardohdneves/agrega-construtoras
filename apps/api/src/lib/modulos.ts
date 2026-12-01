@@ -95,6 +95,8 @@ const CONSULTAS = [
   /^\/api\/fin\/(plano-contas|centros-custo|contas)\/?$/,
   /^\/api\/prod\/(insumos|tracos)\/?$/,
   /^\/api\/usuarios\/?$/,
+  // Lista de unidades: usada nos formulários de vários módulos.
+  /^\/api\/eng\/unidades\/?$/,
 ];
 
 /** Contratos e medições que o engenheiro de obra administra (só das obras atribuídas a ele, conferido na rota). */

@@ -4,6 +4,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ErroApi, formatarData } from '../api';
+import { SelectUnidade } from '../componentes/SelectUnidade';
 import { useSessao } from '../sessao';
 import { CabecalhoDocumento } from '../componentes/Documento';
 import { Assinatura } from '../componentes/Suprimentos';
@@ -605,7 +606,7 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
                         </label>
                         <label style={{ width: 80 }}>
                           Unidade
-                          <input value={formOs.unidade} maxLength={20} onChange={(e) => setFormOs({ ...formOs, unidade: e.target.value })} />
+                          <SelectUnidade value={formOs.unidade} onChange={(valor) => setFormOs({ ...formOs, unidade: valor })} />
                         </label>
                       </div>
                       <label>

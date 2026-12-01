@@ -68,6 +68,7 @@ import { EngObras, EngObraNova, EngObraDetalhe } from './paginas/EngObras';
 import { EngApropriacao, EngEap, EngInsumos, EngServicos } from './paginas/EngSecoes';
 import { EngImportarQuantitativos } from './paginas/EngImportarQuantitativos';
 import { EngGruposInsumo } from './paginas/EngGruposInsumo';
+import { EngUnidades } from './paginas/EngUnidades';
 import { EngGruposServico } from './paginas/EngGruposServico';
 import { EngPlanejamento } from './paginas/EngPlanejamento';
 import { EngRelatorios } from './paginas/EngRelatorios';
@@ -205,6 +206,7 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="eng/obras/nova" element={<Protegido perfis={['dono', 'gestor']}><EngObraNova /></Protegido>} />
             <Route path="eng/obras/:id" element={<Protegido perfis={['dono', 'gestor']}><EngObraDetalhe /></Protegido>} />
             <Route path="eng/insumos" element={<Protegido perfis={['dono', 'gestor']}><EngInsumos /></Protegido>} />
+            <Route path="eng/unidades" element={<Protegido perfis={['dono', 'gestor', 'orcamentista']}><EngUnidades /></Protegido>} />
             <Route path="eng/grupos-insumos" element={<Protegido perfis={['dono', 'gestor']}><EngGruposInsumo /></Protegido>} />
             <Route path="eng/grupos-servicos" element={<Protegido perfis={['dono', 'gestor']}><EngGruposServico /></Protegido>} />
             <Route path="eng/servicos" element={<Protegido perfis={['dono', 'gestor']}><EngServicos /></Protegido>} />

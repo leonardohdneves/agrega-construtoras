@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, formatarData, formatarMoeda, lerNumero } from '../api';
+import { SelectUnidade } from '../componentes/SelectUnidade';
 import { useSessao } from '../sessao';
 import { CabecalhoDocumento } from '../componentes/Documento';
 import { valorExtenso } from '../componentes/extenso';
@@ -671,7 +672,7 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
                     </div>
                     <div className="campo">
                       <label htmlFor={`i-u-${i}`}>Unidade</label>
-                      <input id={`i-u-${i}`} value={it.unidade} onChange={(e) => atualizarItem(i, { unidade: e.target.value })} />
+                      <SelectUnidade id={`i-u-${i}`} value={it.unidade} onChange={(valor) => atualizarItem(i, { unidade: valor })} />
                     </div>
                     <div className="campo">
                       <label htmlFor={`i-p-${i}`}>Preço unitário</label>
