@@ -1887,14 +1887,14 @@ export function rotasEngenharia(banco: Banco) {
 
     app.get<{ Params: { id: string } }>('/obras/:id/eap', async (req) => {
       const empresaId = empresaDo(req);
-      await obraDaEmpresa(banco, empresaId, req.params.id);
+      const obra = await obraDaEmpresa(banco, empresaId, req.params.id);
       const r = await banco.query(
         `SELECT n.*, (SELECT count(*)::int FROM orcamento_itens oq WHERE oq.eap_no_id = n.id) AS itens,
                 (SELECT coalesce(sum(oq.quantidade * ${precoObra('oi')}), 0) FROM orcamento_itens oq JOIN obra_itens oi ON oi.id = oq.obra_item_id WHERE oq.eap_no_id = n.id) AS subtotal
            FROM eap_nos n WHERE n.obra_id = $1 ORDER BY string_to_array(n.codigo, '.')::int[]`,
         [req.params.id],
       );
-      return { nos: r.rows.map((n) => ({ id: n.id, paiId: n.pai_id, nivel: n.nivel, codigo: n.codigo, descricao: n.descricao, itens: n.itens, subtotal: reais(n.subtotal) })) };
+      return { nivelApropriacao: obra.nivel_apropriacao as string, nos: r.rows.map((n) => ({ id: n.id, paiId: n.pai_id, nivel: n.nivel, codigo: n.codigo, descricao: n.descricao, itens: n.itens, subtotal: reais(n.subtotal) })) };
     });
 
     // ---------------------------------------------------------------- orçamento

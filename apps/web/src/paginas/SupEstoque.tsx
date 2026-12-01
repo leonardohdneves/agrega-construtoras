@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, lerNumero } from '../api';
+import { opcoesEap } from '../componentes/eapOpcoes';
 import { LeitorCodigo } from '../componentes/LeitorCodigo';
 import { qrSvg } from '../qr';
 
 type Apropriacao = { obraId: string; obraCodigo: string; estoqueId: string | null; estoqueNome: string | null; eapNoId: string; eapCodigo: string; eapDescricao: string; quantidade: number };
 type ItemEstoque = { obraItemId: string; codigo: string; descricao: string; unidade: string; saldo: number; apropriacoes: Apropriacao[] };
 type Obra = { id: string; codigo: string; nome: string };
-type NoEap = { id: string; codigo: string; descricao: string };
+type NoEap = { id: string; codigo: string; descricao: string; nivel?: string; paiId?: string | null };
 type InsumoObra = { id: string; codigo: string; descricao: string; unidade: string };
 type Estoque = { id: string; codigo: string; nome: string; recebimento: boolean; ativo: boolean; obraId: string | null; obraCodigo: string | null; obraNome: string | null };
 type Etiqueta = {
@@ -58,6 +59,7 @@ export function SupEstoque() {
   const [unidadeVista, setUnidadeVista] = useState<Record<string, string>>({});
   const [insumos, setInsumos] = useState<InsumoObra[]>([]);
   const [etapas, setEtapas] = useState<NoEap[]>([]);
+  const [nivelEap, setNivelEap] = useState('');
   const [etiquetas, setEtiquetas] = useState<Etiqueta[]>([]);
   const [soComSaldo, setSoComSaldo] = useState(true);
   const [colaboradores, setColaboradores] = useState<Colaborador[]>([]);
@@ -126,7 +128,7 @@ export function SupEstoque() {
     if (!obraId) { setItens(null); setEtiquetas([]); return; }
     carregarObra(obraId).catch(msg);
     api<{ itens: InsumoObra[] }>(`/eng/obras/${obraId}/itens?tipo=insumo`).then((r) => setInsumos(r.itens)).catch(() => setInsumos([]));
-    api<{ nos: NoEap[] }>(`/eng/obras/${obraId}/eap`).then((r) => setEtapas(r.nos)).catch(() => setEtapas([]));
+    api<{ nivelApropriacao: string; nos: NoEap[] }>(`/eng/obras/${obraId}/eap`).then((r) => { setEtapas(r.nos); setNivelEap(r.nivelApropriacao); }).catch(() => setEtapas([]));
   }, [obraId]);
 
   useEffect(() => {
@@ -392,7 +394,7 @@ export function SupEstoque() {
                 <span>Etapa da EAP</span>
                 <select aria-label="Etapa da saída" required value={saida.eapNoId} onChange={(e) => setSaida({ ...saida, eapNoId: e.target.value })}>
                   <option value="">Escolha…</option>
-                  {etapas.map((n) => <option key={n.id} value={n.id}>{n.codigo} {n.descricao}</option>)}
+                  {opcoesEap(etapas, nivelEap).map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
                 </select>
               </label>
               <label className="campo">
@@ -476,7 +478,7 @@ export function SupEstoque() {
                 <span>Etapa da EAP</span>
                 <select aria-label="Etapa da transferência" required disabled={!transf.obraItemId} value={transf.eapNoId} onChange={(e) => setTransf({ ...transf, eapNoId: e.target.value })}>
                   <option value="">Escolha…</option>
-                  {etapas.map((n) => <option key={n.id} value={n.id}>{n.codigo} {n.descricao}</option>)}
+                  {opcoesEap(etapas, nivelEap).map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
                 </select>
               </label>
               <label className="campo">

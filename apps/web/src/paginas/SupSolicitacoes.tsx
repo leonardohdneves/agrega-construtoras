@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type MouseEv
 import { AvisoLista } from '../componentes/AvisoLista';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarData, hojeLocal, lerNumero, somarDias, type PlanoConta } from '../api';
+import { opcoesEap } from '../componentes/eapOpcoes';
 import { CabecalhoDocumento } from '../componentes/Documento';
 import { SeletorBusca } from '../componentes/SeletorBusca';
 import {
@@ -126,7 +127,6 @@ export function SupSolicitacoes({ tipo = 'insumo' }: { tipo?: TipoSolicitacao })
 }
 
 // ---------- Formulário (nova e edição): obra e insumos apropriados ----------
-const indentoEapSol = (codigo: string) => codigo.split('.').length - 1;
 type InsumoPlanilha = { id: string; codigo: string; descricao: string; unidade: string; unidadesCompra: { unidade: string; fator: number }[] };
 type NoEapLista = { id: string; nivel: string; codigo: string; descricao: string };
 /** Insumo escolhido direto na planilha da obra, ainda não gravado na solicitação. */
@@ -191,7 +191,7 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
       .then(([o, i, e, n]) => {
         setNivel(o.obra.nivelApropriacao);
         setInsumos(i.itens);
-        setNos(e.nos.filter((x) => x.nivel === o.obra.nivelApropriacao));
+        setNos(e.nos);
         setNecessidades(n.necessidades);
       })
       .catch((e) => setErro((e as Error).message));
@@ -389,7 +389,7 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
                     <label htmlFor={`sol-no-${k}`}>Nó da EAP ({(ROTULO_NIVEL as Record<string, string>)[nivel] ?? nivel})</label>
                     <select id={`sol-no-${k}`} value={l.eapNoId} onChange={(e) => atualizar({ eapNoId: e.target.value })}>
                       <option value="">Escolha…</option>
-                      {nos.map((n) => <option key={n.id} value={n.id}>{' '.repeat(indentoEapSol(n.codigo))}{n.codigo} · {n.descricao}</option>)}
+                      {opcoesEap(nos, nivel).map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
                     </select>
                     {l.eapNoId && nesta && <span className="ajuda">Nesta etapa já há {nesta.quantidade.toLocaleString('pt-BR')} {estoqueObra.find((x) => x.obraItemId === add.obraItemId)?.unidade ?? ''} em estoque.</span>}
                   </div>
@@ -645,7 +645,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         setNivel(o.obra.nivelApropriacao);
         setComposicoes(i.itens);
         setLinhas(i.linhas ?? []);
-        setNos(e.nos.filter((x) => x.nivel === o.obra.nivelApropriacao));
+        setNos(e.nos);
       })
       .catch((e) => setErro((e as Error).message));
   }, [f.obraId]);
@@ -765,7 +765,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
                 <label htmlFor="serv-no">Nó da EAP ({(ROTULO_NIVEL as Record<string, string>)[nivel] ?? nivel})</label>
                 <select id="serv-no" value={add.eapNoId} onChange={(e) => setAdd({ ...add, eapNoId: e.target.value })}>
                   <option value="">Escolha…</option>
-                  {nos.map((n) => <option key={n.id} value={n.id}>{' '.repeat(indentoEapSol(n.codigo))}{n.codigo} · {n.descricao}</option>)}
+                  {opcoesEap(nos, nivel).map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
                 </select>
               </div>
             )}

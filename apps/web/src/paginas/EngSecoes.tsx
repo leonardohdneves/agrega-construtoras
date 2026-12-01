@@ -3,6 +3,7 @@
 import { useEffect, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, formatarMoeda, lerNumero } from '../api';
+import { opcoesEap } from '../componentes/eapOpcoes';
 import { AbaInsumos, ROTULO_NIVEL, type ItemObra, type No, type Obra, type Orcamento } from './EngObras';
 import { NovoItemProprio } from './EngTabelas';
 import { PlanilhaOrcamentaria } from './EngPlanilha';
@@ -165,7 +166,6 @@ function PainelApropriacao({ obra, itens, nos, setErro }: { obra: Obra; itens: I
   const [d, setD] = useState(VAZIO_NEC);
   const [ocupado, setOcupado] = useState(false);
   const nivel = obra.nivelApropriacao;
-  const nosDoNivel = nos.filter((n) => n.nivel === nivel);
 
   async function carregar() {
     try {
@@ -300,7 +300,7 @@ function PainelApropriacao({ obra, itens, nos, setErro }: { obra: Obra; itens: I
               <label htmlFor="ap-eap">Nó da EAP ({ROTULO_NIVEL[nivel]})</label>
               <select id="ap-eap" value={d.eapNoId} onChange={(e) => setD({ ...d, eapNoId: e.target.value })}>
                 <option value="">Escolha…</option>
-                {nosDoNivel.map((n) => <option key={n.id} value={n.id}>{n.codigo} {n.descricao}</option>)}
+                {opcoesEap(nos, nivel).map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
               </select>
             </div>
           )}

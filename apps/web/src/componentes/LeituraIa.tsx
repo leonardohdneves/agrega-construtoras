@@ -5,6 +5,7 @@ import { api } from '../api';
 
 export type EntidadeLeitura = 'fornecedor' | 'credor' | 'cliente' | 'colaborador';
 export type DadosLidos = Record<string, string | number | null>;
+export type ItemLidoDoc = { descricao: string; quantidade: number | null; unidade: string | null; valor: number | null };
 
 const LIMITE = 10 * 1024 * 1024;
 
@@ -18,7 +19,7 @@ export function arquivoParaBase64(arquivo: File): Promise<string> {
 }
 
 /** Leitura de cadastro (entidade) ou de lançamento (tipoLancamento). Os dados só entram no formulário; nada é salvo aqui. */
-export function LeituraIa({ entidade, tipoLancamento, aoLer }: { entidade?: EntidadeLeitura; tipoLancamento?: 'receita' | 'despesa'; aoLer: (dados: DadosLidos) => void }) {
+export function LeituraIa({ entidade, tipoLancamento, aoLer }: { entidade?: EntidadeLeitura; tipoLancamento?: 'receita' | 'despesa'; aoLer: (dados: DadosLidos, itens: ItemLidoDoc[]) => void }) {
   const caminho = tipoLancamento ? '/fin/lancamentos/leitura' : '/adm/cadastros/leitura';
   const extra = tipoLancamento ? { tipoLancamento } : { entidade };
   const [disponivel, setDisponivel] = useState(false);
@@ -44,8 +45,8 @@ export function LeituraIa({ entidade, tipoLancamento, aoLer }: { entidade?: Enti
     setOcupado(true);
     try {
       const base = await arquivoParaBase64(arquivo);
-      const r = await api<{ dados: DadosLidos; duvidas: string[] }>(caminho, { corpo: { arquivo: base, tipo: arquivo.type, ...extra } });
-      aoLer(r.dados);
+      const r = await api<{ dados: DadosLidos; duvidas: string[]; itens?: ItemLidoDoc[] }>(caminho, { corpo: { arquivo: base, tipo: arquivo.type, ...extra } });
+      aoLer(r.dados, r.itens ?? []);
       setDuvidas(r.duvidas);
     } catch (err) {
       setErro((err as Error).message);
