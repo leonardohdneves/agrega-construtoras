@@ -6,6 +6,7 @@ import { api, formatarData, formatarMoeda, lerNumero } from '../api';
 import { SelectUnidade } from '../componentes/SelectUnidade';
 import { useSessao } from '../sessao';
 import { CabecalhoDocumento } from '../componentes/Documento';
+import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
 import { valorExtenso } from '../componentes/extenso';
 import { Assinatura } from '../componentes/Suprimentos';
 
@@ -994,6 +995,16 @@ export function PropostaDetalhe() {
 }
 
 
+/** Data de emissão no fuso local (o campo vem com data e hora). */
+const dataEmissao = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
+
+/** Texto digitado livremente: cada linha vira um parágrafo, para a página poder quebrar entre eles. */
+const Paragrafos = ({ texto }: { texto: string }) => (
+  <>
+    {texto.split('\n').map((l) => l.trim()).filter(Boolean).map((l, i) => <p key={i}>{l}</p>)}
+  </>
+);
+
 /** Texto padrão de proposta técnica para laudos, pronto para impressão com linhas de assinatura. */
 function LaudoImpressao({ p, nomeEmpresa }: { p: Detalhe; nomeEmpresa: string }) {
   const q = p.parametros ?? {};
@@ -1003,22 +1014,45 @@ function LaudoImpressao({ p, nomeEmpresa }: { p: Detalhe; nomeEmpresa: string })
   const linha = (n: number) => <span style={{ display: 'inline-block', minWidth: n, borderBottom: '1px solid currentColor' }}>&nbsp;</span>;
   const c = (q.campos ?? {}) as Record<string, string>;
   const preenchido = (k: string, n: number) => (c[k]?.trim() ? <>{c[k].trim()}</> : linha(n));
-  const secao = (t: string) => <h3 style={{ fontSize: 14, margin: '14px 0 6px' }}>{t}</h3>;
+  const secao = (t: string) => <h2>{t}</h2>;
   return (
-    <div className="pagina romaneio">
+    <div className="rel-doc rel-proposta">
+      <CabecalhoImpresso
+        tipo="Proposta técnica"
+        numero={`nº ${numeroFmt(p.numero)}`}
+        data={dataEmissao(p.criadoEm)}
+        titulo={p.titulo}
+        sub="Laudos técnicos"
+        resumo={[['Valor total', formatarMoeda(p.valorTotal)], ['Prazo de entrega', `${q.prazoEntregaDias ?? p.prazoDias ?? '—'} dias`], ['Validade', `${p.validadeDias} dias`]]}
+      />
       <CabecalhoDocumento
         modulo="Engenharia"
         minimalista
         linhaTopo
         titulo={`Proposta técnica nº ${numeroFmt(p.numero)} · ${p.titulo}`}
         descricao="Laudos técnicos"
-        filtros={[`Cliente: ${p.clienteNome ?? '—'}`, `CPF/CNPJ: ${c.documentoCliente?.trim() || ' '.repeat(20)}`, p.obraCodigo ? `Obra: ${p.obraCodigo}` : 'Sem obra vinculada', `Emissão: ${formatarData(p.criadoEm)}`, `Validade: ${p.validadeDias} dias`]}
+        filtros={[`Cliente: ${p.clienteNome ?? '—'}`, `CPF/CNPJ: ${c.documentoCliente?.trim() || ' '.repeat(20)}`, p.obraCodigo ? `Obra: ${p.obraCodigo}` : 'Sem obra vinculada', `Emissão: ${dataEmissao(p.criadoEm)}`, `Validade: ${p.validadeDias} dias`]}
       />
-      <p style={{ margin: '0 0 6px' }}><strong>Obra:</strong> {p.endereco || '—'}</p>
+      <div className="card doc-partes">
+        <div>
+          <span className="rotulo">Cliente</span>
+          <strong>{p.clienteNome ?? '—'}</strong>
+          {c.documentoCliente?.trim() && <span>CPF/CNPJ {c.documentoCliente.trim()}</span>}
+        </div>
+        <div>
+          <span className="rotulo">Obra</span>
+          <span>{p.obraCodigo ?? 'Sem obra vinculada'}</span>
+          {p.endereco && <span>{p.endereco}</span>}
+        </div>
+      </div>
 
+      <section className="card">
       {secao('1. Objeto')}
-      <p style={{ whiteSpace: 'pre-wrap' }}>{p.objeto || '—'}</p>
+      <Paragrafos texto={p.objeto || '—'} />
 
+      </section>
+
+      <section className="card">
       {secao('2. Escopo técnico')}
       <p>2.1. A execução seguirá as normas técnicas brasileiras aplicáveis (ABNT), as especificações do projeto e as boas práticas de engenharia.</p>
       <p>2.2. Os laudos incluídos nesta proposta são:</p>
@@ -1029,10 +1063,16 @@ function LaudoImpressao({ p, nomeEmpresa }: { p: Detalhe; nomeEmpresa: string })
       </ol>
       <p>2.3. Não estão incluídos nesta proposta: {preenchido('naoIncluidos', 320)}</p>
 
+      </section>
+
+      <section className="card">
       {secao('3. Prazo')}
       <p>3.1. Prazo de entrega dos laudos: {q.prazoEntregaDias ?? p.prazoDias ?? '—'} dias corridos, contados da aceitação.</p>
       <p>3.2. Eventuais atrasos causados pelo cliente, por condições climáticas adversas ou por alterações de escopo serão tratados por aditivo de prazo.</p>
 
+      </section>
+
+      <section className="card">
       {secao('4. Preço e forma de pagamento')}
       <p>4.1. Valor total: <strong>{formatarMoeda(p.valorTotal)} ({valorExtenso(p.valorTotal)})</strong>.</p>
       <p>
@@ -1053,28 +1093,44 @@ function LaudoImpressao({ p, nomeEmpresa }: { p: Detalhe; nomeEmpresa: string })
       )}
       <p>4.4. O atraso no pagamento sujeitará o valor em aberto a multa de 2% e juros de 1% ao mês, além de correção monetária pelo índice {preenchido('indiceCorrecao', 120)}.</p>
 
+      </section>
+
+      <section className="card">
       {secao('5. Responsabilidades')}
       <p>5.1. Cabe à contratada: a execução técnica dos laudos e a emissão dos documentos técnicos acordados.</p>
       <p>5.2. Cabe ao cliente: franquear o acesso ao local, fornecer as informações e os projetos necessários e efetuar os pagamentos no prazo.</p>
 
+      </section>
+
+      <section className="card">
       {secao('6. Reajuste')}
       <p>{preenchido('reajuste', 420)}</p>
 
+      </section>
+
+      <section className="card">
       {secao('7. Aceite')}
       <p>7.1. A aceitação desta proposta, por escrito ou pelo pagamento da primeira parcela, implica a concordância com todas as condições acima.</p>
       <p>7.2. Após a aceitação, será gerado o contrato de prestação de serviços, que prevalecerá sobre esta proposta.</p>
 
+      </section>
+
+      <section className="card">
       {secao('8. Foro')}
       <p>Fica eleito o foro da comarca de {preenchido('cidadeForo', 200)} para dirimir eventuais questões decorrentes desta proposta.</p>
 
-      <p style={{ marginTop: 16 }}>{preenchido('cidadeForo', 200)}, {linha(40)} de {linha(120)} de {linha(60)}.</p>
+      </section>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 32, marginTop: 36 }}>
+      <div className="prop-fecho">
+      <p>{preenchido('cidadeForo', 200)}, {linha(40)} de {linha(120)} de {linha(60)}.</p>
+
+      <div className="prop-assinaturas">
         <Assinatura nome={nomeEmpresa} papel="Pela contratada" detalhe={<>Responsável técnico: {c.responsavelTecnico?.trim() || linha(200)}<br />CREA: {c.crea?.trim() || linha(120)}</>} />
         <Assinatura nome={p.clienteNome ?? 'Cliente'} papel="Pelo cliente" detalhe={<>CPF/CNPJ: {c.documentoCliente?.trim() || linha(160)}</>} />
       </div>
 
-      <p className="small muted" style={{ marginTop: 16 }}>Proposta válida por {p.validadeDias} dias a partir da emissão.</p>
+      <p className="small muted">Proposta válida por {p.validadeDias} dias a partir da emissão.</p>
+      </div>
       <Link className="btn btn-secundario nao-imprimir" to={`/com/propostas/${p.id}`} style={{ marginTop: 16 }}>Voltar à proposta</Link>
     </div>
   );
@@ -1097,7 +1153,15 @@ export function PropostaImprimir() {
   const nomeEmpresa = empresa?.nomeFantasia || empresa?.razaoSocial || 'Empresa';
   if (p.tipo === 'laudo') return <LaudoImpressao p={p} nomeEmpresa={nomeEmpresa} />;
   return (
-    <div className="pagina romaneio">
+    <div className="rel-doc rel-proposta">
+      <CabecalhoImpresso
+        tipo="Proposta"
+        numero={`nº ${numeroFmt(p.numero)}`}
+        data={dataEmissao(p.criadoEm)}
+        titulo={p.titulo}
+        sub={p.tipoNome}
+        resumo={[['Valor total', formatarMoeda(p.valorTotal)], ['Prazo de execução', p.prazoDias ? `${p.prazoDias} dias` : '—'], ['Validade', `${p.validadeDias} dias`]]}
+      />
       <CabecalhoDocumento
         modulo="Engenharia"
         minimalista
@@ -1111,22 +1175,32 @@ export function PropostaImprimir() {
           p.prazoDias ? `Prazo de execução: ${p.prazoDias} dias` : '',
         ].filter(Boolean)}
       />
+      <div className="card doc-partes">
+        <div>
+          <span className="rotulo">Cliente</span>
+          <strong>{p.clienteNome ?? '—'}</strong>
+        </div>
+        <div>
+          <span className="rotulo">Obra</span>
+          <span>{p.obraCodigo ?? 'Sem obra vinculada'}</span>
+          {p.endereco && <span>{p.endereco}</span>}
+        </div>
+      </div>
       {p.objeto && (
-        <section style={{ marginBottom: 14 }}>
-          <h3>Objeto</h3>
-          <p style={{ whiteSpace: 'pre-wrap' }}>{p.objeto}</p>
-          {p.endereco && <p className="small">Endereço da obra: {p.endereco}</p>}
+        <section className="card">
+          <h2>Objeto</h2>
+          <Paragrafos texto={p.objeto} />
         </section>
       )}
       {q.observacoes && (
-        <section style={{ marginBottom: 14 }}>
-          <h3>Observações</h3>
-          <p style={{ whiteSpace: 'pre-wrap' }}>{q.observacoes}</p>
+        <section className="card">
+          <h2>Observações</h2>
+          <Paragrafos texto={q.observacoes} />
         </section>
       )}
       {p.itens.length > 0 && (
-        <section style={{ marginBottom: 14 }}>
-          <h3>Serviços</h3>
+        <section className="card">
+          <h2>Serviços</h2>
           <table className="tabela">
             <thead><tr><th>Descrição</th><th>Unid.</th><th className="num">Qtd.</th><th className="num">Preço unit.</th><th className="num">Total</th></tr></thead>
             <tbody>
@@ -1152,8 +1226,8 @@ export function PropostaImprimir() {
             : `Desconto de ${Number(q.descontoPct).toLocaleString('pt-BR')}% sobre o preço proposto.`}
         </p>
       )}
-      <section style={{ marginBottom: 14 }}>
-        <h3>Valor total: {formatarMoeda(p.valorTotal)}</h3>
+      <section className="card">
+        <h2>Valor total: {formatarMoeda(p.valorTotal)}</h2>
         {p.parcelas.length > 0 && (
           <table className="tabela">
             <thead><tr><th>Pagamento</th><th>Vencimento</th><th className="num">Valor</th></tr></thead>
@@ -1166,15 +1240,17 @@ export function PropostaImprimir() {
         )}
       </section>
       {p.condicoes && (
-        <section style={{ marginBottom: 14 }}>
-          <h3>Condições gerais</h3>
-          <p style={{ whiteSpace: 'pre-wrap' }}>{p.condicoes}</p>
+        <section className="card">
+          <h2>Condições gerais</h2>
+          <Paragrafos texto={p.condicoes} />
         </section>
       )}
-      <p className="small muted">Proposta válida por {p.validadeDias} dias a partir da emissão.</p>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 32, marginTop: 40 }}>
-        <Assinatura nome={nomeEmpresa} papel="Pela contratada" />
-        <Assinatura nome={p.clienteNome ?? 'Cliente'} papel="Pelo cliente" />
+      <div className="prop-fecho">
+        <p className="small muted">Proposta válida por {p.validadeDias} dias a partir da emissão.</p>
+        <div className="prop-assinaturas">
+          <Assinatura nome={nomeEmpresa} papel="Pela contratada" />
+          <Assinatura nome={p.clienteNome ?? 'Cliente'} papel="Pelo cliente" />
+        </div>
       </div>
       <Link className="btn btn-secundario nao-imprimir" to={`/com/propostas/${p.id}`} style={{ marginTop: 16 }}>Voltar à proposta</Link>
     </div>

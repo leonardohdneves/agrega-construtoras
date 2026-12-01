@@ -1078,6 +1078,19 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
   .tabela.cartoes-celular tfoot td:nth-child(3) { display: none; }
 }
 
+/* Proposta: texto corrido em cláusulas e assinaturas juntas. */
+.rel-proposta p, .rel-proposta ol { margin: 0 0 8px; }
+.prop-assinaturas { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-top: 24px; }
+@media print {
+  .rel-proposta .card p, .rel-proposta .card li { font-size: 10pt; line-height: 1.45; text-align: justify; orphans: 3; widows: 3; }
+  .rel-proposta .card p, .rel-proposta .card ol { margin: 0 0 1.8mm; }
+  .rel-proposta .card ol { padding-left: 9mm; }
+  .rel-proposta .card.doc-partes p { text-align: left; }
+  .rel-proposta .card .tabela { margin-bottom: 3mm; }
+  .prop-fecho > .small { margin-top: 6mm; }
+  .prop-fecho { break-inside: avoid; margin-top: 6mm; font-size: 10pt; }
+}
+
 /* Documentos impressos: orçamento, RDO, contrato e medição */
 .rel-doc { display: flex; flex-direction: column; gap: 16px; }
 .folha-avanco i { display: block; height: 100%; background: #1f2328; }
