@@ -47,6 +47,7 @@ export const esquemaEmpresaGrupo = z.object({
   razaoSocial: texto('a razão social', 2),
   nomeFantasia: opcional,
   cnpj: esquemaCnpj,
+  inscricaoEstadual: opcional,
   regimeTributario: z.enum(['simples', 'presumido', 'real'], { message: 'Escolha o regime tributário.' }),
   simplesAnexo: z.enum(['I', 'II', 'III', 'IV', 'V']).nullable().optional(),
   simplesFaixa: z.number().int().min(1, 'Faixa de 1 a 6.').max(6, 'Faixa de 1 a 6.').nullable().optional(),

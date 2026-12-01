@@ -7,6 +7,7 @@ import type { Banco, Cliente } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { auditar } from '../auditoria.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
+import { conferirFaturamento, empresasDoFaturamento } from '../lib/faturamento.ts';
 import { hojeBrasil } from '../lib/frota.ts';
 import { somarDias } from '../lib/financeiro.ts';
 import { ErroNfe, fecharCentavos, formaDoTPag, lerNfe, type NotaNfe } from '../lib/nfe.ts';
@@ -71,6 +72,8 @@ const esquemaAlterarNota = z
   .object({
     competencia: dataObrig('Data de competência inválida.'),
     observacoes: textoOpc(1000),
+    // CNPJ/CPF em nome de quem o documento saiu (só números).
+    faturadoDocumento: z.union([z.string().max(20), z.null()]).transform((v) => (v ?? '').replace(/\D/g, '') || null),
     fornecedorId: uuidOpc,
     clienteId: uuidOpc,
     formaPagamento: z.union([z.enum(FORMAS), z.literal(''), z.null()]).transform((v) => v || null),
@@ -115,6 +118,8 @@ const esquemaAlterarItem = z
   .strict();
 
 const esquemaConfirmar = z.object({
+  confirmarFaturamento: z.boolean().optional(),
+  faturamentoJustificativa: textoOpc(300),
   vencimento: dataObrig('Vencimento inválido.').optional(),
   baixa: esquemaBaixa.omit({ juros: true, desconto: true }).optional().nullable(),
   aprender: z.boolean().optional().default(true),
@@ -367,6 +372,8 @@ function notaPublica(n: Nota, itens: Nota[], duplicatas: Nota[], lancamento: unk
     formaPagamento: n.forma_pagamento,
     informacoes: n.informacoes,
     observacoes: n.observacoes,
+    faturadoDocumento: (n.faturado_documento ?? null) as string | null,
+    faturamentoJustificativa: (n.faturamento_justificativa ?? null) as string | null,
     avisos: n.avisos ?? [],
     origem: n.origem,
     status: n.status,
@@ -598,8 +605,9 @@ export async function criarNotaLida(
   const direcao: 'entrada' | 'saida' = emitidaPelaEmpresa ? 'saida' : 'entrada';
   const tipo = direcao === 'saida' ? 'receita' : 'despesa';
   const avisos = [...lida.avisos];
-  if (direcao === 'entrada' && lida.destinatario?.documento && cnpjEmpresa && lida.destinatario.documento !== cnpjEmpresa)
-    avisos.push(`O documento foi emitido para outro CNPJ/CPF (${lida.destinatario.documento}), não para esta empresa.`);
+  const faturado = direcao === 'entrada' ? lida.destinatario?.documento?.replace(/\D/g, '') || null : null;
+  if (faturado && cnpjEmpresa && !(await empresasDoFaturamento(c, empresaId)).some((e) => e.documento === faturado))
+    avisos.push(`O documento foi emitido para outro CNPJ/CPF (${faturado}), que não é de nenhuma empresa do grupo.`);
   if (a.substituir) await c.query('UPDATE notas_fiscais SET excluido_em = now(), atualizado_em = now() WHERE id = $1', [a.substituir]);
   const pessoa = await pessoaLida(c, empresaId, direcao === 'entrada' ? lida.emitente : lida.destinatario, direcao === 'entrada' ? 'fornecedor' : 'cliente');
   // Sem o nome no documento (só a chave), usa o do cadastro.
@@ -629,13 +637,13 @@ export async function criarNotaLida(
     await c.query(
       `INSERT INTO notas_fiscais (empresa_id, direcao, modelo, chave_acesso, numero, serie, data_emissao, competencia, fornecedor_id, cliente_id,
                                   emitente_nome, emitente_documento, natureza_operacao, frete_centavos, seguro_centavos, desconto_centavos, outras_centavos,
-                                  ipi_centavos, icms_st_centavos, informacoes, avisos, origem, status, leitura, criado_por_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,'rascunho',$22,$23) RETURNING *`,
+                                  ipi_centavos, icms_st_centavos, informacoes, avisos, origem, status, leitura, criado_por_id, faturado_documento)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,'rascunho',$22,$23,$24) RETURNING *`,
       [
         empresaId, direcao, lida.tipo, lida.chaveAcesso, lida.numero?.slice(0, 20) ?? null, lida.serie?.slice(0, 5) ?? null, data,
         direcao === 'entrada' ? pessoa.id : null, direcao === 'saida' ? pessoa.id : null,
         lida.emitente?.nome?.slice(0, 200) ?? null, lida.emitente?.documento ?? null, lida.naturezaOperacao?.slice(0, 200) ?? null,
-        t.frete, t.seguro, t.desconto, t.outras, t.ipi, t.icmsSt, lida.informacoes?.slice(0, 2000) ?? null, JSON.stringify(avisos), a.origem, JSON.stringify(leitura), usuarioId,
+        t.frete, t.seguro, t.desconto, t.outras, t.ipi, t.icmsSt, lida.informacoes?.slice(0, 2000) ?? null, JSON.stringify(avisos), a.origem, JSON.stringify(leitura), usuarioId, faturado,
       ],
     )
   ).rows[0];
@@ -845,8 +853,9 @@ export function rotasNotas(banco: Banco) {
       const avisos: string[] = [];
       if (nfe.autorizada === false) avisos.push('O XML não traz autorização da SEFAZ (nota pode estar cancelada ou denegada).');
       if (nfe.autorizada === null) avisos.push('O XML não traz o protocolo de autorização. Confira a nota no portal da SEFAZ.');
-      if (direcao === 'entrada' && !emitidaPelaEmpresa && nfe.destinatario?.documento && cnpjEmpresa && nfe.destinatario.documento !== cnpjEmpresa)
-        avisos.push(`A nota foi emitida para outro CNPJ/CPF (${nfe.destinatario.documento}), não para esta empresa.`);
+      const faturado = direcao === 'entrada' && !emitidaPelaEmpresa ? nfe.destinatario?.documento?.replace(/\D/g, '') || null : null;
+      if (faturado && cnpjEmpresa && !(await empresasDoFaturamento(banco, empresaId)).some((e) => e.documento === faturado))
+        avisos.push(`A nota foi emitida para outro CNPJ/CPF (${faturado}), que não é de nenhuma empresa do grupo.`);
       if (emitidaPelaEmpresa && direcao === 'entrada') avisos.push('Nota de entrada emitida pela própria empresa (devolução ou retorno). Confira as categorias.');
 
       const usuarioId = req.usuario!.id;
@@ -860,14 +869,14 @@ export function rotasNotas(banco: Banco) {
             `INSERT INTO notas_fiscais (empresa_id, direcao, modelo, chave_acesso, numero, serie, data_emissao, competencia, fornecedor_id, cliente_id,
                                         emitente_nome, emitente_documento, natureza_operacao, valor_produtos_centavos, frete_centavos, seguro_centavos,
                                         desconto_centavos, outras_centavos, ipi_centavos, icms_st_centavos, total_centavos, forma_pagamento, informacoes,
-                                        avisos, xml, origem, status, criado_por_id)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,'xml','rascunho',$25) RETURNING *`,
+                                        avisos, xml, origem, status, criado_por_id, faturado_documento)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,'xml','rascunho',$25,$26) RETURNING *`,
             [
               empresaId, direcao, nfe.modelo, nfe.chaveAcesso, nfe.numero, nfe.serie, nfe.dataEmissao,
               direcao === 'entrada' ? pessoa.id : null, direcao === 'saida' ? pessoa.id : null,
               nfe.emitente.nome, nfe.emitente.documento, nfe.naturezaOperacao,
               nfe.totais.produtos, nfe.totais.frete, nfe.totais.seguro, nfe.totais.desconto, nfe.totais.outras, nfe.totais.ipi, nfe.totais.icmsSt, nfe.totais.total,
-              forma, nfe.informacoes?.slice(0, 2000) ?? null, JSON.stringify(avisos), xml, usuarioId,
+              forma, nfe.informacoes?.slice(0, 2000) ?? null, JSON.stringify(avisos), xml, usuarioId, faturado,
             ],
           )
         ).rows[0];
@@ -1122,6 +1131,7 @@ export function rotasNotas(banco: Banco) {
           // Corrigir a emissão leva junto a competência, se ela era a própria emissão.
           competencia: d.competencia ?? (d.dataEmissao && String(n.competencia) === String(n.data_emissao) ? d.dataEmissao : undefined),
           observacoes: d.observacoes,
+          faturado_documento: d.faturadoDocumento,
           fornecedor_id: d.fornecedorId,
           cliente_id: d.clienteId,
           forma_pagamento: d.formaPagamento,
@@ -1490,6 +1500,14 @@ export function rotasNotas(banco: Banco) {
         if (det.pendencias.length) throw new ErroHttp(400, `Antes de confirmar: ${det.pendencias.join(' ')}`);
         const tipo = det.tipo;
         const itens = (await c.query('SELECT * FROM notas_itens WHERE nota_id = $1 ORDER BY numero_item, criado_em', [n.id])).rows;
+        const justificativa = d.faturamentoJustificativa ?? null;
+        if (tipo === 'despesa') {
+          await conferirFaturamento(c, {
+            empresaId, documento: n.faturado_documento, obraIds: itens.map((i) => i.obra_id), centroIds: itens.map((i) => i.centro_custo_id),
+            confirmar: d.confirmarFaturamento, justificativa,
+          });
+          await c.query('UPDATE notas_fiscais SET faturamento_justificativa = $2 WHERE id = $1', [n.id, justificativa]);
+        }
         const pessoa = det.fornecedorNome ?? det.clienteNome ?? det.emitenteNome ?? '';
         const nomeModelo: Record<string, string> = { nfe: 'NF-e', nfce: 'NFC-e', nfse: 'NFS-e', cte: 'CT-e', cupom: 'Cupom', recibo: 'Recibo', outro: 'Nota' };
         const documento = `${nomeModelo[n.modelo] ?? 'Nota'} ${n.numero ?? 's/n'}${n.serie ? `/${n.serie}` : ''}`;
@@ -1502,6 +1520,7 @@ export function rotasNotas(banco: Banco) {
             [empresaId, tipo, n.competencia, descricao, documento, n.total_centavos, n.cliente_id, n.fornecedor_id, n.id, n.origem === 'xml' ? 'xml' : 'manual', n.observacoes, usuarioId],
           )
         ).rows[0];
+        await c.query('UPDATE lancamentos SET faturado_documento = $2, faturamento_justificativa = $3 WHERE id = $1', [l.id, n.faturado_documento, justificativa]);
 
         // Apropriações: uma por item; itens ligados a abastecimentos ou OS de vários veículos são rateados por veículo.
         for (const i of itens) {

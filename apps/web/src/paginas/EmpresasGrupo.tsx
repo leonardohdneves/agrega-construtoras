@@ -8,6 +8,7 @@ export type EmpresaGrupo = {
   razaoSocial: string;
   nomeFantasia: string | null;
   cnpj: string;
+  inscricaoEstadual?: string | null;
   regimeTributario: 'simples' | 'presumido' | 'real';
   simplesAnexo: string | null;
   simplesFaixa: number | null;
@@ -23,6 +24,7 @@ type Formulario = {
   razaoSocial: string;
   nomeFantasia: string;
   cnpj: string;
+  inscricaoEstadual: string;
   regimeTributario: EmpresaGrupo['regimeTributario'];
   simplesAnexo: string;
   simplesFaixa: string;
@@ -32,13 +34,14 @@ type Formulario = {
   ativo: boolean;
 };
 
-const VAZIO: Formulario = { razaoSocial: '', nomeFantasia: '', cnpj: '', regimeTributario: 'simples', simplesAnexo: '', simplesFaixa: '', endereco: '', cidade: '', uf: '', ativo: true };
+const VAZIO: Formulario = { razaoSocial: '', nomeFantasia: '', cnpj: '', inscricaoEstadual: '', regimeTributario: 'simples', simplesAnexo: '', simplesFaixa: '', endereco: '', cidade: '', uf: '', ativo: true };
 
 function paraFormulario(e: EmpresaGrupo): Formulario {
   return {
     razaoSocial: e.razaoSocial,
     nomeFantasia: e.nomeFantasia ?? '',
     cnpj: e.cnpj,
+    inscricaoEstadual: e.inscricaoEstadual ?? '',
     regimeTributario: e.regimeTributario,
     simplesAnexo: e.simplesAnexo ?? '',
     simplesFaixa: e.simplesFaixa === null ? '' : String(e.simplesFaixa),
@@ -123,6 +126,7 @@ function FormEmpresaGrupo({ inicial, aoSalvar, aoCancelar, setErro }: { inicial:
       razaoSocial: f.razaoSocial.trim(),
       nomeFantasia: f.nomeFantasia.trim() || null,
       cnpj: f.cnpj.replace(/\D/g, ''),
+      inscricaoEstadual: f.inscricaoEstadual.trim() || null,
       regimeTributario: f.regimeTributario,
       simplesAnexo: simples && f.simplesAnexo ? f.simplesAnexo : null,
       simplesFaixa: simples && f.simplesFaixa ? Number(f.simplesFaixa) : null,
@@ -156,6 +160,10 @@ function FormEmpresaGrupo({ inicial, aoSalvar, aoCancelar, setErro }: { inicial:
         <div className="campo">
           <label htmlFor="eg-cnpj">CNPJ</label>
           <input id="eg-cnpj" value={f.cnpj} onChange={(e) => mudar('cnpj', e.target.value)} required />
+        </div>
+        <div className="campo">
+          <label htmlFor="eg-ie">Inscrição estadual</label>
+          <input id="eg-ie" value={f.inscricaoEstadual} onChange={(e) => mudar('inscricaoEstadual', e.target.value)} />
         </div>
         <div className="campo">
           <label htmlFor="eg-regime">Regime tributário</label>

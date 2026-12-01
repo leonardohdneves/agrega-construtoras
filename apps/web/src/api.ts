@@ -519,6 +519,7 @@ export type Apropriacao = {
   valor: number;
 };
 export type Lancamento = {
+  faturadoDocumento?: string | null;
   id: string;
   tipo: TipoLanc;
   competencia: string;
@@ -665,6 +666,8 @@ export type ItemNota = {
   os: { quantidade: number; valor: number; ordens: string | null } | null;
 };
 export type NotaFiscal = {
+  faturadoDocumento?: string | null;
+  faturamentoJustificativa?: string | null;
   id: string;
   direcao: 'entrada' | 'saida';
   tipo: TipoLanc;

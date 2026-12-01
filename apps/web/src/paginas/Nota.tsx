@@ -26,6 +26,7 @@ import {
   type TipoLanc,
 } from '../api';
 import { SelectUnidade } from '../componentes/SelectUnidade';
+import { comFaturamento, SelectFaturado } from '../componentes/FaturadoPara';
 import { SeletorBusca } from '../componentes/SeletorBusca';
 import { opcoesEap } from '../componentes/eapOpcoes';
 import { OpcoesCategoria, useCadastros, type Cadastros } from './Lancamento';
@@ -927,13 +928,16 @@ function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
     if (nota.estoqueAvisos?.length && !window.confirm(`Atenção: a nota tem itens que não vão entrar no estoque.\n\n${nota.estoqueAvisos.join('\n')}\n\nLançar mesmo assim?`)) return;
     const ok = await executar(
       () =>
-        api(`/fin/notas/${id}/confirmar`, {
-          corpo: {
-            vencimento: nota.duplicatas.length ? undefined : conf.vencimento,
-            baixa: conf.paga ? { data: conf.data, contaId: conf.contaId, forma: conf.forma || null } : null,
-            aprender: conf.aprender,
-          },
-        }),
+        comFaturamento((extra) =>
+          api(`/fin/notas/${id}/confirmar`, {
+            corpo: {
+              vencimento: nota.duplicatas.length ? undefined : conf.vencimento,
+              baixa: conf.paga ? { data: conf.data, contaId: conf.contaId, forma: conf.forma || null } : null,
+              aprender: conf.aprender,
+              ...extra,
+            },
+          }),
+        ),
       nota.tipo === 'despesa' ? 'Nota lançada. As parcelas já estão em Contas a pagar.' : 'Nota lançada. As parcelas já estão em Contas a receber.',
     );
     if (ok) window.scrollTo({ top: 0 });
@@ -1054,6 +1058,13 @@ function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
               </div>
             )}
           </div>
+          {nota.tipo === 'despesa' && (
+            <div className="campo">
+              <label htmlFor="nt-faturado">Faturado para</label>
+              <SelectFaturado id="nt-faturado" valor={nota.faturadoDocumento ?? ''} disabled={!editavel} aoMudar={(v) => alterar({ faturadoDocumento: v || null }, 'Faturamento salvo.')} />
+              {nota.faturamentoJustificativa && <span className="ajuda">Justificativa: {nota.faturamentoJustificativa}</span>}
+            </div>
+          )}
           <div className="campo">
             <label htmlFor="nt-comp">Competência</label>
             {editavel ? (
