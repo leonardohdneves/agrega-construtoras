@@ -482,6 +482,7 @@ export function EngVisitaRelatorio() {
           </section>
         )}
 
+        <div className="rel-fim">
         <section className="rel-assinaturas">
           <div>
             {assinaturaResponsavel && <img className="rel-assinatura-img" src={assinaturaResponsavel.imagem} alt={`Assinatura de ${assinaturaResponsavel.nome}`} />}
@@ -503,6 +504,7 @@ export function EngVisitaRelatorio() {
           <span>{empresa?.razaoSocial ?? ''}{empresa?.telefone ? ` · ${empresa.telefone}` : ''}{empresa?.email ? ` · ${empresa.email}` : ''}</span>
           <span>Obra {obra.codigo} · Visita nº {visita.numero}{codigoVerificacao ? ` · Código de verificação ${codigoVerificacao}` : ''}</span>
         </footer>
+        </div>
       </article>
     </>
   );
