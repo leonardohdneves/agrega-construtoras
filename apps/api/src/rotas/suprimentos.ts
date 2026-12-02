@@ -234,14 +234,18 @@ const esquemaSolicitacao = z.object({
 
 const esquemaItemServico = z.object({
   /** "servico" = composição do orçamento; "insumo" = fornecimento de insumo da planilha da obra, apropriado a um nó da EAP. */
-  natureza: z.enum(['servico', 'insumo']).default('servico'),
+  natureza: z.enum(['servico', 'insumo']).optional(),
   obraItemId: z.string().regex(UUID, 'Escolha o serviço ou o insumo da obra.'),
   eapNoId: uuidOpc,
   quantidade: positivo('A quantidade precisa ser maior que zero.'),
   observacao: texto(200),
 });
-/** Escopo do serviço: quem fornece material, mão de obra e equipamento (direciona a minuta do contrato). */
-export const ESCOPOS_SERVICO = ['mo', 'eq', 'mat', 'mat_mo', 'mat_mo_eq', 'mo_eq', 'mat_eq'] as const;
+/**
+ * Escopo do serviço (direciona a busca e a minuta do contrato): empreitada (serviços da obra, com fornecimento de material,
+ * global ou por preços unitários) ou fornecimento de insumos de mão de obra, material e equipamento, e combinações.
+ */
+export const ESCOPOS_SERVICO = ['empreitada', 'mo', 'eq', 'mat', 'mat_mo', 'mat_mo_eq', 'mo_eq', 'mat_eq'] as const;
+export const MODALIDADES_EMPREITADA = ['global', 'unitarios'] as const;
 const esquemaServico = z.object({
   // Identifica o corpo de serviço (P34: antes ficava fora do esquema e, sem ele, o corpo era lido como material).
   tipo: z.literal('servico').optional(),
@@ -250,9 +254,16 @@ const esquemaServico = z.object({
   necessidade: dataOpc,
   observacao: texto(500),
   planoContaId: z.string().regex(UUID, 'Escolha a categoria (plano de contas) do serviço.'),
-  escopo: z.enum(ESCOPOS_SERVICO, { message: 'Escolha o escopo do serviço (mão de obra, equipamento e/ou material).' }),
+  escopo: z.enum(ESCOPOS_SERVICO, { message: 'Escolha o escopo do serviço (empreitada, mão de obra, equipamento e/ou material).' }),
+  modalidade: z.enum(MODALIDADES_EMPREITADA).nullish(),
   itens: z.array(esquemaItemServico).min(1, 'Inclua pelo menos um serviço.').max(200, 'Até 200 itens por solicitação.'),
 });
+/** Empreitada exige a modalidade (global ou preços unitários); os outros escopos não têm modalidade. */
+function modalidadeDe(d: { escopo: (typeof ESCOPOS_SERVICO)[number]; modalidade?: (typeof MODALIDADES_EMPREITADA)[number] | null }) {
+  if (d.escopo !== 'empreitada') return null;
+  if (!d.modalidade) throw new ErroHttp(400, 'Escolha a modalidade da empreitada: global ou por preços unitários.');
+  return d.modalidade;
+}
 /** Corpo de serviço: tipo "servico", ou, sem tipo, os campos que só o serviço tem (categoria e escopo). */
 const ehServico = (corpo: unknown) => {
   const c = (corpo ?? {}) as { tipo?: unknown; planoContaId?: unknown; escopo?: unknown };
@@ -264,14 +275,15 @@ async function validarPlanoConta(c: Cliente, empresaId: string, id: string) {
 }
 
 /** Serviços (composições) e insumos escolhidos direto na obra; não geram necessidade de compra (entram no contrato). */
-/** Classes de insumo que cada escopo permite pedir (mão de obra abre só os serviços; material e locação abrem insumos). */
-const INSUMOS_DO_ESCOPO: Record<(typeof ESCOPOS_SERVICO)[number], ('material' | 'equipamento')[]> = {
-  mo: [],
+/** Classes de insumo que cada escopo permite pedir. Só a empreitada pede serviços (composições), e só ela. */
+const INSUMOS_DO_ESCOPO: Record<(typeof ESCOPOS_SERVICO)[number], ('material' | 'mao_obra' | 'equipamento')[]> = {
+  empreitada: [],
+  mo: ['mao_obra'],
   eq: ['equipamento'],
   mat: ['material'],
-  mat_mo: ['material'],
-  mat_mo_eq: ['material', 'equipamento'],
-  mo_eq: ['equipamento'],
+  mat_mo: ['material', 'mao_obra'],
+  mat_mo_eq: ['material', 'mao_obra', 'equipamento'],
+  mo_eq: ['mao_obra', 'equipamento'],
   mat_eq: ['material', 'equipamento'],
 };
 const ROTULO_CLASSE_INSUMO: Record<string, string> = { material: 'material', mao_obra: 'mão de obra', equipamento: 'equipamento (locação)' };
@@ -280,15 +292,21 @@ async function resolverServicos(c: Cliente, obraId: string, itens: z.infer<typeo
   const nivel = (await c.query('SELECT nivel_apropriacao FROM obras WHERE id = $1', [obraId])).rows[0].nivel_apropriacao as string;
   const saida: ItemResolvido[] = [];
   for (const [n, i] of itens.entries()) {
-    const tipoItem = i.natureza === 'insumo' ? 'insumo' : 'composicao';
+    // Sem natureza informada, o escopo decide: empreitada pede serviços; os demais, insumos.
+    const natureza = i.natureza ?? (escopo === 'empreitada' ? 'servico' : 'insumo');
+    const tipoItem = natureza === 'insumo' ? 'insumo' : 'composicao';
     const item = (
       await c.query(
         'SELECT id, codigo, descricao, unidade, grupo, (SELECT g.nome FROM insumo_grupos g WHERE g.id = grupo_insumo_id) AS grupo_empresa FROM obra_itens WHERE id = $1 AND obra_id = $2 AND tipo = $3',
         [i.obraItemId, obraId, tipoItem],
       )
     ).rows[0];
-    if (!item) throw new ErroHttp(400, `Item ${n + 1}: escolha ${i.natureza === 'insumo' ? 'um insumo cadastrado' : 'um serviço cadastrado'} nesta obra.`);
-    if (i.natureza === 'insumo') {
+    if (!item) throw new ErroHttp(400, `Item ${n + 1}: escolha ${natureza === 'insumo' ? 'um insumo cadastrado' : 'um serviço cadastrado'} nesta obra.`);
+    if (natureza === 'servico' && escopo !== 'empreitada')
+      throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): serviço só entra em solicitação de empreitada. Nos demais escopos, escolha insumos.`);
+    if (natureza === 'insumo' && escopo === 'empreitada')
+      throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): na empreitada, escolha os serviços da obra (o material já faz parte da empreitada).`);
+    if (natureza === 'insumo') {
       const classe = classeInsumoObra(item.grupo as string | null, item.grupo_empresa as string | null);
       if (!(INSUMOS_DO_ESCOPO[escopo] as string[]).includes(classe))
         throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): insumo de ${ROTULO_CLASSE_INSUMO[classe]} não cabe no escopo escolhido para esta solicitação.`);
@@ -338,6 +356,7 @@ async function detalharSolicitacao(c: Cliente, empresaId: string, id: string) {
     tipo: s.tipo as string,
     planoContaId: (s.plano_conta_id ?? null) as string | null,
     escopo: (s.escopo_servico ?? null) as string | null,
+    modalidade: (s.modalidade_empreitada ?? null) as 'global' | 'unitarios' | null,
     centroCustoId: s.centro_custo_id,
     centroCusto: s.centro_custo,
     observacao: s.observacao,
@@ -800,6 +819,19 @@ export async function atualizarStatusRecebimento(c: Cliente, pedidoId: string) {
 /** Pareia itens da nota com itens do pedido: mesmo insumo, senão descrição parecida. */
 type MapaCotacao = Awaited<ReturnType<typeof detalharCotacao>>;
 
+/**
+ * Objeto do contrato gerado: com escopo, os itens contratados (até três, e quantos mais houver), para a minuta ler
+ * "os serviços de <itens>"; sem escopo (solicitação antiga), o rótulo geral. Sempre com o número da solicitação.
+ */
+function objetoContrato(sol: { numero: number; escopo_servico: string | null }, itens: { descricao: string }[], rotulo: string): string {
+  const numero = `solicitação nº ${String(sol.numero).padStart(4, '0')}`;
+  if (!sol.escopo_servico || itens.length === 0) return `${rotulo} da ${numero}`;
+  const nomes = itens.slice(0, 3).map((i) => i.descricao);
+  const resto = itens.length - nomes.length;
+  const lista = resto > 0 ? `${nomes.join(', ')} e mais ${resto} ${resto === 1 ? 'item' : 'itens'}` : nomes.length > 1 ? `${nomes.slice(0, -1).join(', ')} e ${nomes[nomes.length - 1]}` : nomes[0];
+  return `${lista} (${numero})`.slice(0, 300);
+}
+
 /** Serviço concluído: cria um contrato em rascunho por fornecedor vencedor, com os serviços dele (vai para aprovação em Contratos). */
 async function gerarContratosDoServico(
   c: Cliente,
@@ -807,7 +839,7 @@ async function gerarContratosDoServico(
   usuarioId: string,
   mapa: MapaCotacao,
   escolhidos: MapaCotacao['itens'],
-  sol: { numero: number; plano_conta_id: string | null; obra_id: string | null; centro_custo_id: string | null },
+  sol: { numero: number; plano_conta_id: string | null; obra_id: string | null; centro_custo_id: string | null; escopo_servico: string | null; modalidade_empreitada: string | null },
 ): Promise<{ id: string; numero: number }[]> {
   if (!sol.plano_conta_id) throw new ErroHttp(400, 'Esta solicitação de serviço está sem categoria (plano de contas). Refaça a solicitação.');
   const criados: { id: string; numero: number }[] = [];
@@ -815,13 +847,17 @@ async function gerarContratosDoServico(
     const itens = escolhidos.filter((i) => i.vencedorId === f.id);
     for (const i of itens) if (!i.obraItemId) throw new ErroHttp(400, `${i.descricao}: item sem vínculo com a obra. Refaça a solicitação.`);
     const tipos = (await c.query('SELECT DISTINCT tipo FROM obra_itens WHERE id = ANY($1::uuid[])', [itens.map((i) => i.obraItemId)])).rows.map((x) => x.tipo as string);
-    const rotuloObjeto = tipos.length === 1 && tipos[0] === 'insumo' ? 'Fornecimento de insumos' : tipos.includes('insumo') ? 'Serviços e fornecimento de insumos' : 'Serviços';
+    const rotuloObjeto =
+      tipos.length === 1 && tipos[0] === 'insumo' ? 'Fornecimento de insumos' : tipos.includes('insumo') ? 'Serviços e fornecimento de insumos' : 'Serviços';
+    // Empreitada global: contrato de valor global (a planilha cotada vai como Anexo I de referência); os demais, por itens.
+    const global = sol.escopo_servico === 'empreitada' && sol.modalidade_empreitada === 'global';
+    const valorGlobal = global ? itens.reduce((t, i) => t + Math.round(i.quantidade * centPreco(i.ofertas.find((o) => o.cotacaoFornecedorId === f.id)!.precoUnitario)), 0) : null;
     const numero = await proximoNumero(c, 'contratos', empresaId);
     const ct = (
       await c.query(
-        `INSERT INTO contratos (empresa_id, numero, fornecedor_id, objeto, tipo, inicio, plano_conta_id, centro_custo_id, status, criado_por_id, obra_id, solicitacao_id, cotacao_id)
-         VALUES ($1, $2, $3, $4, 'itens', $5, $6, $7, 'rascunho', $8, $9, $10, $11) RETURNING id`,
-        [empresaId, numero, f.fornecedorId, `${rotuloObjeto} da solicitação nº ${String(sol.numero).padStart(4, '0')}`, hojeBrasil(), sol.plano_conta_id, sol.centro_custo_id, usuarioId, sol.obra_id, mapa.solicitacaoId, mapa.id],
+        `INSERT INTO contratos (empresa_id, numero, fornecedor_id, objeto, tipo, inicio, plano_conta_id, centro_custo_id, status, criado_por_id, obra_id, solicitacao_id, cotacao_id, valor_global_centavos, escopo, modalidade_empreitada)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'rascunho', $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
+        [empresaId, numero, f.fornecedorId, objetoContrato(sol, itens, rotuloObjeto), global ? 'global' : 'itens', hojeBrasil(), sol.plano_conta_id, sol.centro_custo_id, usuarioId, sol.obra_id, mapa.solicitacaoId, mapa.id, valorGlobal, sol.escopo_servico, sol.modalidade_empreitada],
       )
     ).rows[0];
     let ordem = 0;
@@ -1352,13 +1388,14 @@ export function rotasSuprimentos(banco: Banco) {
           const obra = (await c.query('SELECT id, centro_custo_id FROM obras WHERE id = $1 AND empresa_id = $2 AND ativo', [ds.obraId, empresaId])).rows[0];
           if (!obra) throw new ErroHttp(400, 'Obra não encontrada.');
           await validarPlanoConta(c, empresaId, ds.planoContaId);
+          const modalidade = modalidadeDe(ds);
           const itens = await resolverServicos(c, ds.obraId, ds.itens, ds.escopo);
           const numero = await proximoNumero(c, 'solicitacoes_compra', empresaId);
           const s = (
             await c.query(
-              `INSERT INTO solicitacoes_compra (empresa_id, numero, data, necessidade, obra_id, centro_custo_id, observacao, solicitante_id, tipo, plano_conta_id, escopo_servico)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'servico', $9, $10) RETURNING id`,
-              [empresaId, numero, ds.data ?? hojeBrasil(), ds.necessidade, ds.obraId, obra.centro_custo_id, ds.observacao, u.id, ds.planoContaId, ds.escopo],
+              `INSERT INTO solicitacoes_compra (empresa_id, numero, data, necessidade, obra_id, centro_custo_id, observacao, solicitante_id, tipo, plano_conta_id, escopo_servico, modalidade_empreitada)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'servico', $9, $10, $11) RETURNING id`,
+              [empresaId, numero, ds.data ?? hojeBrasil(), ds.necessidade, ds.obraId, obra.centro_custo_id, ds.observacao, u.id, ds.planoContaId, ds.escopo, modalidade],
             )
           ).rows[0];
           await gravarItensSolicitacao(c, empresaId, s.id, itens);
@@ -1407,7 +1444,8 @@ export function rotasSuprimentos(banco: Banco) {
         if (servico) {
           const planoId = (d as z.infer<typeof esquemaServico>).planoContaId;
           await validarPlanoConta(c, empresaId, planoId);
-          await c.query('UPDATE solicitacoes_compra SET plano_conta_id = $2, escopo_servico = $3 WHERE id = $1', [atual.id, planoId, (d as z.infer<typeof esquemaServico>).escopo]);
+          const ds = d as z.infer<typeof esquemaServico>;
+          await c.query('UPDATE solicitacoes_compra SET plano_conta_id = $2, escopo_servico = $3, modalidade_empreitada = $4 WHERE id = $1', [atual.id, planoId, ds.escopo, modalidadeDe(ds)]);
         }
         await c.query(
           'UPDATE solicitacoes_compra SET obra_id = $2, centro_custo_id = $3, data = coalesce($4, data), necessidade = $5, observacao = $6, atualizado_em = now() WHERE id = $1',
@@ -1862,7 +1900,7 @@ export function rotasSuprimentos(banco: Banco) {
           ? (await c.query('SELECT centro_custo_id, necessidade FROM solicitacoes_compra WHERE id = $1', [mapa.solicitacaoId])).rows[0]
           : null;
         const criados: { id: string; numero: number }[] = [];
-        const solServico = mapa.solicitacaoId ? (await c.query('SELECT tipo, numero, plano_conta_id, obra_id, centro_custo_id FROM solicitacoes_compra WHERE id = $1', [mapa.solicitacaoId])).rows[0] : null;
+        const solServico = mapa.solicitacaoId ? (await c.query('SELECT tipo, numero, plano_conta_id, obra_id, centro_custo_id, escopo_servico, modalidade_empreitada FROM solicitacoes_compra WHERE id = $1', [mapa.solicitacaoId])).rows[0] : null;
         const ehServicoCotacao = solServico?.tipo === 'servico';
         const obraNoNivelObra = solServico?.obra_id
           ? (await c.query('SELECT nivel_apropriacao FROM obras WHERE id = $1', [solServico.obra_id])).rows[0]?.nivel_apropriacao === 'obra'

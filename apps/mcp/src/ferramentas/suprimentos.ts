@@ -8,7 +8,7 @@ const uuid = (descricao: string) => z.string().uuid().describe(descricao);
 const dia = (descricao: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe(descricao);
 
 const FORMAS_PAGAMENTO = ['pix', 'boleto', 'transferencia', 'cartao', 'dinheiro', 'cheque', 'debito_automatico', 'permuta'] as const;
-const ESCOPOS_SERVICO = ['mo', 'eq', 'mat', 'mat_mo', 'mat_mo_eq', 'mo_eq', 'mat_eq'] as const;
+const ESCOPOS_SERVICO = ['empreitada', 'mo', 'eq', 'mat', 'mat_mo', 'mat_mo_eq', 'mo_eq', 'mat_eq'] as const;
 
 // ---------------------------------------------------------------- esquemas compartilhados
 
@@ -45,9 +45,11 @@ function montarItensMaterial(itens: z.infer<typeof itemSolicitacaoMaterial>[]) {
 }
 
 const itemSolicitacaoServico = z.object({
-  obraItemId: uuid('Id do serviço na planilha da obra (item do tipo composição, módulo Engenharia).'),
+  obraItemId: uuid(
+    'Id do item na planilha da obra (módulo Engenharia). Na empreitada, um serviço (composição); nos demais escopos, um insumo da classe do escopo (mão de obra, material ou equipamento).',
+  ),
   eapNoId: uuid('Id do nó da EAP da obra, no nível de apropriação da obra (etapa, subetapa ou tarefa). Omita apenas se a obra apropria no nível "obra".').optional(),
-  quantidade: z.number().positive().describe('Quantidade do serviço, maior que zero, na unidade do serviço na planilha.'),
+  quantidade: z.number().positive().describe('Quantidade, maior que zero, na unidade do item na planilha.'),
   observacao: z.string().max(200).describe('Observação do item (até 200 caracteres).').optional(),
 });
 
@@ -62,7 +64,13 @@ const camposServico = {
   planoContaId: uuid('Id da categoria do plano de contas do serviço (módulo Financeiro, plano de contas).'),
   escopo: z
     .enum(ESCOPOS_SERVICO)
-    .describe('O que o prestador fornece: mo = mão de obra, eq = equipamento, mat = material, e as combinações mat_mo, mat_mo_eq, mo_eq, mat_eq.'),
+    .describe(
+      'Escopo: empreitada = serviços da obra (composições) com fornecimento de material, exige `modalidade`; mo = insumos de mão de obra; eq = locação de equipamento; mat = material; e as combinações mat_mo, mat_mo_eq, mo_eq, mat_eq (insumos das classes correspondentes).',
+    ),
+  modalidade: z
+    .enum(['global', 'unitarios'])
+    .describe('Só na empreitada: global (contrato de preço global, planilha como Anexo I) ou unitarios (contrato por preços unitários).')
+    .optional(),
 };
 
 const retencoesPercentuais = z
@@ -242,7 +250,7 @@ export const ferramentasSuprimentos = colecao(
   ferramenta({
     name: 'criar_solicitacao_servico',
     description:
-      'Cria uma solicitação de SERVIÇO (empreitada) para uma obra, com status "aberta". Os itens são serviços (composições) da planilha da obra, apropriados a um nó da EAP no nível de apropriação da obra. Exige a categoria do plano de contas e o escopo (quem fornece mão de obra, material e equipamento). Depois de finalizada e cotada, a conclusão da cotação gera contratos em rascunho, não pedidos. Devolve a solicitação completa.',
+      'Cria uma solicitação de SERVIÇO para uma obra, com status "aberta". O escopo define os itens: na empreitada (com modalidade global ou por preços unitários), serviços (composições) da planilha da obra; nos demais escopos, insumos da planilha da classe do escopo (mão de obra, material, equipamento). Os itens são apropriados a um nó da EAP no nível de apropriação da obra. Exige a categoria do plano de contas e o escopo. Depois de finalizada e cotada, a conclusão da cotação gera contratos em rascunho, não pedidos. Devolve a solicitação completa.',
     inputSchema: z.object({
       ...camposSolicitacao,
       ...camposServico,
@@ -269,7 +277,7 @@ export const ferramentasSuprimentos = colecao(
   ferramenta({
     name: 'atualizar_solicitacao_servico',
     description:
-      'Altera uma solicitação de SERVIÇO. Só funciona com status "aberta"; se já foi finalizada, use antes `reabrir_solicitacao_compra`. Substitui o registro inteiro: envie obra, categoria, escopo e a lista completa de serviços; `necessidade` e `observacao` omitidas são apagadas. Devolve a solicitação atualizada.',
+      'Altera uma solicitação de SERVIÇO. Só funciona com status "aberta"; se já foi finalizada, use antes `reabrir_solicitacao_compra`. Substitui o registro inteiro: envie obra, categoria, escopo (e modalidade, na empreitada) e a lista completa de itens; `necessidade` e `observacao` omitidas são apagadas. Devolve a solicitação atualizada.',
     inputSchema: z.object({
       id: uuid('Id da solicitação de serviço (de `listar_solicitacoes_compra` com tipo servico).'),
       ...camposSolicitacao,

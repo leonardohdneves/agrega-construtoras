@@ -152,6 +152,9 @@ async function detalharContrato(c: Cliente, empresaId: string, id: string, usuar
     },
     objeto: k.objeto as string,
     tipo: k.tipo as 'itens' | 'global',
+    /** Escopo e modalidade de empreitada vindos da solicitação de serviço (definem as cláusulas da minuta). */
+    escopo: (k.escopo ?? null) as string | null,
+    modalidade: (k.modalidade_empreitada ?? null) as 'global' | 'unitarios' | null,
     dataAssinatura: k.data_assinatura as string | null,
     inicio: k.inicio as string,
     fim: k.fim as string | null,
