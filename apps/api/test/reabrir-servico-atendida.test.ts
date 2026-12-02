@@ -55,10 +55,22 @@ test('reabrir solicitação de serviço atendida: volta para aberta e cancela co
   assert.equal((await ctx.pedir('dono', 'POST', `/api/sup/solicitacoes/${sol}/reabrir-atendida`)).status, 409, 'já está aberta');
 });
 
-test('reabrir solicitação de serviço atendida: recusa contrato vigente ou com medição', { skip: semBanco }, async () => {
+test('reabrir solicitação de serviço atendida: contrato aprovado pelo dono (vigente) pode ser reaberto', { skip: semBanco }, async () => {
   const { sol, k } = await atendida('vigente');
   const r = await ctx.pedir('gestor', 'POST', `/api/sup/solicitacoes/${sol}/reabrir-atendida`);
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  assert.equal(r.corpo.solicitacao.status, 'aberta');
+  assert.equal((await ctx.banco.query('SELECT status FROM contratos WHERE id = $1', [k])).rows[0].status, 'cancelado');
+});
+
+test('reabrir solicitação de serviço atendida: recusa contrato com medição aprovada', { skip: semBanco }, async () => {
+  const { sol, k } = await atendida('vigente');
+  await ctx.banco.query(
+    `INSERT INTO medicoes (empresa_id, numero, contrato_id, sequencia, periodo_inicio, periodo_fim, data, valor_centavos, status, criado_por_id)
+     VALUES ($1, $2, $3, 1, current_date, current_date, current_date, 100000, 'aprovada', $4)`,
+    [ctx.empresas.a, ++numero, k, ctx.usuarios.a.comprador.id],
+  );
+  const r = await ctx.pedir('gestor', 'POST', `/api/sup/solicitacoes/${sol}/reabrir-atendida`);
   assert.equal(r.status, 409);
-  assert.match(r.corpo.mensagem ?? r.corpo.erro ?? JSON.stringify(r.corpo), /em uso/);
   assert.equal((await ctx.banco.query('SELECT status FROM contratos WHERE id = $1', [k])).rows[0].status, 'vigente', 'nada foi cancelado');
 });

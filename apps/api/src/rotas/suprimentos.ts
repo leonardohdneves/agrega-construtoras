@@ -1432,9 +1432,12 @@ export function rotasSuprimentos(banco: Banco) {
 
         const cotacoes = (await c.query("SELECT id, numero FROM cotacoes WHERE solicitacao_id = $1 AND status = 'concluida'", [s.id])).rows;
         const contratos = (await c.query("SELECT id, numero, status FROM contratos WHERE solicitacao_id = $1 AND status <> 'cancelado'", [s.id])).rows;
+        // Contrato aprovado pelo dono (vigente) pode ser reaberto, desde que não tenha medição nem pagamento em andamento.
         for (const k of contratos) {
-          if (k.status === 'vigente' || k.status === 'encerrado' || (await c.query("SELECT 1 FROM medicoes WHERE contrato_id = $1 AND status <> 'cancelada'", [k.id])).rowCount)
-            throw new ErroHttp(409, `Contrato nº ${k.numero} já está em uso (vigente ou com medição); não dá para reabrir a solicitação.`);
+          const medicao = (await c.query("SELECT 1 FROM medicoes WHERE contrato_id = $1 AND status IN ('rascunho', 'aguardando_aprovacao', 'aprovada') LIMIT 1", [k.id])).rowCount;
+          const pagamento = (await c.query("SELECT 1 FROM autorizacoes_pagamento WHERE contrato_id = $1 AND status IN ('aguardando_aprovacao', 'aprovada') LIMIT 1", [k.id])).rowCount;
+          if (k.status === 'encerrado' || medicao || pagamento)
+            throw new ErroHttp(409, `Contrato nº ${k.numero} já tem medição ou pagamento em andamento; cancele-os antes de reabrir a solicitação.`);
         }
         const pedidos = (await c.query("SELECT id, numero FROM pedidos_compra WHERE solicitacao_id = $1 AND status <> 'cancelado'", [s.id])).rows;
         for (const p of pedidos) {
