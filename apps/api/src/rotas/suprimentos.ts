@@ -232,7 +232,9 @@ const esquemaSolicitacao = z.object({
 // ---------------------------------------------------------------- solicitação de serviço
 
 const esquemaItemServico = z.object({
-  obraItemId: z.string().regex(UUID, 'Escolha o serviço da obra.'),
+  /** "servico" = composição do orçamento; "insumo" = fornecimento de insumo da planilha da obra, apropriado a um nó da EAP. */
+  natureza: z.enum(['servico', 'insumo']).default('servico'),
+  obraItemId: z.string().regex(UUID, 'Escolha o serviço ou o insumo da obra.'),
   eapNoId: uuidOpc,
   quantidade: positivo('A quantidade precisa ser maior que zero.'),
   observacao: texto(200),
@@ -260,13 +262,14 @@ async function validarPlanoConta(c: Cliente, empresaId: string, id: string) {
   if (!(await c.query('SELECT 1 FROM plano_contas WHERE id = $1 AND empresa_id = $2', [id, empresaId])).rowCount) throw new ErroHttp(400, 'Categoria (plano de contas) não encontrada.');
 }
 
-/** Serviços (composições) escolhidos direto na obra; não geram necessidade de compra. */
+/** Serviços (composições) e insumos escolhidos direto na obra; não geram necessidade de compra (entram no contrato). */
 async function resolverServicos(c: Cliente, obraId: string, itens: z.infer<typeof esquemaItemServico>[]): Promise<ItemResolvido[]> {
   const nivel = (await c.query('SELECT nivel_apropriacao FROM obras WHERE id = $1', [obraId])).rows[0].nivel_apropriacao as string;
   const saida: ItemResolvido[] = [];
   for (const [n, i] of itens.entries()) {
-    const item = (await c.query("SELECT id, codigo, descricao, unidade FROM obra_itens WHERE id = $1 AND obra_id = $2 AND tipo = 'composicao'", [i.obraItemId, obraId])).rows[0];
-    if (!item) throw new ErroHttp(400, `Item ${n + 1}: escolha um serviço cadastrado nesta obra.`);
+    const tipoItem = i.natureza === 'insumo' ? 'insumo' : 'composicao';
+    const item = (await c.query('SELECT id, codigo, descricao, unidade FROM obra_itens WHERE id = $1 AND obra_id = $2 AND tipo = $3', [i.obraItemId, obraId, tipoItem])).rows[0];
+    if (!item) throw new ErroHttp(400, `Item ${n + 1}: escolha ${i.natureza === 'insumo' ? 'um insumo cadastrado' : 'um serviço cadastrado'} nesta obra.`);
     if (nivel === 'obra') {
       if (i.eapNoId) throw new ErroHttp(400, `Item ${n + 1}: esta obra apropria no nível da obra, sem nó da EAP.`);
     } else {
@@ -296,7 +299,7 @@ async function detalharSolicitacao(c: Cliente, empresaId: string, id: string) {
   if (!s) throw naoEncontrado('Solicitação');
   const itens = (
     await c.query(
-      `SELECT si.*, en.codigo AS eap_codigo, en.descricao AS eap_descricao, oi.codigo AS item_codigo
+      `SELECT si.*, en.codigo AS eap_codigo, en.descricao AS eap_descricao, oi.codigo AS item_codigo, oi.tipo AS item_tipo
          FROM solicitacoes_itens si LEFT JOIN eap_nos en ON en.id = si.eap_no_id LEFT JOIN obra_itens oi ON oi.id = si.obra_item_id
         WHERE si.solicitacao_id = $1 ORDER BY en.codigo, si.descricao`,
       [id],
@@ -324,6 +327,7 @@ async function detalharSolicitacao(c: Cliente, empresaId: string, id: string) {
       id: i.id as string,
       necessidadeId: i.necessidade_id as string | null,
       obraItemId: i.obra_item_id as string | null,
+      natureza: (i.item_tipo === 'insumo' ? 'insumo' : 'servico') as 'servico' | 'insumo',
       eapNoId: i.eap_no_id as string | null,
       eapCodigo: i.eap_codigo as string | null,
       eapDescricao: i.eap_descricao as string | null,
@@ -786,13 +790,15 @@ async function gerarContratosDoServico(
   const criados: { id: string; numero: number }[] = [];
   for (const f of mapa.fornecedores.filter((x) => escolhidos.some((i) => i.vencedorId === x.id))) {
     const itens = escolhidos.filter((i) => i.vencedorId === f.id);
-    for (const i of itens) if (!i.obraItemId) throw new ErroHttp(400, `${i.descricao}: serviço sem vínculo com a obra. Refaça a solicitação.`);
+    for (const i of itens) if (!i.obraItemId) throw new ErroHttp(400, `${i.descricao}: item sem vínculo com a obra. Refaça a solicitação.`);
+    const tipos = (await c.query('SELECT DISTINCT tipo FROM obra_itens WHERE id = ANY($1::uuid[])', [itens.map((i) => i.obraItemId)])).rows.map((x) => x.tipo as string);
+    const rotuloObjeto = tipos.length === 1 && tipos[0] === 'insumo' ? 'Fornecimento de insumos' : tipos.includes('insumo') ? 'Serviços e fornecimento de insumos' : 'Serviços';
     const numero = await proximoNumero(c, 'contratos', empresaId);
     const ct = (
       await c.query(
         `INSERT INTO contratos (empresa_id, numero, fornecedor_id, objeto, tipo, inicio, plano_conta_id, centro_custo_id, status, criado_por_id, obra_id, solicitacao_id, cotacao_id)
          VALUES ($1, $2, $3, $4, 'itens', $5, $6, $7, 'rascunho', $8, $9, $10, $11) RETURNING id`,
-        [empresaId, numero, f.fornecedorId, `Serviços da solicitação nº ${String(sol.numero).padStart(4, '0')}`, hojeBrasil(), sol.plano_conta_id, sol.centro_custo_id, usuarioId, sol.obra_id, mapa.solicitacaoId, mapa.id],
+        [empresaId, numero, f.fornecedorId, `${rotuloObjeto} da solicitação nº ${String(sol.numero).padStart(4, '0')}`, hojeBrasil(), sol.plano_conta_id, sol.centro_custo_id, usuarioId, sol.obra_id, mapa.solicitacaoId, mapa.id],
       )
     ).rows[0];
     let ordem = 0;

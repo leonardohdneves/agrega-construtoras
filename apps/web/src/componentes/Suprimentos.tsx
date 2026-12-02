@@ -13,6 +13,8 @@ export type ObraRef = { id: string; codigo: string; nome: string };
 export type ItemSolicitacao = ItemEap & {
   codigo?: string | null;
   id: string; necessidadeId: string | null; obraItemId: string | null; descricao: string; unidade: string; quantidade: number; observacao: string | null;
+  /** Na solicitação de serviço: serviço (composição) ou fornecimento de insumo. */
+  natureza?: 'servico' | 'insumo';
 };
 export type TipoSolicitacao = 'insumo' | 'servico';
 /** Escopo do serviço: o que a contratada fornece (direciona a minuta do contrato). */
