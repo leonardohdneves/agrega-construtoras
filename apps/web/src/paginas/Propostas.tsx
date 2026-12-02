@@ -952,13 +952,13 @@ export function PropostaDetalhe() {
           {q.observacoes && (
             <>
               <h3 style={{ fontSize: 14, margin: '16px 0 6px' }}>Observações</h3>
-              <p style={{ whiteSpace: 'pre-wrap' }}>{q.observacoes}</p>
+              <Paragrafos texto={q.observacoes} />
             </>
           )}
           {p.condicoes && (
             <>
               <h3 style={{ fontSize: 14, margin: '16px 0 6px' }}>Condições</h3>
-              <p style={{ whiteSpace: 'pre-wrap' }}>{p.condicoes}</p>
+              <Paragrafos texto={p.condicoes} />
             </>
           )}
         </div>
@@ -1002,9 +1002,13 @@ const dataEmissao = (iso: string) => new Date(iso).toLocaleDateString('pt-BR');
 /** Texto digitado livremente: cada linha vira um parágrafo, para a página poder quebrar entre eles. */
 const Paragrafos = ({ texto }: { texto: string }) => (
   <>
-    {texto.split('\n').map((l) => l.trim()).filter(Boolean).map((l, i) => <p key={i}>{l}</p>)}
+    {texto.split('\n').map((l) => l.trim()).filter(Boolean).map((l, i) => <p key={i}>{comNegrito(l)}</p>)}
   </>
 );
+/** Trechos entre ** ** (como o texto vem de assistentes de escrita) viram negrito, sem deixar os asteriscos na página. */
+function comNegrito(linha: string) {
+  return linha.split(/\*\*(.+?)\*\*/g).map((t, i) => (i % 2 ? <strong key={i}>{t}</strong> : t));
+}
 
 /** Texto padrão de proposta técnica para laudos, pronto para impressão com linhas de assinatura. */
 function LaudoImpressao({ p, nomeEmpresa }: { p: Detalhe; nomeEmpresa: string }) {
@@ -1109,15 +1113,29 @@ function LaudoImpressao({ p, nomeEmpresa }: { p: Detalhe; nomeEmpresa: string })
 
       </section>
 
+      {q.observacoes?.trim() && (
+        <section className="card">
+        {secao('7. Observações')}
+        <Paragrafos texto={q.observacoes} />
+        </section>
+      )}
+
+      {p.condicoes?.trim() && (
+        <section className="card">
+        {secao(`${q.observacoes?.trim() ? 8 : 7}. Condições gerais`)}
+        <Paragrafos texto={p.condicoes} />
+        </section>
+      )}
+
       <section className="card">
-      {secao('7. Aceite')}
-      <p>7.1. A aceitação desta proposta, por escrito ou pelo pagamento da primeira parcela, implica a concordância com todas as condições acima.</p>
-      <p>7.2. Após a aceitação, será gerado o contrato de prestação de serviços, que prevalecerá sobre esta proposta.</p>
+      {secao(`${7 + (q.observacoes?.trim() ? 1 : 0) + (p.condicoes?.trim() ? 1 : 0)}. Aceite`)}
+      <p>A aceitação desta proposta, por escrito ou pelo pagamento da primeira parcela, implica a concordância com todas as condições acima.</p>
+      <p>Após a aceitação, será gerado o contrato de prestação de serviços, que prevalecerá sobre esta proposta.</p>
 
       </section>
 
       <section className="card">
-      {secao('8. Foro')}
+      {secao(`${8 + (q.observacoes?.trim() ? 1 : 0) + (p.condicoes?.trim() ? 1 : 0)}. Foro`)}
       <p>Fica eleito o foro da comarca de {preenchido('cidadeForo', 200)} para dirimir eventuais questões decorrentes desta proposta.</p>
 
       </section>
