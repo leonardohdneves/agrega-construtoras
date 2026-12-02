@@ -26,6 +26,7 @@ import { mesCurto } from '../componentes/Periodo';
 import { MinhaEscala } from './ProdMotoristas';
 import { InicioLaboratorio } from './Qualidade';
 import { CardAprovacoes } from './SupAprovacoes';
+import { CardAutorizacoes } from '../componentes/CardAutorizacoes';
 import { CardCotar } from '../componentes/CardCotar';
 import { PainelEngenheiro } from '../componentes/PainelEngenheiro';
 import { lerEscolha } from '../componentes/EscolhaTipo';
@@ -617,6 +618,7 @@ function PainelGestao() {
       </div>}
       {d.erro && <div className="alerta alerta-erro" role="alert">{d.erro}</div>}
       {aba === 'geral' && (dono || usuario?.perfil === 'gestor' || usuario?.administrador) && temModulo(usuario, 'gerencial') && <CardAprovacoes />}
+      {aba === 'geral' && (dono || usuario?.perfil === 'gestor' || usuario?.administrador) && temModulo(usuario, 'suprimentos') && <CardAutorizacoes />}
       {aba === 'geral' && <AbaGeral d={d} />}
       {aba === 'frota' && <AbaFrota d={d} />}
       {aba === 'financeiro' && <AbaFinanceiro d={d} />}
@@ -640,6 +642,7 @@ function AbaObras() {
       {p && p.obras.length > 0 && <PainelObraBI obras={p.obras} />}
       <h2 style={{ marginTop: 24 }}>Todas as obras</h2>
       {(usuario?.perfil === 'dono' || usuario?.perfil === 'gestor' || usuario?.administrador) && temModulo(usuario, 'gerencial') && <CardAprovacoes />}
+      {(usuario?.perfil === 'dono' || usuario?.perfil === 'gestor' || usuario?.administrador) && temModulo(usuario, 'suprimentos') && <CardAutorizacoes />}
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {!p && !erro && carregando}
       {p && r && (
