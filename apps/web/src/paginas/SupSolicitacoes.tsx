@@ -19,6 +19,9 @@ import {
   useCadastrosCompra,
   ESCOPOS_SERVICO,
   fornecedorAtendeEscopo,
+  tiposDoEscopo,
+  ROTULO_TIPO_ITEM,
+  type TipoItemServico,
   type EscopoServico,
   type Solicitacao,
   type SolicitacaoResumo,
@@ -566,7 +569,7 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
 }
 
 // ---------- Formulário de serviços: composições cadastradas na obra ----------
-type ComposicaoPlanilha = { id: string; codigo: string; descricao: string; unidade: string };
+type ComposicaoPlanilha = { id: string; codigo: string; descricao: string; unidade: string; classe?: 'material' | 'mao_obra' | 'equipamento' | null };
 type LinhaOrcamento = { id: string; obraItemId: string; eapNoId: string | null; codigo: string; descricao: string; unidade: string; eapCodigo: string | null; eapCaminho: string | null };
 type OpcaoServico = { id: string; rotulo: string; busca: string; detalhe?: string; obraItemId: string; eapNoId: string | null };
 /** Uma opção por nó da EAP em que o serviço está no orçamento (com o código do nó); serviço fora do orçamento por nó segue sem nó. */
@@ -614,8 +617,13 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
   });
   const [composicoes, setComposicoes] = useState<ComposicaoPlanilha[] | null>(null);
   // O que se inclui: serviço (composição do orçamento) ou fornecimento de insumo (insumo da planilha, apropriado a um nó da EAP).
-  const [natureza, setNatureza] = useState<'servico' | 'insumo'>('servico');
+  const [tipoEscolhido, setTipoEscolhido] = useState<TipoItemServico | ''>('');
   const [insumosObra, setInsumosObra] = useState<ComposicaoPlanilha[]>([]);
+  // O escopo define o que se pode incluir: mão de obra abre os serviços; material e locação abrem os insumos da classe.
+  const tiposPermitidos = tiposDoEscopo(f.escopo);
+  const tipoItem: TipoItemServico | '' = tiposPermitidos.includes(tipoEscolhido as TipoItemServico) ? (tipoEscolhido as TipoItemServico) : (tiposPermitidos[0] ?? '');
+  const natureza: 'servico' | 'insumo' = tipoItem === 'servico' ? 'servico' : 'insumo';
+  const insumosDoTipo = insumosObra.filter((i) => i.classe === tipoItem);
   const [linhas, setLinhas] = useState<LinhaOrcamento[]>([]);
   const [saldo, setSaldo] = useState<SaldoServico | null>(null);
   const [nos, setNos] = useState<NoEapLista[]>([]);
@@ -689,13 +697,13 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
     setF({ ...f, obraId });
     setNovos([]);
     setAdd({ obraItemId: '', eapNoId: '', quantidade: '' });
-    setNatureza('servico');
+    setTipoEscolhido('');
   }
 
   function incluirNovo() {
     setErro('');
     const ehInsumo = natureza === 'insumo';
-    const servico = (ehInsumo ? insumosObra : composicoes)?.find((x) => x.id === add.obraItemId);
+    const servico = (ehInsumo ? insumosDoTipo : composicoes)?.find((x) => x.id === add.obraItemId);
     if (!servico) return setErro(ehInsumo ? 'Escolha o insumo cadastrado na obra.' : 'Escolha o serviço cadastrado na obra.');
     if (nivel !== 'obra' && !add.eapNoId) return setErro(`Escolha o nó da EAP (${(ROTULO_NIVEL as Record<string, string>)[nivel] ?? nivel}).`);
     const q = lerNumero(add.quantidade);
@@ -772,7 +780,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         </div>
         <div className="campo">
           <label htmlFor="serv-escopo">Escopo do serviço</label>
-          <select id="serv-escopo" value={f.escopo} onChange={(e) => setF({ ...f, escopo: e.target.value as EscopoServico | '' })}>
+          <select id="serv-escopo" value={f.escopo} onChange={(e) => { setF({ ...f, escopo: e.target.value as EscopoServico | '' }); setAdd({ obraItemId: '', eapNoId: '', quantidade: '' }); setSaldo(null); }}>
             <option value="">Escolha…</option>
             {ESCOPOS_SERVICO.map((e) => <option key={e.valor} value={e.valor}>{e.rotulo}</option>)}
           </select>
@@ -780,33 +788,35 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       </div>
 
       <h2 style={{ borderTop: '1px solid var(--border)', paddingTop: 16, marginBottom: 0 }}>Itens da solicitação</h2>
-      {!f.obraId && <p className="muted small" style={{ margin: '0 0 8px' }}>Escolha a obra, no alto do formulário, para ver os serviços e insumos cadastrados nela.</p>}
+      {(!f.obraId || !f.escopo) && <p className="muted small" style={{ margin: '0 0 8px' }}>Escolha a obra e o escopo, no alto do formulário: o escopo define se você inclui serviços (mão de obra), material ou locação de equipamento.</p>}
       {f.obraId && composicoes === null && <p className="muted small">Carregando serviços…</p>}
-      {f.obraId && composicoes !== null && (
+      {f.obraId && f.escopo && composicoes !== null && (
         <>
-          <div className="campo">
-            <label htmlFor="serv-natureza">O que incluir</label>
-            <select
-              id="serv-natureza"
-              value={natureza}
-              onChange={(e) => {
-                setNatureza(e.target.value as 'servico' | 'insumo');
-                setAdd({ obraItemId: '', eapNoId: '', quantidade: '' });
-                setSaldo(null);
-              }}
-            >
-              <option value="servico">Serviço</option>
-              <option value="insumo">Fornecimento de insumo</option>
-            </select>
-          </div>
-          {natureza === 'servico' && composicoes.length === 0 && <p className="small muted">Esta obra ainda não tem serviços cadastrados no orçamento.</p>}
-          {natureza === 'insumo' && insumosObra.length === 0 && <p className="small muted">Esta obra ainda não tem insumos cadastrados na planilha.</p>}
+          {tiposPermitidos.length > 1 && (
+            <div className="campo">
+              <label htmlFor="serv-tipo">O que incluir agora</label>
+              <select
+                id="serv-tipo"
+                value={tipoItem}
+                onChange={(e) => {
+                  setTipoEscolhido(e.target.value as TipoItemServico);
+                  setAdd({ obraItemId: '', eapNoId: '', quantidade: '' });
+                  setSaldo(null);
+                }}
+              >
+                {tiposPermitidos.map((t) => <option key={t} value={t}>{ROTULO_TIPO_ITEM[t]}</option>)}
+              </select>
+              <span className="ajuda">O escopo escolhido permite mais de um tipo de item.</span>
+            </div>
+          )}
+          {tipoItem === 'servico' && composicoes.length === 0 && <p className="small muted">Esta obra ainda não tem serviços cadastrados no orçamento.</p>}
+          {tipoItem !== 'servico' && insumosDoTipo.length === 0 && <p className="small muted">Esta obra ainda não tem insumos de {tipoItem === 'equipamento' ? 'equipamento (grupo "Equipamentos e locação")' : 'material'} cadastrados na planilha.</p>}
           <div className="campos editor-linha">
             {natureza === 'insumo' ? (
               <SeletorBusca
                 id="serv-insumo"
-                label="Insumo"
-                opcoes={insumosObra.map((i) => ({ id: i.id, rotulo: `${i.codigo} · ${i.descricao}` }))}
+                label={tipoItem === 'equipamento' ? 'Equipamento (locação)' : 'Material'}
+                opcoes={insumosDoTipo.map((i) => ({ id: i.id, rotulo: `${i.codigo} · ${i.descricao}` }))}
                 valor={add.obraItemId}
                 onChange={(v) => setAdd({ ...add, obraItemId: v })}
                 vazio="Escolha o insumo"
@@ -840,7 +850,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
               <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                 <input id="serv-qtd" className="mono" inputMode="decimal" value={add.quantidade} onChange={(e) => setAdd({ ...add, quantidade: e.target.value })} />
                 {(() => {
-                  const unidade = (natureza === 'insumo' ? insumosObra : composicoes)?.find((i) => i.id === add.obraItemId)?.unidade;
+                  const unidade = (natureza === 'insumo' ? insumosDoTipo : composicoes)?.find((i) => i.id === add.obraItemId)?.unidade;
                   return unidade ? <span className="small muted">({unidadeTexto(unidade)})</span> : null;
                 })()}
               </span>

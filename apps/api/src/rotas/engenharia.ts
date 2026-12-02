@@ -71,7 +71,7 @@ import {
 } from '../lib/engenharia.ts';
 import { escolherUltimaCompra, unidadesValidas } from '../lib/unidades-insumo.ts';
 import { limitesVigentes, SQL_EM_TESTE } from '../lib/teste.ts';
-import { bdiCalculado, calcularDatas, codigoDoNo, datasComResumos, erroItemOrcamento, aliquotaSimples, formacaoPreco, resumosDaEap, lerCsvReferencia, NIVEIS_OBRA, numeroBr, temCiclo, type ParametrosBdi } from '../lib/engenharia.ts';
+import { bdiCalculado, calcularDatas, codigoDoNo, datasComResumos, erroItemOrcamento, aliquotaSimples, formacaoPreco, resumosDaEap, lerCsvReferencia, NIVEIS_OBRA, numeroBr, temCiclo, classeInsumoObra, type ParametrosBdi } from '../lib/engenharia.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -1417,7 +1417,7 @@ export function rotasEngenharia(banco: Banco) {
       const { tipo, busca } = req.query;
       const termo = (busca ?? '').trim();
       const r = await banco.query(
-        `SELECT oi.*, ${precoObra('oi')} AS preco,
+        `SELECT oi.*, ${precoObra('oi')} AS preco, (SELECT g.nome FROM insumo_grupos g WHERE g.id = oi.grupo_insumo_id) AS grupo_insumo_nome,
                 (SELECT count(*)::int FROM obra_composicao_insumos ci WHERE ci.composicao_id = oi.id) AS componentes,
                 ((SELECT count(*)::int FROM orcamento_itens oq WHERE oq.obra_item_id = oi.id) + (SELECT count(*)::int FROM indireto_itens ii WHERE ii.obra_item_id = oi.id)) AS no_orcamento,
                 (SELECT coalesce(json_agg(json_build_object('unidade', u.unidade, 'fator', u.fator) ORDER BY u.unidade), '[]'::json) FROM obra_insumo_unidades u WHERE u.obra_item_id = oi.id) AS unidades_compra
@@ -4370,6 +4370,8 @@ function itemObraPublico(i: Record<string, any>) {
     unidade: i.unidade as string,
     unidadesCompra: ((i.unidades_compra as { unidade: string; fator: number | string }[] | undefined) ?? []).map((u) => ({ unidade: u.unidade, fator: Number(u.fator) })),
     grupo: (i.grupo as string | null) ?? null,
+    /** Só insumos: material, mão de obra ou equipamento (direciona a busca na solicitação de serviço). */
+    classe: i.tipo === 'insumo' ? classeInsumoObra(i.grupo as string | null, (i.grupo_insumo_nome as string | null) ?? null) : null,
     grupoInsumoId: (i.grupo_insumo_id as string | null) ?? null,
     grupoServicoId: (i.grupo_servico_id as string | null) ?? null,
     preco: reais(i.preco),

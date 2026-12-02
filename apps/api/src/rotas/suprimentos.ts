@@ -7,6 +7,7 @@ import { auditar } from '../auditoria.ts';
 import { ErroHttp, naoEncontrado, semPermissao } from '../lib/erros.ts';
 import { cortarLista, idQuery, lerQuery, opcaoQuery } from '../lib/consulta.ts';
 import { estoqueDaMovimentacao, proximoCodigoEstoque, saldoApropriacao, validarApropriacaoObra } from '../lib/estoque.ts';
+import { classeInsumoObra } from '../lib/engenharia.ts';
 import { chaveEtiqueta } from '../lib/etiquetas.ts';
 import { diasEntre, hojeBrasil } from '../lib/frota.ts';
 import { obrasPermitidas } from '../lib/obras-acesso.ts';
@@ -263,13 +264,35 @@ async function validarPlanoConta(c: Cliente, empresaId: string, id: string) {
 }
 
 /** Serviços (composições) e insumos escolhidos direto na obra; não geram necessidade de compra (entram no contrato). */
-async function resolverServicos(c: Cliente, obraId: string, itens: z.infer<typeof esquemaItemServico>[]): Promise<ItemResolvido[]> {
+/** Classes de insumo que cada escopo permite pedir (mão de obra abre só os serviços; material e locação abrem insumos). */
+const INSUMOS_DO_ESCOPO: Record<(typeof ESCOPOS_SERVICO)[number], ('material' | 'equipamento')[]> = {
+  mo: [],
+  eq: ['equipamento'],
+  mat: ['material'],
+  mat_mo: ['material'],
+  mat_mo_eq: ['material', 'equipamento'],
+  mo_eq: ['equipamento'],
+  mat_eq: ['material', 'equipamento'],
+};
+const ROTULO_CLASSE_INSUMO: Record<string, string> = { material: 'material', mao_obra: 'mão de obra', equipamento: 'equipamento (locação)' };
+
+async function resolverServicos(c: Cliente, obraId: string, itens: z.infer<typeof esquemaItemServico>[], escopo: (typeof ESCOPOS_SERVICO)[number]): Promise<ItemResolvido[]> {
   const nivel = (await c.query('SELECT nivel_apropriacao FROM obras WHERE id = $1', [obraId])).rows[0].nivel_apropriacao as string;
   const saida: ItemResolvido[] = [];
   for (const [n, i] of itens.entries()) {
     const tipoItem = i.natureza === 'insumo' ? 'insumo' : 'composicao';
-    const item = (await c.query('SELECT id, codigo, descricao, unidade FROM obra_itens WHERE id = $1 AND obra_id = $2 AND tipo = $3', [i.obraItemId, obraId, tipoItem])).rows[0];
+    const item = (
+      await c.query(
+        'SELECT id, codigo, descricao, unidade, grupo, (SELECT g.nome FROM insumo_grupos g WHERE g.id = grupo_insumo_id) AS grupo_empresa FROM obra_itens WHERE id = $1 AND obra_id = $2 AND tipo = $3',
+        [i.obraItemId, obraId, tipoItem],
+      )
+    ).rows[0];
     if (!item) throw new ErroHttp(400, `Item ${n + 1}: escolha ${i.natureza === 'insumo' ? 'um insumo cadastrado' : 'um serviço cadastrado'} nesta obra.`);
+    if (i.natureza === 'insumo') {
+      const classe = classeInsumoObra(item.grupo as string | null, item.grupo_empresa as string | null);
+      if (!(INSUMOS_DO_ESCOPO[escopo] as string[]).includes(classe))
+        throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): insumo de ${ROTULO_CLASSE_INSUMO[classe]} não cabe no escopo escolhido para esta solicitação.`);
+    }
     if (nivel === 'obra') {
       if (i.eapNoId) throw new ErroHttp(400, `Item ${n + 1}: esta obra apropria no nível da obra, sem nó da EAP.`);
     } else {
@@ -1329,7 +1352,7 @@ export function rotasSuprimentos(banco: Banco) {
           const obra = (await c.query('SELECT id, centro_custo_id FROM obras WHERE id = $1 AND empresa_id = $2 AND ativo', [ds.obraId, empresaId])).rows[0];
           if (!obra) throw new ErroHttp(400, 'Obra não encontrada.');
           await validarPlanoConta(c, empresaId, ds.planoContaId);
-          const itens = await resolverServicos(c, ds.obraId, ds.itens);
+          const itens = await resolverServicos(c, ds.obraId, ds.itens, ds.escopo);
           const numero = await proximoNumero(c, 'solicitacoes_compra', empresaId);
           const s = (
             await c.query(
@@ -1379,7 +1402,7 @@ export function rotasSuprimentos(banco: Banco) {
         if (!obra) throw new ErroHttp(400, 'Obra não encontrada.');
         await liberarNecessidades(c, atual.id);
         const itens = servico
-          ? await resolverServicos(c, d.obraId, (d as z.infer<typeof esquemaServico>).itens)
+          ? await resolverServicos(c, d.obraId, (d as z.infer<typeof esquemaServico>).itens, (d as z.infer<typeof esquemaServico>).escopo)
           : await resolverNecessidades(c, empresaId, d.obraId, await criarNecessidadesDaSolicitacao(c, d.obraId, (d as z.infer<typeof esquemaSolicitacao>).itens));
         if (servico) {
           const planoId = (d as z.infer<typeof esquemaServico>).planoContaId;

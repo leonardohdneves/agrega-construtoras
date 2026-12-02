@@ -33,6 +33,17 @@ export function fornecedorAtendeEscopo(atuacao: AtuacaoFornecedor[] | null | und
   if (!escopo) return true;
   return (atuacao ?? []).some((a) => ATUACAO_DO_ESCOPO[escopo].includes(a));
 }
+/** O que cada escopo permite incluir: serviços (mão de obra), insumos de material e insumos de equipamento (locação). */
+export type TipoItemServico = 'servico' | 'material' | 'equipamento';
+export function tiposDoEscopo(escopo: EscopoServico | '' | null | undefined): TipoItemServico[] {
+  if (!escopo) return [];
+  const tipos: TipoItemServico[] = [];
+  if (escopo.includes('mo')) tipos.push('servico');
+  if (escopo.includes('mat')) tipos.push('material');
+  if (escopo.includes('eq')) tipos.push('equipamento');
+  return tipos;
+}
+export const ROTULO_TIPO_ITEM: Record<TipoItemServico, string> = { servico: 'Serviço (mão de obra)', material: 'Material (insumo)', equipamento: 'Locação de equipamento (insumo)' };
 export const ESCOPOS_SERVICO: { valor: EscopoServico; rotulo: string }[] = [
   { valor: 'mo', rotulo: 'Somente mão de obra' },
   { valor: 'eq', rotulo: 'Somente locação de equipamento' },
