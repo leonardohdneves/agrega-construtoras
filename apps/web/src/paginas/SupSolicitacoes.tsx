@@ -779,8 +779,8 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         </div>
       </div>
 
-      <h2>Itens da solicitação</h2>
-      {!f.obraId && <p className="muted small">Escolha a obra para ver os serviços e insumos cadastrados nela.</p>}
+      <h2 style={{ borderTop: '1px solid var(--border)', paddingTop: 16, marginBottom: 0 }}>Itens da solicitação</h2>
+      {!f.obraId && <p className="muted small" style={{ margin: '0 0 8px' }}>Escolha a obra, no alto do formulário, para ver os serviços e insumos cadastrados nela.</p>}
       {f.obraId && composicoes === null && <p className="muted small">Carregando serviços…</p>}
       {f.obraId && composicoes !== null && (
         <>
@@ -882,7 +882,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         <label htmlFor="serv-obs">Observação</label>
         <textarea id="serv-obs" rows={2} maxLength={500} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} placeholder="Local, condições, prazo de execução…" />
       </div>
-      <p className="small muted" style={{ marginBottom: 0 }}>{novos.length} {novos.length === 1 ? 'item na solicitação' : 'itens na solicitação'}.</p>
+      <p className="small muted" style={{ marginBottom: 0 }}>{novos.length} {novos.length === 1 ? 'item na solicitação' : 'itens na solicitação'}.{(!f.obraId || !f.planoContaId || !f.escopo || novos.length === 0) && ` Para registrar, falta: ${[!f.obraId && 'a obra', !f.planoContaId && 'a categoria', !f.escopo && 'o escopo', novos.length === 0 && 'pelo menos um item'].filter(Boolean).join(', ')}.`}</p>
       <div className="acoes">
         <button className="btn btn-primario" type="submit" disabled={ocupado || !f.obraId || !f.planoContaId || !f.escopo || novos.length === 0}>{ocupado ? 'Salvando…' : inicial ? 'Salvar alterações' : 'Registrar solicitação'}</button>
         {aoCancelar && <button className="btn btn-secundario" type="button" onClick={aoCancelar}>Cancelar</button>}
