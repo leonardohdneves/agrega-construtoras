@@ -28724,6 +28724,536 @@
         "x-fonte": "src/rotas/engenharia.ts:3794"
       }
     },
+    "/api/eng/obras/{id}/planilha-indireta": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "get_eng_obras_id_planilha_indireta",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra",
+            "mestre_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/engenharia.ts:3854"
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nivel": {
+                    "type": "string",
+                    "enum": [
+                      "obra",
+                      "etapa",
+                      "subetapa",
+                      "tarefa"
+                    ]
+                  },
+                  "paiId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "nullable": true
+                  },
+                  "descricao": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "default": ""
+                  },
+                  "itemId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "nullable": true
+                  },
+                  "quantidade": {
+                    "type": "number",
+                    "exclusiveMinimum": true,
+                    "minimum": 0,
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "nivel"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "post_eng_obras_id_planilha_indireta",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/engenharia.ts:3865"
+      }
+    },
+    "/api/eng/obras/{id}/planilha-indireta/{noId}": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "descricao": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "nivel": {
+                    "type": "string",
+                    "enum": [
+                      "obra",
+                      "etapa",
+                      "subetapa",
+                      "tarefa"
+                    ]
+                  },
+                  "paiId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "nullable": true
+                  },
+                  "itemId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "nullable": true
+                  },
+                  "quantidade": {
+                    "type": "number",
+                    "exclusiveMinimum": true,
+                    "minimum": 0
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "noId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "put_eng_obras_id_planilha_indireta_noId",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/engenharia.ts:3919"
+      },
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "noId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "delete_eng_obras_id_planilha_indireta_noId",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/engenharia.ts:3995"
+      }
+    },
+    "/api/eng/obras/{id}/planilha-indireta/{noId}/mover": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "direcao": {
+                    "type": "string",
+                    "enum": [
+                      "cima",
+                      "baixo"
+                    ]
+                  }
+                },
+                "required": [
+                  "direcao"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "noId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "post_eng_obras_id_planilha_indireta_noId_mover",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/engenharia.ts:3980"
+      }
+    },
+    "/api/eng/obras/{id}/planilha-indireta/colar": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 500
+                  },
+                  "antesDeId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  }
+                },
+                "required": [
+                  "ids",
+                  "antesDeId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "post_eng_obras_id_planilha_indireta_colar",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/engenharia.ts:4009"
+      }
+    },
+    "/api/eng/obras/{id}/planilha-indireta/excluir-lote": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                    },
+                    "minItems": 1,
+                    "maxItems": 500
+                  }
+                },
+                "required": [
+                  "ids"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "post_eng_obras_id_planilha_indireta_excluir_lote",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/engenharia.ts:4042"
+      }
+    },
     "/api/eng/obras/{id}/composicao": {
       "get": {
         "parameters": [
@@ -28771,7 +29301,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3893"
+        "x-fonte": "src/rotas/engenharia.ts:4132"
       },
       "put": {
         "requestBody": {
@@ -28800,28 +29330,6 @@
                     "type": "number",
                     "minimum": 0,
                     "maximum": 99.99
-                  },
-                  "indiretos": {
-                    "type": "array",
-                    "items": {
-                      "type": "object",
-                      "properties": {
-                        "descricao": {
-                          "type": "string",
-                          "minLength": 2,
-                          "maxLength": 200
-                        },
-                        "valor": {
-                          "type": "number",
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "descricao",
-                        "valor"
-                      ],
-                      "additionalProperties": false
-                    }
                   },
                   "impostos": {
                     "type": "array",
@@ -28852,7 +29360,6 @@
                   "imprevistos",
                   "cdi",
                   "lucro",
-                  "indiretos",
                   "impostos"
                 ],
                 "additionalProperties": false
@@ -28904,7 +29411,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3899"
+        "x-fonte": "src/rotas/engenharia.ts:4138"
       }
     },
     "/api/eng/obras/{id}/relatorio-abc": {
@@ -28962,7 +29469,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3926"
+        "x-fonte": "src/rotas/engenharia.ts:4161"
       }
     },
     "/api/eng/obras/{id}/relatorio-orcamento": {
@@ -29020,7 +29527,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3940"
+        "x-fonte": "src/rotas/engenharia.ts:4175"
       }
     },
     "/api/eng/obras/{id}/versoes": {
@@ -29070,7 +29577,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3991"
+        "x-fonte": "src/rotas/engenharia.ts:4226"
       },
       "post": {
         "requestBody": {
@@ -29143,7 +29650,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4010"
+        "x-fonte": "src/rotas/engenharia.ts:4245"
       }
     },
     "/api/eng/obras/{id}/versoes/{versaoId}": {
@@ -29200,7 +29707,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4034"
+        "x-fonte": "src/rotas/engenharia.ts:4269"
       }
     },
     "/api/eng/obras/{id}/comparacao": {
@@ -29266,7 +29773,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4045"
+        "x-fonte": "src/rotas/engenharia.ts:4280"
       }
     },
     "/api/eng/obras/{obraId}/rdos": {

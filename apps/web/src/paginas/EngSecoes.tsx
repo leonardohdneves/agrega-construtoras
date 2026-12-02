@@ -133,16 +133,16 @@ export function EngEap() {
 }
 
 /** Botão "Orçamento": a planilha só aparece depois de clicar. */
-function EapComBotao({ obra, itens, setErro }: { obra: Obra; itens: ItemObra[]; setErro: (m: string) => void }) {
+function EapComBotao({ obra, itens, setErro, indireto = false }: { obra: Obra; itens: ItemObra[]; setErro: (m: string) => void; indireto?: boolean }) {
   const [aberta, setAberta] = useState(false);
   return (
     <>
       <div className="acoes" style={{ marginBottom: 12 }}>
         <button className="btn btn-primario" type="button" onClick={() => setAberta(!aberta)} aria-expanded={aberta}>
-          {aberta ? 'Ocultar orçamento' : 'Orçamento'}
+          {aberta ? (indireto ? 'Ocultar custos indiretos' : 'Ocultar orçamento') : indireto ? 'Custos indiretos' : 'Orçamento'}
         </button>
       </div>
-      {aberta && <PlanilhaOrcamentaria obra={obra} itens={itens} setErro={setErro} />}
+      {aberta && <PlanilhaOrcamentaria obra={obra} itens={itens} setErro={setErro} indireto={indireto} />}
     </>
   );
 }
@@ -372,7 +372,7 @@ function AbasCustos({ obra, itens, setErro }: { obra: Obra; itens: ItemObra[]; s
             </button>
           ))}
         </div>
-        {aba === 'direto' && (
+        {(aba === 'direto' || aba === 'indireto') && (
           <div className="acoes" role="group" aria-label="Tamanho da fonte do orçamento" style={{ gap: 6, alignItems: 'center' }}>
             <button className="btn" type="button" aria-label="Diminuir fonte do orçamento" disabled={fonte <= FONTE_ORC_MIN} onClick={() => setFonte((f) => Math.max(FONTE_ORC_MIN, f - 1))}>A−</button>
             <span className="small muted" style={{ minWidth: 40, textAlign: 'center' }}>{fonte}px</span>
@@ -380,9 +380,9 @@ function AbasCustos({ obra, itens, setErro }: { obra: Obra; itens: ItemObra[]; s
           </div>
         )}
       </div>
-      {aba === 'direto' ? (
+      {aba === 'direto' || aba === 'indireto' ? (
         <div className="orcamento-fonte" style={{ ['--tam-orc' as string]: `${fonte}px` } as CSSProperties}>
-          <EapComBotao obra={obra} itens={itens} setErro={setErro} />
+          <EapComBotao key={aba} obra={obra} itens={itens} setErro={setErro} indireto={aba === 'indireto'} />
         </div>
       ) : (
         <ComposicaoPreco obra={obra} aba={aba} setErro={setErro} />
@@ -394,10 +394,9 @@ function AbasCustos({ obra, itens, setErro }: { obra: Obra; itens: ItemObra[]; s
 type Composicao = {
   direto: number;
   percentuais: { administracao: number; imprevistos: number; cdi: number; lucro: number };
-  indiretos: { descricao: string; valor: number }[];
+  indireto: number;
   impostos: { descricao: string; percentual: number; automatico: boolean }[];
 };
-type LinhaCampo = { descricao: string; valor: string };
 type LinhaImposto = { descricao: string; percentual: string };
 const numTexto = (v: number | null | undefined) => (v === null || v === undefined || v === 0 ? '' : String(v).replace('.', ','));
 const pctTexto = (v: number) => `${String(Number(v.toFixed(2))).replace('.', ',')}%`;
@@ -416,10 +415,9 @@ function previaPreco(direto: number, indiretos: number, pct: { administracao: nu
   return { base1, administracao, imprevistos, financeiro, base2, impostos: valorImpostos, lucro, precoVenda, bdi };
 }
 
-function ComposicaoPreco({ obra, aba, setErro }: { obra: Obra; aba: Exclude<AbaCusto, 'direto'>; setErro: (m: string) => void }) {
+function ComposicaoPreco({ obra, aba, setErro }: { obra: Obra; aba: Exclude<AbaCusto, 'direto' | 'indireto'>; setErro: (m: string) => void }) {
   const [dados, setDados] = useState<Composicao | null>(null);
   const [pct, setPct] = useState({ administracao: '', imprevistos: '', cdi: '', lucro: '' });
-  const [indiretos, setIndiretos] = useState<LinhaCampo[]>([]);
   const [impostos, setImpostos] = useState<LinhaImposto[]>([]);
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState('');
@@ -427,7 +425,6 @@ function ComposicaoPreco({ obra, aba, setErro }: { obra: Obra; aba: Exclude<AbaC
   function aplicar(c: Composicao) {
     setDados(c);
     setPct({ administracao: numTexto(c.percentuais.administracao), imprevistos: numTexto(c.percentuais.imprevistos), cdi: numTexto(c.percentuais.cdi), lucro: numTexto(c.percentuais.lucro) });
-    setIndiretos(c.indiretos.map((x) => ({ descricao: x.descricao, valor: numTexto(x.valor) })));
     setImpostos(c.impostos.filter((x) => !x.automatico).map((x) => ({ descricao: x.descricao, percentual: numTexto(x.percentual) })));
   }
 
@@ -440,7 +437,7 @@ function ComposicaoPreco({ obra, aba, setErro }: { obra: Obra; aba: Exclude<AbaC
   if (!dados) return <p className="muted">Carregando…</p>;
 
   const pctLidos = { administracao: lerNumero(pct.administracao) ?? 0, imprevistos: lerNumero(pct.imprevistos) ?? 0, cdi: lerNumero(pct.cdi) ?? 0, lucro: lerNumero(pct.lucro) ?? 0 };
-  const somaIndiretos = indiretos.reduce((s, x) => s + (lerNumero(x.valor) ?? 0), 0);
+  const somaIndiretos = dados.indireto;
   const das = dados.impostos.find((x) => x.automatico);
   const impostosLidos = impostos.map((x) => lerNumero(x.percentual) ?? 0);
   const todosImpostos = [das?.percentual ?? 0, ...impostosLidos];
@@ -455,7 +452,6 @@ function ComposicaoPreco({ obra, aba, setErro }: { obra: Obra; aba: Exclude<AbaC
       imprevistos: pctLidos.imprevistos,
       cdi: pctLidos.cdi,
       lucro: pctLidos.lucro,
-      indiretos: indiretos.filter((x) => x.descricao.trim() || x.valor.trim()).map((x) => ({ descricao: x.descricao.trim(), valor: lerNumero(x.valor) ?? 0 })),
       impostos: impostos.filter((x) => x.descricao.trim() || x.percentual.trim()).map((x) => ({ descricao: x.descricao.trim(), percentual: lerNumero(x.percentual) ?? 0 })),
     };
     setOcupado(true);
@@ -484,29 +480,7 @@ function ComposicaoPreco({ obra, aba, setErro }: { obra: Obra; aba: Exclude<AbaC
         <h2 style={{ margin: 0 }}>{ABAS_CUSTO.find((a) => a.id === aba)!.texto}</h2>
         {msg && <span className="small muted">{msg}</span>}
       </div>
-      <p className="muted small" style={{ marginTop: 4 }}>Custo direto da obra: <strong>{formatarMoeda(dados.direto)}</strong>. Salve a composição ao final de cada aba.</p>
-
-      {aba === 'indireto' && (
-        <>
-          <div className="tabela-caixa">
-            <table className="tabela">
-              <thead><tr><th>Custo indireto</th><th className="num">Valor (R$)</th><th /></tr></thead>
-              <tbody>
-                {indiretos.length === 0 && <tr><td colSpan={3} className="muted">Nenhum custo indireto. Ex.: canteiro, mobilização, projetos, ligações provisórias.</td></tr>}
-                {indiretos.map((x, i) => (
-                  <tr key={i}>
-                    <td><input aria-label={`Custo indireto ${i + 1}`} value={x.descricao} onChange={(e) => setIndiretos(indiretos.map((y, n) => (n === i ? { ...y, descricao: e.target.value } : y)))} style={{ width: '100%' }} /></td>
-                    <td className="num"><input aria-label={`Valor do custo indireto ${i + 1}`} inputMode="decimal" style={{ width: 130 }} value={x.valor} onChange={(e) => setIndiretos(indiretos.map((y, n) => (n === i ? { ...y, valor: e.target.value } : y)))} /></td>
-                    <td><button className="btn btn-link" type="button" onClick={() => setIndiretos(indiretos.filter((_, n) => n !== i))}>Remover</button></td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot><tr><td>Total dos custos indiretos</td><td className="num">{formatarMoeda(somaIndiretos)}</td><td /></tr></tfoot>
-            </table>
-          </div>
-          <div><button className="btn" type="button" onClick={() => setIndiretos([...indiretos, { descricao: '', valor: '' }])}>+ Custo indireto</button></div>
-        </>
-      )}
+      <p className="muted small" style={{ marginTop: 4 }}>Custo direto da obra: <strong>{formatarMoeda(dados.direto)}</strong> · custos indiretos: <strong>{formatarMoeda(dados.indireto)}</strong>. Salve a composição ao final de cada aba.</p>
 
       {aba === 'acessorios' && (
         <>

@@ -266,7 +266,7 @@ export const ferramentasEngenharia = colecao(
   ferramenta({
     name: 'obter_composicao_preco',
     description:
-      'Devolve a formação do preço de venda (BDI) da obra: { direto (custo direto do orçamento, em reais), percentuais: { administracao, imprevistos, cdi, lucro } em %, indiretos: [{ descricao, valor em reais }], impostos: [{ descricao, percentual, automatico }], formacao } — formacao traz o resultado do cálculo, incluindo o bdi em %. Em empresa do Simples Nacional o DAS entra sozinho (automatico: true), pela faixa cadastrada na empresa. Quando a obra tem composição do preço salva, é este BDI que vale no orçamento; senão vale o bdiPercentual do cadastro da obra.',
+      'Devolve a formação do preço de venda (BDI) da obra: { direto (custo direto do orçamento, em reais), percentuais: { administracao, imprevistos, cdi, lucro } em %, indireto (custo indireto da obra, em reais, somado da planilha de custos indiretos), impostos: [{ descricao, percentual, automatico }], formacao } — formacao traz o resultado do cálculo, incluindo o bdi em %. Em empresa do Simples Nacional o DAS entra sozinho (automatico: true), pela faixa cadastrada na empresa. Quando a obra tem composição do preço salva, é este BDI que vale no orçamento; senão vale o bdiPercentual do cadastro da obra.',
     inputSchema: z.object({ obraId: obraId() }),
     handler: async (args, api) => ({ success: true, data: await api.get(`/eng/obras/${args.obraId}/composicao`) }),
   }),

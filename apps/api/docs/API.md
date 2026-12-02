@@ -14,11 +14,11 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 437 rotas, 10 públicas, 4 do legado da concreteira.
+Total: 444 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
-139 rotas.
+146 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -127,8 +127,15 @@ Total: 437 rotas, 10 públicas, 4 do legado da concreteira.
 | `POST /api/eng/obras/{id}/planilha/{noId}/mover` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `direcao`* |
 | `POST /api/eng/obras/{id}/planilha/colar` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `ids`*, `antesDeId`* |
 | `POST /api/eng/obras/{id}/planilha/excluir-lote` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `ids`* |
+| `GET /api/eng/obras/{id}/planilha-indireta` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
+| `POST /api/eng/obras/{id}/planilha-indireta` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `nivel`*, `paiId`, `descricao`, `itemId`, `quantidade` |
+| `PUT /api/eng/obras/{id}/planilha-indireta/{noId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `descricao`, `nivel`, `paiId`, `itemId`, `quantidade` |
+| `DELETE /api/eng/obras/{id}/planilha-indireta/{noId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
+| `POST /api/eng/obras/{id}/planilha-indireta/{noId}/mover` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `direcao`* |
+| `POST /api/eng/obras/{id}/planilha-indireta/colar` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `ids`*, `antesDeId`* |
+| `POST /api/eng/obras/{id}/planilha-indireta/excluir-lote` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `ids`* |
 | `GET /api/eng/obras/{id}/composicao` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
-| `PUT /api/eng/obras/{id}/composicao` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `administracao`*, `imprevistos`*, `cdi`*, `lucro`*, `indiretos`*, `impostos`* |
+| `PUT /api/eng/obras/{id}/composicao` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `administracao`*, `imprevistos`*, `cdi`*, `lucro`*, `impostos`* |
 | `GET /api/eng/obras/{id}/relatorio-abc` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra | `tipo` |  |
 | `GET /api/eng/obras/{id}/relatorio-orcamento` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra | `tipo` |  |
 | `GET /api/eng/obras/{id}/versoes` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |

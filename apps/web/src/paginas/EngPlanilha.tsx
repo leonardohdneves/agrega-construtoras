@@ -1,6 +1,7 @@
 // Engenharia · Planilha orçamentária: EAP e orçamento construídos juntos.
 // Cada linha tem um nível (1 Obra, 2 Etapa, 3 Sub Etapa, 4 Tarefa) e uma descrição editável;
 // a Tarefa recebe um serviço da obra com quantidade. As linhas acima somam o que está abaixo delas.
+// Com "indireto", a mesma planilha monta os custos indiretos (sem BDI), em /planilha-indireta.
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, formatarMoeda, lerNumero } from '../api';
@@ -26,7 +27,8 @@ function visivelNaEap(l: Linha, linhas: Linha[], recolhidas: Set<string>): boole
   return true;
 }
 
-export function PlanilhaOrcamentaria({ obra, itens, setErro }: { obra: Obra; itens: ItemObra[]; setErro: (m: string) => void }) {
+export function PlanilhaOrcamentaria({ obra, itens, setErro, indireto = false }: { obra: Obra; itens: ItemObra[]; setErro: (m: string) => void; indireto?: boolean }) {
+  const base = indireto ? 'planilha-indireta' : 'planilha';
   const [p, setP] = useState<Planilha | null>(null);
   const [editando, setEditando] = useState<string | null>(null);
   // Cópia local dos itens: a leitura do projeto pode incluir composições novas na obra antes do próximo carregamento da tela.
@@ -43,12 +45,12 @@ export function PlanilhaOrcamentaria({ obra, itens, setErro }: { obra: Obra; ite
   });
 
   const carregar = () =>
-    api<Planilha>(`/eng/obras/${obra.id}/planilha`)
+    api<Planilha>(`/eng/obras/${obra.id}/${base}`)
       .then(setP)
       .catch((e) => setErro((e as Error).message));
   useEffect(() => {
     carregar();
-  }, [obra.id]);
+  }, [obra.id, base]);
 
   const [movendo, setMovendo] = useState(false);
   // Setas: a linha troca de lugar com a irmã de cima ou de baixo (mesma linha acima dela), levando as de baixo junto.
@@ -56,7 +58,7 @@ export function PlanilhaOrcamentaria({ obra, itens, setErro }: { obra: Obra; ite
     setErro('');
     setMovendo(true);
     try {
-      await api(`/eng/obras/${obra.id}/planilha/${l.id}/mover`, { corpo: { direcao } });
+      await api(`/eng/obras/${obra.id}/${base}/${l.id}/mover`, { corpo: { direcao } });
       await carregar();
     } catch (e) {
       setErro((e as Error).message);
@@ -70,7 +72,7 @@ export function PlanilhaOrcamentaria({ obra, itens, setErro }: { obra: Obra; ite
     setErro('');
     if (!window.confirm(`Excluir a linha ${l.codigo} · ${l.descricao}?${l.servico ? ' O serviço lançado nela sai junto.' : ''}`)) return;
     try {
-      await api(`/eng/obras/${obra.id}/planilha/${l.id}`, { metodo: 'DELETE' });
+      await api(`/eng/obras/${obra.id}/${base}/${l.id}`, { metodo: 'DELETE' });
       await carregar();
     } catch (e) {
       setErro((e as Error).message);
@@ -108,7 +110,7 @@ export function PlanilhaOrcamentaria({ obra, itens, setErro }: { obra: Obra; ite
     setErro('');
     setLote(true);
     try {
-      const r = await api<{ coladas: number }>(`/eng/obras/${obra.id}/planilha/colar`, { corpo: { ids: area, antesDeId } });
+      const r = await api<{ coladas: number }>(`/eng/obras/${obra.id}/${base}/colar`, { corpo: { ids: area, antesDeId } });
       setColando(false);
       setAviso(`${r.coladas} ${r.coladas === 1 ? 'linha colada' : 'linhas coladas'} acima de ${codigo}.`);
       await carregar();
@@ -123,7 +125,7 @@ export function PlanilhaOrcamentaria({ obra, itens, setErro }: { obra: Obra; ite
     setErro('');
     setLote(true);
     try {
-      await api(`/eng/obras/${obra.id}/planilha/${acao}`, { corpo: { ids: [...marcadas] } });
+      await api(`/eng/obras/${obra.id}/${base}/${acao}`, { corpo: { ids: [...marcadas] } });
       setMarcadas(new Set());
       setAviso('');
       await carregar();
@@ -144,12 +146,16 @@ export function PlanilhaOrcamentaria({ obra, itens, setErro }: { obra: Obra; ite
   return (
     <>
       <div className="card" style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
-        <div>Preço de venda: <b>{formatarMoeda(p.precoTotal)}</b></div>
-        <div className="small muted" style={{ marginLeft: 'auto', alignSelf: 'center' }}>
-          <Link to={`/eng/relatorios?obra=${obra.id}`}>Emitir relatório do orçamento</Link>
-          {' · '}
-          <Link to={`/eng/importar-quantitativos?obra=${obra.id}`}>Importar quantitativos ou IFC</Link>
-        </div>
+        <div>{indireto ? 'Custo indireto total' : 'Preço de venda'}: <b>{formatarMoeda(p.precoTotal)}</b></div>
+        {indireto ? (
+          <div className="small muted" style={{ marginLeft: 'auto', alignSelf: 'center' }}>Sem BDI: o custo indireto entra na formação do preço (aba Lucratividade).</div>
+        ) : (
+          <div className="small muted" style={{ marginLeft: 'auto', alignSelf: 'center' }}>
+            <Link to={`/eng/relatorios?obra=${obra.id}`}>Emitir relatório do orçamento</Link>
+            {' · '}
+            <Link to={`/eng/importar-quantitativos?obra=${obra.id}`}>Importar quantitativos ou IFC</Link>
+          </div>
+        )}
       </div>
 
       {(marcadas.size > 0 || area.length > 0 || colando) && (
@@ -186,8 +192,8 @@ export function PlanilhaOrcamentaria({ obra, itens, setErro }: { obra: Obra; ite
               <th>Serviço</th>
               <th>Unid.</th>
               <th className="num">Quant.</th>
-              <th className="num">Preço unit.</th>
-              <th className="num">Preço total</th>
+              <th className="num">{indireto ? 'Custo unit.' : 'Preço unit.'}</th>
+              <th className="num">{indireto ? 'Custo total' : 'Preço total'}</th>
               <th className="nao-imprimir"><span style={{ position: 'absolute', left: -9999 }}>Ações</span></th>
             </tr>
           </thead>
@@ -199,7 +205,7 @@ export function PlanilhaOrcamentaria({ obra, itens, setErro }: { obra: Obra; ite
             )}
             {p.linhas.filter((l) => visivelNaEap(l, p.linhas, recolhidas)).map((l) =>
               editando === l.id ? (
-                <EditarLinha key={l.id} obraId={obra.id} linha={l} linhas={p.linhas} servicos={servicos} setErro={setErro} aoFechar={async (salvou) => { setEditando(null); if (salvou) await carregar(); }} />
+                <EditarLinha key={l.id} obraId={obra.id} base={base} linha={l} linhas={p.linhas} servicos={servicos} setErro={setErro} aoFechar={async (salvou) => { setEditando(null); if (salvou) await carregar(); }} />
               ) : (
                 <tr key={l.id} className={`nivel-${l.nivel}`}>
                   <td className="nao-imprimir"><input type="checkbox" aria-label={`Marcar ${l.codigo}`} checked={marcadas.has(l.id)} onChange={() => alternarMarcada(l.id)} /></td>
@@ -246,7 +252,7 @@ export function PlanilhaOrcamentaria({ obra, itens, setErro }: { obra: Obra; ite
         </table>
       </div>
 
-      <NovaLinha obraId={obra.id} linhas={p.linhas} servicos={servicos} setErro={setErro} aoIncluir={carregar} />
+      <NovaLinha obraId={obra.id} base={base} linhas={p.linhas} servicos={servicos} setErro={setErro} aoIncluir={carregar} />
 
     </>
   );
@@ -271,7 +277,7 @@ function paiPermitido(linhas: Linha[], paiId: string | null, nivel: NivelPlanilh
 }
 
 /** Edição na própria linha: descrição, nível, em qual linha de cima ela fica (mover) e, na Tarefa, serviço e quantidade. */
-function EditarLinha({ obraId, linha, linhas, servicos, setErro, aoFechar }: { obraId: string; linha: Linha; linhas: Linha[]; servicos: ItemObra[]; setErro: (m: string) => void; aoFechar: (salvou: boolean) => void }) {
+function EditarLinha({ obraId, base, linha, linhas, servicos, setErro, aoFechar }: { obraId: string; base: string; linha: Linha; linhas: Linha[]; servicos: ItemObra[]; setErro: (m: string) => void; aoFechar: (salvou: boolean) => void }) {
   const [descricao, setDescricao] = useState(linha.descricao);
   const [itemId, setItemId] = useState(linha.servico?.itemId ?? '');
   const [quantidade, setQuantidade] = useState(linha.servico ? String(linha.servico.quantidade).replace('.', ',') : '');
@@ -308,7 +314,7 @@ function EditarLinha({ obraId, linha, linhas, servicos, setErro, aoFechar }: { o
       }
     }
     try {
-      await api(`/eng/obras/${obraId}/planilha/${linha.id}`, { metodo: 'PUT', corpo });
+      await api(`/eng/obras/${obraId}/${base}/${linha.id}`, { metodo: 'PUT', corpo });
       aoFechar(true);
     } catch (err) {
       setErroLinha((err as Error).message);
@@ -358,7 +364,7 @@ function EditarLinha({ obraId, linha, linhas, servicos, setErro, aoFechar }: { o
 }
 
 /** Botão "Adicionar linha" abaixo da planilha: nível, onde entra, descrição e, na Tarefa, o serviço da obra. */
-function NovaLinha({ obraId, linhas, servicos, setErro, aoIncluir }: { obraId: string; linhas: Linha[]; servicos: ItemObra[]; setErro: (m: string) => void; aoIncluir: () => void }) {
+function NovaLinha({ obraId, base, linhas, servicos, setErro, aoIncluir }: { obraId: string; base: string; linhas: Linha[]; servicos: ItemObra[]; setErro: (m: string) => void; aoIncluir: () => void }) {
   const [nivel, setNivel] = useState<NivelPlanilha>(linhas.length ? 'tarefa' : 'obra');
   const [pai, setPai] = useState('auto');
   const [descricao, setDescricao] = useState('');
@@ -393,7 +399,7 @@ function NovaLinha({ obraId, linhas, servicos, setErro, aoIncluir }: { obraId: s
     }
     setOcupado(true);
     try {
-      await api(`/eng/obras/${obraId}/planilha`, { corpo });
+      await api(`/eng/obras/${obraId}/${base}`, { corpo });
       setDescricao('');
       setItemId('');
       setQuantidade('');
