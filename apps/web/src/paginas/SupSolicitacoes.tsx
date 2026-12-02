@@ -115,7 +115,7 @@ export function SupSolicitacoes({ tipo = 'insumo' }: { tipo?: TipoSolicitacao })
                   <td className="mono"><Link to={`/sup/solicitacoes/${s.id}`}>{numeroDoc(s.numero)}</Link></td>
                   <td className="small">{s.obra ? `${s.obra.codigo} · ${s.obra.nome}` : '—'}</td>
                   <td>{formatarData(s.data)}</td>
-                  <td>{s.itens} {servico ? (s.itens === 1 ? 'serviço' : 'serviços') : s.itens === 1 ? 'insumo' : 'insumos'}<div className="small muted">{s.resumo}</div></td>
+                  <td>{s.itens} {servico ? (s.itens === 1 ? 'item' : 'itens') : s.itens === 1 ? 'insumo' : 'insumos'}<div className="small muted">{s.resumo}</div></td>
                   <td className={s.urgente ? 'tom-perigo' : ''}>{s.necessidade ? formatarData(s.necessidade) : '—'}</td>
                   <td className="small">{s.solicitante ?? '—'}</td>
                   <td>
@@ -586,7 +586,7 @@ function opcoesDeServico(composicoes: ComposicaoPlanilha[], linhas: LinhaOrcamen
   return [...doOrcamento, ...semNo];
 }
 type SaldoServico = { orcado: number; contratado: number; medido: number; saldoContratar: number; unidade: string | null };
-type NovoServico = { chave: string; obraItemId: string; eapNoId: string | null; codigo: string | null; descricao: string; unidade: string; eapCodigo: string | null; quantidade: number };
+type NovoServico = { chave: string; natureza: 'servico' | 'insumo'; obraItemId: string; eapNoId: string | null; codigo: string | null; descricao: string; unidade: string; eapCodigo: string | null; quantidade: number };
 
 /** Nome completo da conta com as categorias acima dela, ex.: "3 · Despesas › 3.7 · Serviços Terceirizados". */
 function caminhoConta(p: PlanoConta, todas: PlanoConta[]): string {
@@ -613,6 +613,9 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
     observacao: inicial?.observacao ?? '',
   });
   const [composicoes, setComposicoes] = useState<ComposicaoPlanilha[] | null>(null);
+  // O que se inclui: serviço (composição do orçamento) ou fornecimento de insumo (insumo da planilha, apropriado a um nó da EAP).
+  const [natureza, setNatureza] = useState<'servico' | 'insumo'>('servico');
+  const [insumosObra, setInsumosObra] = useState<ComposicaoPlanilha[]>([]);
   const [linhas, setLinhas] = useState<LinhaOrcamento[]>([]);
   const [saldo, setSaldo] = useState<SaldoServico | null>(null);
   const [nos, setNos] = useState<NoEapLista[]>([]);
@@ -620,7 +623,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
   const [novos, setNovos] = useState<NovoServico[]>(() =>
     (inicial?.itens ?? [])
       .filter((i) => i.obraItemId)
-      .map((i) => ({ chave: i.id, obraItemId: i.obraItemId as string, eapNoId: i.eapNoId, codigo: null, descricao: i.descricao, unidade: i.unidade, eapCodigo: i.eapCodigo, quantidade: i.quantidade })),
+      .map((i) => ({ chave: i.id, natureza: i.natureza ?? 'servico', obraItemId: i.obraItemId as string, eapNoId: i.eapNoId, codigo: null, descricao: i.descricao, unidade: i.unidade, eapCodigo: i.eapCodigo, quantidade: i.quantidade })),
   );
   const [add, setAdd] = useState({ obraItemId: '', eapNoId: '', quantidade: '' });
   const [erro, setErro] = useState('');
@@ -642,7 +645,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
   // Saldo do serviço escolhido na obra: orçado, já contratado, já medido e o que ainda pode ser contratado.
   useEffect(() => {
     setSaldo(null);
-    if (!f.obraId || !add.obraItemId) return;
+    if (!f.obraId || !add.obraItemId || natureza !== 'servico') return;
     let vivo = true;
     api<{ saldo: SaldoServico }>(`/sup/servicos/${add.obraItemId}/saldo?obraId=${f.obraId}`)
       .then((r) => {
@@ -654,12 +657,13 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
     return () => {
       vivo = false;
     };
-  }, [f.obraId, add.obraItemId]);
+  }, [f.obraId, add.obraItemId, natureza]);
 
   // Só carrega os dados da obra; a troca de obra (no onChange) é que limpa os serviços já escolhidos.
   useEffect(() => {
     if (!f.obraId) {
       setComposicoes(null);
+      setInsumosObra([]);
       setNos([]);
       setNivel('');
       return;
@@ -669,9 +673,11 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       api<{ obra: { nivelApropriacao: string } }>(`/eng/obras/${f.obraId}`),
       api<{ itens: ComposicaoPlanilha[]; linhas: LinhaOrcamento[] }>(`/eng/obras/${f.obraId}/itens?tipo=composicao`),
       api<{ nos: NoEapLista[] }>(`/eng/obras/${f.obraId}/eap`),
+      api<{ itens: ComposicaoPlanilha[] }>(`/eng/obras/${f.obraId}/itens?tipo=insumo`),
     ])
-      .then(([o, i, e]) => {
+      .then(([o, i, e, ins]) => {
         setNivel(o.obra.nivelApropriacao);
+        setInsumosObra(ins.itens);
         setComposicoes(i.itens);
         setLinhas(i.linhas ?? []);
         setNos(e.nos);
@@ -683,18 +689,21 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
     setF({ ...f, obraId });
     setNovos([]);
     setAdd({ obraItemId: '', eapNoId: '', quantidade: '' });
+    setNatureza('servico');
   }
 
   function incluirNovo() {
     setErro('');
-    const servico = composicoes?.find((x) => x.id === add.obraItemId);
-    if (!servico) return setErro('Escolha o serviço cadastrado na obra.');
+    const ehInsumo = natureza === 'insumo';
+    const servico = (ehInsumo ? insumosObra : composicoes)?.find((x) => x.id === add.obraItemId);
+    if (!servico) return setErro(ehInsumo ? 'Escolha o insumo cadastrado na obra.' : 'Escolha o serviço cadastrado na obra.');
     if (nivel !== 'obra' && !add.eapNoId) return setErro(`Escolha o nó da EAP (${(ROTULO_NIVEL as Record<string, string>)[nivel] ?? nivel}).`);
     const q = lerNumero(add.quantidade);
     if (q === null || q <= 0) return setErro('Informe uma quantidade maior que zero.');
     const no = nos.find((x) => x.id === add.eapNoId);
     setNovos([...novos, {
       chave: `s${Date.now()}${novos.length}`,
+      natureza,
       obraItemId: servico.id,
       eapNoId: nivel === 'obra' ? null : add.eapNoId,
       codigo: servico.codigo,
@@ -712,7 +721,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
     if (!f.obraId) return setErro('Escolha a obra.');
     if (!f.planoContaId) return setErro('Escolha a categoria (plano de contas) do serviço.');
     if (!f.escopo) return setErro('Escolha o escopo do serviço (mão de obra, equipamento e/ou material).');
-    if (novos.length === 0) return setErro('Inclua pelo menos um serviço.');
+    if (novos.length === 0) return setErro('Inclua pelo menos um serviço ou insumo.');
     setOcupado(true);
     try {
       const corpo = {
@@ -723,7 +732,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         observacao: f.observacao || null,
         planoContaId: f.planoContaId,
         escopo: f.escopo,
-        itens: novos.map((n) => ({ obraItemId: n.obraItemId, eapNoId: n.eapNoId, quantidade: n.quantidade, observacao: null })),
+        itens: novos.map((n) => ({ natureza: n.natureza, obraItemId: n.obraItemId, eapNoId: n.eapNoId, quantidade: n.quantidade, observacao: null })),
       };
       const r = inicial
         ? await api<{ solicitacao: Solicitacao }>(`/sup/solicitacoes/${inicial.id}`, { metodo: 'PUT', corpo })
@@ -770,13 +779,40 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         </div>
       </div>
 
-      <h2>Serviços da obra</h2>
-      {!f.obraId && <p className="muted small">Escolha a obra para ver os serviços cadastrados nela.</p>}
+      <h2>Itens da solicitação</h2>
+      {!f.obraId && <p className="muted small">Escolha a obra para ver os serviços e insumos cadastrados nela.</p>}
       {f.obraId && composicoes === null && <p className="muted small">Carregando serviços…</p>}
       {f.obraId && composicoes !== null && (
         <>
-          {composicoes.length === 0 && <p className="small muted">Esta obra ainda não tem serviços cadastrados no orçamento.</p>}
+          <div className="campo">
+            <label htmlFor="serv-natureza">O que incluir</label>
+            <select
+              id="serv-natureza"
+              value={natureza}
+              onChange={(e) => {
+                setNatureza(e.target.value as 'servico' | 'insumo');
+                setAdd({ obraItemId: '', eapNoId: '', quantidade: '' });
+                setSaldo(null);
+              }}
+            >
+              <option value="servico">Serviço</option>
+              <option value="insumo">Fornecimento de insumo</option>
+            </select>
+          </div>
+          {natureza === 'servico' && composicoes.length === 0 && <p className="small muted">Esta obra ainda não tem serviços cadastrados no orçamento.</p>}
+          {natureza === 'insumo' && insumosObra.length === 0 && <p className="small muted">Esta obra ainda não tem insumos cadastrados na planilha.</p>}
           <div className="campos editor-linha">
+            {natureza === 'insumo' ? (
+              <SeletorBusca
+                id="serv-insumo"
+                label="Insumo"
+                opcoes={insumosObra.map((i) => ({ id: i.id, rotulo: `${i.codigo} · ${i.descricao}` }))}
+                valor={add.obraItemId}
+                onChange={(v) => setAdd({ ...add, obraItemId: v })}
+                vazio="Escolha o insumo"
+                resultadosVisiveis
+              />
+            ) : (
             <SeletorBusca
               id="serv-item"
               label="Serviço"
@@ -789,7 +825,8 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
               vazio="Escolha o serviço"
               listaCompleta
             />
-            {nivel !== 'obra' && add.obraItemId && !add.eapNoId && (
+            )}
+            {nivel !== 'obra' && add.obraItemId && (natureza === 'insumo' || !add.eapNoId) && (
               <div className="campo">
                 <label htmlFor="serv-no">Nó da EAP ({(ROTULO_NIVEL as Record<string, string>)[nivel] ?? nivel})</label>
                 <select id="serv-no" value={add.eapNoId} onChange={(e) => setAdd({ ...add, eapNoId: e.target.value })}>
@@ -803,7 +840,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
               <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
                 <input id="serv-qtd" className="mono" inputMode="decimal" value={add.quantidade} onChange={(e) => setAdd({ ...add, quantidade: e.target.value })} />
                 {(() => {
-                  const unidade = composicoes?.find((i) => i.id === add.obraItemId)?.unidade;
+                  const unidade = (natureza === 'insumo' ? insumosObra : composicoes)?.find((i) => i.id === add.obraItemId)?.unidade;
                   return unidade ? <span className="small muted">({unidadeTexto(unidade)})</span> : null;
                 })()}
               </span>
@@ -816,7 +853,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
             </div>
           )}
           <div className="acoes">
-            <button className="btn btn-secundario" type="button" onClick={incluirNovo}>Incluir serviço</button>
+            <button className="btn btn-secundario" type="button" onClick={incluirNovo}>{natureza === 'insumo' ? 'Incluir insumo' : 'Incluir serviço'}</button>
           </div>
         </>
       )}
@@ -824,13 +861,14 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       {novos.length > 0 && (
         <table className="tabela">
           <thead>
-            <tr><th>EAP</th><th>Serviço</th><th>Un.</th><th className="num">Quantidade</th><th style={{ width: 90 }} /></tr>
+            <tr><th>EAP</th><th>Item</th><th>Tipo</th><th>Un.</th><th className="num">Quantidade</th><th style={{ width: 90 }} /></tr>
           </thead>
           <tbody>
             {novos.map((n) => (
               <tr key={n.chave}>
                 <td className="mono small">{n.eapCodigo ?? '—'}</td>
                 <td>{n.descricao}{n.codigo && <div className="small muted mono">{n.codigo}</div>}</td>
+                <td>{n.natureza === 'insumo' ? 'Insumo' : 'Serviço'}</td>
                 <td>{unidadeTexto(n.unidade)}</td>
                 <td className="num">{qtd(n.quantidade, n.unidade)}</td>
                 <td><button className="btn btn-link" type="button" onClick={() => setNovos(novos.filter((x) => x.chave !== n.chave))}>Remover</button></td>
@@ -844,7 +882,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         <label htmlFor="serv-obs">Observação</label>
         <textarea id="serv-obs" rows={2} maxLength={500} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} placeholder="Local, condições, prazo de execução…" />
       </div>
-      <p className="small muted" style={{ marginBottom: 0 }}>{novos.length} {novos.length === 1 ? 'serviço na solicitação' : 'serviços na solicitação'}.</p>
+      <p className="small muted" style={{ marginBottom: 0 }}>{novos.length} {novos.length === 1 ? 'item na solicitação' : 'itens na solicitação'}.</p>
       <div className="acoes">
         <button className="btn btn-primario" type="submit" disabled={ocupado || !f.obraId || !f.planoContaId || !f.escopo || novos.length === 0}>{ocupado ? 'Salvando…' : inicial ? 'Salvar alterações' : 'Registrar solicitação'}</button>
         {aoCancelar && <button className="btn btn-secundario" type="button" onClick={aoCancelar}>Cancelar</button>}
@@ -1000,16 +1038,17 @@ export function SolicitacaoDetalhe() {
       ) : (
         <>
           <div className="card tabela-caixa solicitacao-itens">
-            <h2>{servico ? 'Serviços' : 'Insumos'} <span className="small muted" style={{ fontWeight: 400 }}>· {s.itens.length} {s.itens.length === 1 ? 'item' : 'itens'}</span></h2>
+            <h2>{servico ? 'Serviços e insumos' : 'Insumos'} <span className="small muted" style={{ fontWeight: 400 }}>· {s.itens.length} {s.itens.length === 1 ? 'item' : 'itens'}</span></h2>
             <table className="tabela">
               <thead>
-                <tr><th style={{ width: '18%' }}>Código</th><th>{servico ? 'Serviço' : 'Insumo'}</th><th className="num" style={{ width: '16%' }}>Quantidade</th>{mexeNosItens && <th className="nao-imprimir" style={{ width: 170 }} />}</tr>
+                <tr><th style={{ width: '18%' }}>Código</th><th>{servico ? 'Item' : 'Insumo'}</th>{servico && <th style={{ width: 90 }}>Tipo</th>}<th className="num" style={{ width: '16%' }}>Quantidade</th>{mexeNosItens && <th className="nao-imprimir" style={{ width: 170 }} />}</tr>
               </thead>
               <tbody>
                 {s.itens.map((i) => (
                   <tr key={i.id}>
                     <td className="mono small">{i.codigo ?? '—'}</td>
                     <td>{i.descricao}</td>
+                    {servico && <td>{i.natureza === 'insumo' ? 'Insumo' : 'Serviço'}</td>}
                     <td className="mono" style={{ textAlign: 'right' }}>
                       {linhaEdit?.id === i.id ? (
                         <input aria-label="Quantidade" className="mono" style={{ width: 90 }} inputMode="decimal" value={linhaEdit.quantidade} onChange={(e) => setLinhaEdit({ ...linhaEdit, quantidade: e.target.value })} />
