@@ -25,6 +25,7 @@ import {
   type TipoSolicitacao,
 } from '../componentes/Suprimentos';
 import { ROTULO_NIVEL } from './EngObras';
+import { useSessao } from '../sessao';
 
 const FILTROS = [
   { id: '', texto: 'Em andamento' },
@@ -903,7 +904,7 @@ export function SolicitacaoDetalhe() {
   }, [id]);
   useEffect(carregar, [carregar]);
 
-  async function acao(caminho: 'finalizar' | 'reabrir' | 'cancelar', pergunta?: string) {
+  async function acao(caminho: 'finalizar' | 'reabrir' | 'reabrir-atendida' | 'cancelar', pergunta?: string) {
     if (!s) return;
     if (pergunta && !window.confirm(pergunta)) return;
     setErro('');
@@ -971,6 +972,9 @@ export function SolicitacaoDetalhe() {
   if (!s) return erro ? <div className="alerta alerta-erro">{erro}</div> : <p className="muted">Carregando…</p>;
   const emAberto = s.status === 'aberta' || s.status === 'finalizada' || s.status === 'em_cotacao';
   const servico = s.tipo === 'servico';
+  const { usuario } = useSessao();
+  const dono = usuario?.perfil === 'dono';
+  const gestor = usuario?.perfil === 'gestor';
   const mexeNosItens = !servico && s.status === 'aberta' && !!s.obra;
 
   return (
@@ -1069,6 +1073,16 @@ export function SolicitacaoDetalhe() {
                   <button className="btn btn-primario" type="button" onClick={() => setCotar({ fornecedorIds: [], prazoResposta: somarDias(hojeLocal(), 3) })}>Cotar com fornecedores</button>
                   <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => acao('reabrir')}>Reabrir para editar</button>
                 </>
+              )}
+              {servico && s.status === 'atendida' && (dono || gestor) && (
+                <button
+                  className="btn btn-link"
+                  type="button"
+                  disabled={ocupado}
+                  onClick={() => acao('reabrir-atendida', 'Reabrir esta solicitação? A cotação e os contratos gerados por ela serão cancelados (se nenhum estiver em uso). Depois você corrige e cota de novo.')}
+                >
+                  Reabrir para corrigir
+                </button>
               )}
               <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => acao('cancelar', 'Cancelar esta solicitação? Os insumos voltam a ficar pendentes na obra.')}>
                 Cancelar solicitação
