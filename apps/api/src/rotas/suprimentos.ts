@@ -1416,6 +1416,51 @@ export function rotasSuprimentos(banco: Banco) {
       return { solicitacao: await detalharSolicitacao(banco, empresaId, atual.id) };
     });
 
+    /**
+     * Reabre uma solicitação de serviço já atendida (contratos gerados por engano ou pedido com erro), para corrigir e
+     * cotar de novo. Só dono ou gestor. Cancela a cotação concluída e os contratos gerados por ela, se nenhum estiver em uso.
+     */
+    app.post<{ Params: { id: string } }>('/solicitacoes/:id/reabrir-atendida', async (req) => {
+      const empresaId = empresaDo(req);
+      const u = usuarioDe(req);
+      if (u.perfil !== 'dono' && u.perfil !== 'gestor') throw semPermissao();
+      await solicitacaoDaObraDele(req, empresaId, req.params.id);
+      await emTransacao(banco, async (c) => {
+        const s = (await c.query('SELECT id, numero, tipo, status FROM solicitacoes_compra WHERE id = $1 AND empresa_id = $2 FOR UPDATE', [req.params.id, empresaId])).rows[0];
+        if (!s) throw naoEncontrado('Solicitação');
+        if (s.tipo !== 'servico' || s.status !== 'atendida') throw new ErroHttp(409, 'Só dá para reabrir uma solicitação de serviço já atendida.');
+
+        const cotacoes = (await c.query("SELECT id, numero FROM cotacoes WHERE solicitacao_id = $1 AND status = 'concluida'", [s.id])).rows;
+        const contratos = (await c.query("SELECT id, numero, status FROM contratos WHERE solicitacao_id = $1 AND status <> 'cancelado'", [s.id])).rows;
+        // Contrato aprovado pelo dono (vigente) pode ser reaberto, desde que não tenha medição nem pagamento em andamento.
+        for (const k of contratos) {
+          const medicao = (await c.query("SELECT 1 FROM medicoes WHERE contrato_id = $1 AND status IN ('rascunho', 'aguardando_aprovacao', 'aprovada') LIMIT 1", [k.id])).rowCount;
+          const pagamento = (await c.query("SELECT 1 FROM autorizacoes_pagamento WHERE contrato_id = $1 AND status IN ('aguardando_aprovacao', 'aprovada') LIMIT 1", [k.id])).rowCount;
+          if (k.status === 'encerrado' || medicao || pagamento)
+            throw new ErroHttp(409, `Contrato nº ${k.numero} já tem medição ou pagamento em andamento; cancele-os antes de reabrir a solicitação.`);
+        }
+        const pedidos = (await c.query("SELECT id, numero FROM pedidos_compra WHERE solicitacao_id = $1 AND status <> 'cancelado'", [s.id])).rows;
+        for (const p of pedidos) {
+          if ((await c.query("SELECT 1 FROM notas_fiscais WHERE pedido_id = $1 AND excluido_em IS NULL AND status <> 'cancelada'", [p.id])).rowCount)
+            throw new ErroHttp(409, `Pedido nº ${p.numero} tem nota lançada; não dá para reabrir a solicitação.`);
+        }
+
+        for (const p of pedidos) await c.query("UPDATE pedidos_compra SET status = 'cancelado', encerrado_motivo = 'Solicitação reaberta para correção', atualizado_em = now() WHERE id = $1", [p.id]);
+        for (const k of contratos) await c.query("UPDATE contratos SET status = 'cancelado', atualizado_em = now() WHERE id = $1", [k.id]);
+        for (const ct of cotacoes) await c.query("UPDATE cotacoes SET status = 'cancelada', atualizado_em = now() WHERE id = $1", [ct.id]);
+        await c.query("UPDATE solicitacoes_compra SET status = 'aberta', finalizada_em = NULL, atualizado_em = now() WHERE id = $1", [s.id]);
+        await auditar(c, {
+          empresaId,
+          usuarioId: u.id,
+          acao: 'alterar',
+          entidade: 'solicitacoes_compra',
+          entidadeId: s.id,
+          depois: { status: 'aberta', reaberta: true, cotacoesCanceladas: cotacoes.map((x) => x.numero), contratosCancelados: contratos.map((x) => x.numero), pedidosCancelados: pedidos.map((x) => x.numero) },
+        });
+      });
+      return { solicitacao: await detalharSolicitacao(banco, empresaId, req.params.id) };
+    });
+
     app.post<{ Params: { id: string } }>('/solicitacoes/:id/cancelar', async (req) => {
       const empresaId = empresaDo(req);
       await solicitacaoDaObraDele(req, empresaId, req.params.id);

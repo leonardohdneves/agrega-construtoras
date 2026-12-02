@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 444 rotas, 10 públicas, 4 do legado da concreteira.
+Total: 445 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -242,7 +242,7 @@ Total: 444 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Suprimentos
 
-88 rotas.
+89 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -264,6 +264,7 @@ Total: 444 rotas, 10 públicas, 4 do legado da concreteira.
 | `PUT /api/sup/solicitacoes/{id}` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `obraId`*, `data`, `necessidade`, `observacao`, `itens`* **ou** `tipo`, `obraId`*, `data`, `necessidade`, `observacao`, `planoContaId`*, `escopo`*, `itens`* |
 | `POST /api/sup/solicitacoes/{id}/finalizar` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `POST /api/sup/solicitacoes/{id}/reabrir` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
+| `POST /api/sup/solicitacoes/{id}/reabrir-atendida` |  | Dono, Gestor |  |  |
 | `POST /api/sup/solicitacoes/{id}/cancelar` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `GET /api/sup/conferencia-unidades` | Linhas de nota ligadas a um item de pedido cuja unidade do insumo é diferente da unidade do pedido. | Dono, Gestor, Comprador, Administrativo |  |  |
 | `PATCH /api/sup/conferencia-unidades/{id}` |  | Dono, Gestor, Comprador, Administrativo |  | `fatorEstoque`* |
