@@ -641,6 +641,17 @@ export function classeDoGrupo(grupo: string | null | undefined): ClasseCusto {
   return 'outros';
 }
 
+/**
+ * Classe de um insumo da obra para a solicitação de serviço: equipamento (grupo da tabela ou grupo da empresa "Equipamentos e
+ * locação"), mão de obra ou material (todo o resto: o que não tem grupo conta como material).
+ */
+export function classeInsumoObra(grupo: string | null | undefined, grupoEmpresa: string | null | undefined): 'material' | 'mao_obra' | 'equipamento' {
+  const c = classeDoGrupo(grupo);
+  if (c === 'equipamento' || c === 'mao_obra') return c;
+  const g = (grupoEmpresa ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  return /equip|loca/.test(g) ? 'equipamento' : 'material';
+}
+
 export type CustosValores = { material: number; mao_obra: number; equipamento: number; outros: number; total: number; peso: number };
 export type LinhaCusto =
   | ({ tipo: 'grupo'; nivel: NivelPlanilha; item: string; descricao: string } & CustosValores)

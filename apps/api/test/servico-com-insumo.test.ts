@@ -55,3 +55,27 @@ test('insumo de solicitação de serviço exige o nó da EAP', { skip: semBanco 
   const r = await ctx.pedir('comprador', 'POST', '/api/sup/solicitacoes', { corpo: corpo([{ natureza: 'insumo', obraItemId: insumo, quantidade: 5 }]) });
   assert.equal(r.status, 400, JSON.stringify(r.corpo));
 });
+
+test('o escopo define o que pode ser pedido: mão de obra só serviço, material só material, locação só equipamento', { skip: semBanco }, async () => {
+  const equip = await um(`INSERT INTO obra_itens (obra_id, tipo, codigo, descricao, unidade, preco_centavos, grupo) VALUES ($1, 'insumo', 'E-1', 'Betoneira (locação)', 'h', 3000, 'Equipamento') RETURNING id`, [obra]);
+  const pedir = (escopo: string, item: string) =>
+    ctx.pedir('comprador', 'POST', '/api/sup/solicitacoes', { corpo: { ...corpo([{ natureza: 'insumo', obraItemId: item, eapNoId: tarefa, quantidade: 2 }]), escopo } });
+  // A classe sai do grupo do insumo; o que não tem grupo é material.
+  const lista = (await ctx.pedir('dono', 'GET', `/api/eng/obras/${obra}/itens?tipo=insumo`)).corpo.itens as { id: string; classe: string }[];
+  assert.equal(lista.find((i) => i.id === equip)?.classe, 'equipamento');
+  assert.equal(lista.find((i) => i.id === insumo)?.classe, 'material');
+  assert.equal((await pedir('mo', insumo)).status, 400, 'mão de obra não abre insumos');
+  assert.equal((await pedir('mat', equip)).status, 400, 'material não aceita equipamento');
+  assert.equal((await pedir('eq', insumo)).status, 400, 'locação não aceita material');
+  assert.equal((await pedir('mat', insumo)).status, 201);
+  assert.equal((await pedir('eq', equip)).status, 201);
+  assert.equal((await pedir('mat_eq', equip)).status, 201);
+  assert.equal((await pedir('mat_mo_eq', insumo)).status, 201);
+});
+
+test('o grupo da empresa "Equipamentos e locação" também classifica o insumo como equipamento', { skip: semBanco }, async () => {
+  const grupo = await um(`INSERT INTO insumo_grupos (empresa_id, nome) VALUES ($1, 'Equipamentos e locação') RETURNING id`, [ctx.empresas.a]);
+  const andaime = await um(`INSERT INTO obra_itens (obra_id, tipo, codigo, descricao, unidade, preco_centavos, grupo_insumo_id) VALUES ($1, 'insumo', 'E-2', 'Andaime', 'dia', 500, $2) RETURNING id`, [obra, grupo]);
+  const r = await ctx.pedir('comprador', 'POST', '/api/sup/solicitacoes', { corpo: { ...corpo([{ natureza: 'insumo', obraItemId: andaime, eapNoId: tarefa, quantidade: 1 }]), escopo: 'eq' } });
+  assert.equal(r.status, 201, JSON.stringify(r.corpo));
+});
