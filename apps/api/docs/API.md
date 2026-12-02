@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 445 rotas, 10 públicas, 4 do legado da concreteira.
+Total: 447 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -242,7 +242,7 @@ Total: 445 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Suprimentos
 
-89 rotas.
+91 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -317,6 +317,8 @@ Total: 445 rotas, 10 públicas, 4 do legado da concreteira.
 | `GET /api/sup/autorizacoes` |  | Dono, Gestor, Comprador, Administrativo |  |  |
 | `POST /api/sup/autorizacoes` |  | Dono, Gestor, Comprador, Administrativo |  | `medicaoId`, `contratoId`, `tipo`, `vencimento`, `documento`, `formaPagamento`, `observacao`, `retencoes` |
 | `GET /api/sup/autorizacoes/{id}` |  | Dono, Gestor, Comprador, Administrativo |  |  |
+| `GET /api/sup/autorizacoes/leitura` | Leitura da nota de serviço por IA (foto ou PDF): só sugere os campos; a autorização só nasce depois de conferida. | Dono, Gestor, Comprador, Administrativo |  |  |
+| `POST /api/sup/autorizacoes/leitura` |  | Dono, Gestor, Comprador, Administrativo |  | `arquivo`*, `tipo`* |
 | `POST /api/sup/autorizacoes/{id}/aprovar` |  | Dono, Gestor, Comprador, Administrativo |  |  |
 | `POST /api/sup/autorizacoes/{id}/reprovar` |  | Dono, Gestor, Comprador, Administrativo |  | `motivo`* |
 | `POST /api/sup/autorizacoes/{id}/cancelar` |  | Dono, Gestor, Comprador, Administrativo |  |  |

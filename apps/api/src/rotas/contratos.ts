@@ -11,6 +11,9 @@ import { hojeBrasil } from '../lib/frota.ts';
 import { somarDias, somarMeses } from '../lib/financeiro.ts';
 import { dispensaAprovacao, lerRegras, podeAprovar, proximoNumero, textoRegras } from '../lib/aprovacao.ts';
 import { caminhoDaRota, empresaDo, exigir } from '../sessao.ts';
+import { ErroIa, iaDisponivel } from '../lib/ia-nota.ts';
+import { lerNotaServicoComIa } from '../lib/ia-autorizacao.ts';
+import { LIMITE_IA } from '../lib/limites.ts';
 import { centrosPermitidos, ehEngenheiroDeObra } from '../lib/obras-acesso.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -968,6 +971,34 @@ export function rotasContratos(banco: Banco) {
     });
 
     app.get<{ Params: { id: string } }>('/autorizacoes/:id', async (req) => ({ autorizacao: await detalharAutorizacao(banco, empresaDo(req), req.params.id, usuarioDe(req)) }));
+
+    // Leitura da nota de serviço por IA (foto ou PDF): só sugere os campos; a autorização só nasce depois de conferida.
+    app.get('/autorizacoes/leitura', async () => ({ ia: iaDisponivel() }));
+    const corpoPostAutorizacoesLeitura = z.object({
+      arquivo: z.string({ required_error: 'Envie a foto ou o PDF.' }).min(20, 'Arquivo vazio.'),
+      tipo: z.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], { errorMap: () => ({ message: 'Envie um PDF ou uma foto (JPG, PNG ou WEBP).' }) }),
+    });
+    app.post('/autorizacoes/leitura', { config: LIMITE_IA, bodyLimit: 16 * 1024 * 1024, schema: { body: corpoPostAutorizacoesLeitura } }, async (req) => {
+      const d = corpoPostAutorizacoesLeitura.parse(req.body);
+      if (!iaDisponivel()) throw new ErroHttp(503, 'A leitura por IA não está configurada. Preencha os dados manualmente.');
+      const bytes = Buffer.from(d.arquivo, 'base64');
+      if (bytes.length > 10 * 1024 * 1024) throw new ErroHttp(400, 'Arquivo grande demais (máximo 10 MB).');
+      let lido;
+      try {
+        lido = await lerNotaServicoComIa(bytes, d.tipo);
+      } catch (e) {
+        if (e instanceof ErroIa) throw new ErroHttp(502, e.message);
+        throw e;
+      }
+      const dados: Record<string, string | number> = {};
+      if (lido.documento) dados.documento = lido.documento;
+      if (lido.vencimento) dados.vencimento = lido.vencimento;
+      if (lido.formaPagamento) dados.formaPagamento = lido.formaPagamento;
+      if (lido.observacao) dados.observacao = lido.observacao;
+      for (const k of ['iss', 'inss', 'ir', 'pcc'] as const) if (lido[k] !== null) dados[k] = lido[k]!;
+      if (lido.valorBruto !== null) dados.valorBruto = lido.valorBruto;
+      return { dados, duvidas: lido.duvidas };
+    });
 
     const corpoPostAutorizacoes = z
     .object({

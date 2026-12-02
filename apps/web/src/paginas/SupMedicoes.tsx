@@ -1,3 +1,4 @@
+import { LeituraIa, type DadosLidos } from '../componentes/LeituraIa';
 import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -334,9 +335,31 @@ function FormAutorizacao({ m, aoCriar, aoFechar }: { m: Medicao; aoCriar: (id: s
     Object.fromEntries((['caucao', 'iss', 'inss', 'ir', 'pcc'] as const).map((k) => [k, moedaCampo(m.retencoesPrevistas[k])])) as Record<keyof Retencoes, string>,
   );
   const [erro, setErro] = useState('');
+  const [avisoLeitura, setAvisoLeitura] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const somaRet = (Object.keys(ret) as (keyof Retencoes)[]).reduce((s, k) => s + (lerNumero(ret[k]) ?? 0), 0);
   const liquido = Math.round((m.valor - somaRet - (m.totalDescontos ?? 0)) * 100) / 100;
+
+  // Leitura da nota de serviço por IA: só preenche o formulário; o usuário confere e emite.
+  function aplicarLeitura(d: DadosLidos) {
+    setAvisoLeitura('');
+    setF((x) => ({
+      ...x,
+      documento: typeof d.documento === 'string' ? d.documento : x.documento,
+      vencimento: typeof d.vencimento === 'string' ? d.vencimento : x.vencimento,
+      formaPagamento: typeof d.formaPagamento === 'string' && d.formaPagamento in NOMES_FORMA ? d.formaPagamento : x.formaPagamento,
+      observacao: typeof d.observacao === 'string' ? d.observacao : x.observacao,
+    }));
+    // Só troca a retenção que a nota informa (0 inclusive); a que a nota não traz fica com a % do contrato.
+    setRet((x) => {
+      const n = { ...x };
+      for (const k of ['iss', 'inss', 'ir', 'pcc'] as const) if (typeof d[k] === 'number') n[k] = moedaCampo(d[k] as number);
+      return n;
+    });
+    if (typeof d.valorBruto === 'number' && Math.abs(d.valorBruto - m.valor) > 0.009) {
+      setAvisoLeitura(`O valor da nota (${formatarMoeda(d.valorBruto)}) é diferente da medição (${formatarMoeda(m.valor)}). Confira antes de emitir.`);
+    }
+  }
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
@@ -365,6 +388,8 @@ function FormAutorizacao({ m, aoCriar, aoFechar }: { m: Medicao; aoCriar: (id: s
       <h2>Autorização de pagamento</h2>
       <span className="small muted">As retenções vêm das % do contrato. Ajuste se a nota de serviço trouxer valores diferentes.</span>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
+      <LeituraIa caminhoLeitura="/sup/autorizacoes/leitura" rotulo="Preencher pela nota de serviço (foto ou PDF)" aoLer={aplicarLeitura} />
+      {avisoLeitura && <div className="alerta" role="status">{avisoLeitura}</div>}
       <div className="campos">
         <div className="campo">
           <label htmlFor="ap-doc">Nota de serviço / documento</label>
