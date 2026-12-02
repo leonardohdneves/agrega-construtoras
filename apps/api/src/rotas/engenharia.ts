@@ -1419,7 +1419,7 @@ export function rotasEngenharia(banco: Banco) {
       const r = await banco.query(
         `SELECT oi.*, ${precoObra('oi')} AS preco,
                 (SELECT count(*)::int FROM obra_composicao_insumos ci WHERE ci.composicao_id = oi.id) AS componentes,
-                (SELECT count(*)::int FROM orcamento_itens oq WHERE oq.obra_item_id = oi.id) AS no_orcamento,
+                ((SELECT count(*)::int FROM orcamento_itens oq WHERE oq.obra_item_id = oi.id) + (SELECT count(*)::int FROM indireto_itens ii WHERE ii.obra_item_id = oi.id)) AS no_orcamento,
                 (SELECT coalesce(json_agg(json_build_object('unidade', u.unidade, 'fator', u.fator) ORDER BY u.unidade), '[]'::json) FROM obra_insumo_unidades u WHERE u.obra_item_id = oi.id) AS unidades_compra
            FROM obra_itens oi
           WHERE oi.obra_id = $1 AND ($2::text IS NULL OR oi.tipo = $2) AND ($3 = '' OR oi.codigo ILIKE $3 || '%' OR oi.descricao ILIKE '%' || $3 || '%')
@@ -1477,7 +1477,7 @@ export function rotasEngenharia(banco: Banco) {
         await banco.query(
           `SELECT oi.*, ${precoObra('oi')} AS preco,
                   (SELECT count(*)::int FROM obra_composicao_insumos ci WHERE ci.composicao_id = oi.id) AS componentes,
-                  (SELECT count(*)::int FROM orcamento_itens oq WHERE oq.obra_item_id = oi.id) AS no_orcamento
+                  ((SELECT count(*)::int FROM orcamento_itens oq WHERE oq.obra_item_id = oi.id) + (SELECT count(*)::int FROM indireto_itens ii WHERE ii.obra_item_id = oi.id)) AS no_orcamento
              FROM obra_itens oi WHERE oi.id = $1 AND oi.obra_id = $2`,
           [req.params.itemId, req.params.id],
         )
@@ -1874,7 +1874,7 @@ export function rotasEngenharia(banco: Banco) {
       const empresaId = empresaDo(req);
       await emTransacao(banco, async (c) => {
         const obra = await obraDaEmpresa(c, empresaId, req.params.id);
-        if ((await c.query('SELECT 1 FROM orcamento_itens WHERE obra_item_id = $1 LIMIT 1', [req.params.itemId])).rowCount)
+        if ((await c.query('SELECT 1 FROM orcamento_itens WHERE obra_item_id = $1 UNION ALL SELECT 1 FROM indireto_itens WHERE obra_item_id = $1 LIMIT 1', [req.params.itemId])).rowCount)
           throw new ErroHttp(409, 'Este item está no orçamento. Retire-o do orçamento antes.');
         if ((await c.query('SELECT 1 FROM obra_composicao_insumos WHERE insumo_id = $1 LIMIT 1', [req.params.itemId])).rowCount)
           throw new ErroHttp(409, 'Este insumo faz parte de um serviço da obra. Retire-o do serviço antes.');
@@ -3814,6 +3814,247 @@ export function rotasEngenharia(banco: Banco) {
       });
     });
 
+    // ---------------------------------------------------------------- planilha de custos indiretos
+    // Mesma montagem do custo direto (Obra, Etapa, Sub Etapa e Tarefa com serviço da obra e quantidade), em tabelas próprias.
+    // Sem BDI: o custo indireto entra na formação do preço (composição) e o BDI sai dela.
+
+    async function linhasIndiretas(c: Cliente, obraId: string) {
+      const r = await c.query(
+        `SELECT n.id, n.pai_id, n.nivel, n.codigo, n.descricao,
+                q.id AS linha_id, q.quantidade, oi.id AS item_id, oi.codigo AS item_codigo, oi.descricao AS item_descricao,
+                oi.unidade, ${precoObra('oi')} AS custo
+           FROM indireto_nos n
+           LEFT JOIN indireto_itens q ON q.no_id = n.id
+           LEFT JOIN obra_itens oi ON oi.id = q.obra_item_id
+          WHERE n.obra_id = $1`,
+        [obraId],
+      );
+      return r.rows
+        .map((x) => ({
+          id: x.id as string,
+          paiId: (x.pai_id as string | null) ?? null,
+          nivel: x.nivel as NivelPlanilha,
+          codigo: x.codigo as string,
+          descricao: x.descricao as string,
+          servico: x.linha_id
+            ? {
+                linhaId: x.linha_id as string,
+                itemId: x.item_id as string,
+                codigo: x.item_codigo as string,
+                descricaoServico: x.item_descricao as string,
+                unidade: x.unidade as string,
+                quantidade: Number(x.quantidade),
+                custoUnitario: reais(x.custo) ?? 0,
+              }
+            : null,
+        }))
+        .sort((a, b) => compararCodigo(a.codigo, b.codigo));
+    }
+
+    app.get<{ Params: { id: string } }>('/obras/:id/planilha-indireta', async (req) => {
+      const obra = await obraDaEmpresa(banco, empresaDo(req), req.params.id);
+      const linhas = await linhasIndiretas(banco, obra.id);
+      const valor = (l: (typeof linhas)[number]) => (l.servico ? r2(l.servico.quantidade * l.servico.custoUnitario) : 0);
+      const totais = totaisPlanilha(linhas.map((l) => ({ id: l.id, paiId: l.paiId, valor: valor(l) })));
+      return {
+        precoTotal: r2(linhas.reduce((t, l) => t + valor(l), 0)),
+        linhas: linhas.map((l) => ({ ...l, servico: l.servico && { ...l.servico, precoUnitario: l.servico.custoUnitario }, precoTotal: totais.get(l.id) ?? 0 })),
+      };
+    });
+
+    app.post<{ Params: { id: string } }>('/obras/:id/planilha-indireta', { schema: { body: esquemaLinhaPlanilha } }, async (req, reply) => {
+      const d = esquemaLinhaPlanilha.parse(req.body);
+      const empresaId = empresaDo(req);
+      const id = await emTransacao(banco, async (c) => {
+        const obra = await obraDaEmpresa(c, empresaId, req.params.id);
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`planilha-indireta:${obra.id}`]);
+        const erroServ = erroServicoNaLinha(d.nivel, !!d.itemId);
+        if (erroServ) throw new ErroHttp(400, erroServ);
+        if (d.itemId && !d.quantidade) throw new ErroHttp(400, 'Informe a quantidade do serviço.');
+        const existentes = (await c.query('SELECT id, nivel, codigo FROM indireto_nos WHERE obra_id = $1', [obra.id])).rows as { id: string; nivel: NivelPlanilha; codigo: string }[];
+        const paiId = d.paiId === undefined ? paiAutomatico(existentes, d.nivel) : d.paiId;
+        const pai = paiId ? existentes.find((n) => n.id === paiId) : null;
+        if (paiId && !pai) throw naoEncontrado('Linha de cima');
+        const erroPai = erroPaiPlanilha(pai?.nivel ?? null, d.nivel);
+        if (erroPai) throw new ErroHttp(400, erroPai);
+        let descricao = d.descricao;
+        if (d.itemId) {
+          const descServico = await servicoDaObra(c, obra.id, d.itemId);
+          if (!descricao) descricao = descServico;
+        }
+        if (descricao.length < 2) throw new ErroHttp(400, 'Descreva a linha.');
+        const irmaos = (await c.query('SELECT codigo FROM indireto_nos WHERE obra_id = $1 AND pai_id IS NOT DISTINCT FROM $2', [obra.id, pai?.id ?? null])).rows as { codigo: string }[];
+        const maior = irmaos.reduce((m, x) => Math.max(m, Number(x.codigo.split('.').pop())), 0);
+        const no = (
+          await c.query('INSERT INTO indireto_nos (obra_id, pai_id, nivel, codigo, descricao) VALUES ($1,$2,$3,$4,$5) RETURNING id', [obra.id, pai?.id ?? null, d.nivel, codigoDoNo(pai?.codigo ?? null, maior), descricao])
+        ).rows[0];
+        if (d.itemId && d.quantidade) {
+          const ordem = (await c.query('SELECT coalesce(max(ordem), 0) + 1 AS n FROM indireto_itens WHERE obra_id = $1', [obra.id])).rows[0].n;
+          await c.query('INSERT INTO indireto_itens (obra_id, no_id, obra_item_id, quantidade, ordem) VALUES ($1,$2,$3,$4,$5)', [obra.id, no.id, d.itemId, d.quantidade, ordem]);
+        }
+        return no.id as string;
+      });
+      reply.code(201);
+      return { id };
+    });
+
+    /** Grava a nova numeração dos custos indiretos (em dois passos, por causa do código único por obra). */
+    async function gravarCodigosIndiretos(c: Cliente, obraId: string, codigos: Map<string, string>) {
+      const atuais = (await c.query('SELECT id, codigo FROM indireto_nos WHERE obra_id = $1', [obraId])).rows as { id: string; codigo: string }[];
+      const mudam = atuais.filter((n) => codigos.has(n.id) && codigos.get(n.id) !== n.codigo);
+      if (!mudam.length) return;
+      const ids = mudam.map((n) => n.id);
+      await c.query(`UPDATE indireto_nos SET codigo = 'tmp-' || id::text WHERE id = ANY($1::uuid[])`, [ids]);
+      await c.query('UPDATE indireto_nos n SET codigo = x.codigo FROM unnest($1::uuid[], $2::text[]) AS x(id, codigo) WHERE n.id = x.id', [ids, mudam.map((n) => codigos.get(n.id)!)]);
+    }
+    const nosIndiretos = async (c: Cliente, obraId: string) =>
+      (await c.query('SELECT id, pai_id, codigo, nivel, descricao FROM indireto_nos WHERE obra_id = $1', [obraId])).rows.map((n) => ({
+        id: n.id as string,
+        paiId: (n.pai_id as string | null) ?? null,
+        codigo: n.codigo as string,
+        nivel: n.nivel as NivelPlanilha,
+        descricao: n.descricao as string,
+      }));
+
+    app.put<{ Params: { id: string; noId: string } }>('/obras/:id/planilha-indireta/:noId', { schema: { body: corpoPutObrasPlanilha } }, async (req) => {
+      const d = corpoPutObrasPlanilha.parse(req.body);
+      const empresaId = empresaDo(req);
+      await emTransacao(banco, async (c) => {
+        const obra = await obraDaEmpresa(c, empresaId, req.params.id);
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`planilha-indireta:${obra.id}`]);
+        const nos = await nosIndiretos(c, obra.id);
+        const no = nos.find((n) => n.id === req.params.noId);
+        if (!no) throw naoEncontrado('Linha da planilha');
+        if (d.descricao !== undefined) await c.query('UPDATE indireto_nos SET descricao = $2 WHERE id = $1', [no.id, d.descricao]);
+        let linha = (await c.query('SELECT id, quantidade FROM indireto_itens WHERE no_id = $1', [no.id])).rows[0];
+        if (d.itemId === null && linha) {
+          await c.query('DELETE FROM indireto_itens WHERE id = $1', [linha.id]);
+          linha = undefined;
+        }
+        const novoNivel = d.nivel ?? no.nivel;
+        const novoPaiId = d.paiId !== undefined ? d.paiId : no.paiId;
+        const mudaPai = novoPaiId !== no.paiId;
+        const mudaNivel = novoNivel !== no.nivel;
+        if (mudaPai || mudaNivel) {
+          const pai = novoPaiId ? nos.find((n) => n.id === novoPaiId) : undefined;
+          if (novoPaiId && !pai) throw naoEncontrado('Linha de cima');
+          if (novoPaiId && subarvore(nos, [no.id]).has(novoPaiId)) throw new ErroHttp(400, 'A linha não pode ficar dentro dela mesma nem de uma linha abaixo dela.');
+          if (mudaNivel) {
+            const filhos = nos.filter((n) => n.paiId === no.id).map((n) => n.nivel);
+            const erroNivel = erroMudarNivel(pai?.nivel ?? null, novoNivel, filhos, !!linha && !d.itemId);
+            if (erroNivel) throw new ErroHttp(400, erroNivel);
+          } else {
+            const erroPai = erroPaiPlanilha(pai?.nivel ?? null, no.nivel);
+            if (erroPai) throw new ErroHttp(400, erroPai);
+          }
+          if (mudaNivel) {
+            await c.query('UPDATE indireto_nos SET nivel = $2 WHERE id = $1', [no.id, novoNivel]);
+            no.nivel = novoNivel;
+          }
+          if (mudaPai) {
+            await c.query('UPDATE indireto_nos SET pai_id = $2 WHERE id = $1', [no.id, novoPaiId]);
+            await gravarCodigosIndiretos(c, obra.id, reposicionarLinha(nos, no.id, novoPaiId));
+          }
+        }
+        if (d.itemId === null) {
+          // serviço já retirado acima
+        } else if (d.itemId) {
+          const erroServ = erroServicoNaLinha(no.nivel, true);
+          if (erroServ) throw new ErroHttp(400, erroServ);
+          await servicoDaObra(c, obra.id, d.itemId);
+          const quantidade = d.quantidade ?? (linha ? Number(linha.quantidade) : null);
+          if (!quantidade) throw new ErroHttp(400, 'Informe a quantidade do serviço.');
+          if (linha) await c.query('UPDATE indireto_itens SET obra_item_id = $2, quantidade = $3 WHERE id = $1', [linha.id, d.itemId, quantidade]);
+          else {
+            const ordem = (await c.query('SELECT coalesce(max(ordem), 0) + 1 AS n FROM indireto_itens WHERE obra_id = $1', [obra.id])).rows[0].n;
+            await c.query('INSERT INTO indireto_itens (obra_id, no_id, obra_item_id, quantidade, ordem) VALUES ($1,$2,$3,$4,$5)', [obra.id, no.id, d.itemId, quantidade, ordem]);
+          }
+        } else if (d.quantidade !== undefined) {
+          if (!linha) throw new ErroHttp(400, 'Esta linha não tem serviço.');
+          await c.query('UPDATE indireto_itens SET quantidade = $2 WHERE id = $1', [linha.id, d.quantidade]);
+        }
+      });
+      return { ok: true };
+    });
+
+    app.post<{ Params: { id: string; noId: string } }>('/obras/:id/planilha-indireta/:noId/mover', { schema: { body: corpoPostObrasPlanilhaMover } }, async (req) => {
+      const d = corpoPostObrasPlanilhaMover.parse(req.body);
+      const empresaId = empresaDo(req);
+      await emTransacao(banco, async (c) => {
+        const obra = await obraDaEmpresa(c, empresaId, req.params.id);
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`planilha-indireta:${obra.id}`]);
+        const nos = await nosIndiretos(c, obra.id);
+        if (!nos.some((n) => n.id === req.params.noId)) throw naoEncontrado('Linha da planilha');
+        const codigos = moverLinha(nos, req.params.noId, d.direcao);
+        if (!codigos) throw new ErroHttp(400, d.direcao === 'cima' ? 'Esta linha já é a primeira do seu grupo.' : 'Esta linha já é a última do seu grupo.');
+        await gravarCodigosIndiretos(c, obra.id, codigos);
+      });
+      return { ok: true };
+    });
+
+    app.delete<{ Params: { id: string; noId: string } }>('/obras/:id/planilha-indireta/:noId', async (req) => {
+      const empresaId = empresaDo(req);
+      await emTransacao(banco, async (c) => {
+        const obra = await obraDaEmpresa(c, empresaId, req.params.id);
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`planilha-indireta:${obra.id}`]);
+        const no = (await c.query('SELECT id FROM indireto_nos WHERE id = $1 AND obra_id = $2', [req.params.noId, obra.id])).rows[0];
+        if (!no) throw naoEncontrado('Linha da planilha');
+        if ((await c.query('SELECT 1 FROM indireto_nos WHERE pai_id = $1 LIMIT 1', [no.id])).rowCount) throw new ErroHttp(409, 'Esta linha tem linhas abaixo dela. Exclua-as antes.');
+        await c.query('DELETE FROM indireto_nos WHERE id = $1', [no.id]);
+        await gravarCodigosIndiretos(c, obra.id, renumerar(await nosIndiretos(c, obra.id)));
+      });
+      return { ok: true };
+    });
+
+    app.post<{ Params: { id: string } }>('/obras/:id/planilha-indireta/colar', { schema: { body: corpoColarPlanilha } }, async (req) => {
+      const d = corpoColarPlanilha.parse(req.body);
+      const empresaId = empresaDo(req);
+      return emTransacao(banco, async (c) => {
+        const obra = await obraDaEmpresa(c, empresaId, req.params.id);
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`planilha-indireta:${obra.id}`]);
+        const nos = await nosIndiretos(c, obra.id);
+        const porId = new Map(nos.map((n) => [n.id, n]));
+        const alvo = porId.get(d.antesDeId);
+        if (!alvo || d.ids.some((id) => !porId.has(id))) throw naoEncontrado('Linha da planilha');
+        const paiNivel = alvo.paiId ? porId.get(alvo.paiId)!.nivel : null;
+        const { copias, codigos } = planejarColagem(nos, d.ids, d.antesDeId, () => randomUUID());
+        for (const k of copias) {
+          if (k.paiId !== alvo.paiId) continue;
+          const erro = erroPaiPlanilha(paiNivel, k.nivel);
+          if (erro) throw new ErroHttp(400, erro);
+        }
+        const servicos = (await c.query('SELECT no_id, obra_item_id, quantidade FROM indireto_itens WHERE obra_id = $1 ORDER BY ordem', [obra.id])).rows as { no_id: string; obra_item_id: string; quantidade: number }[];
+        const servicoDe = new Map(servicos.map((x) => [x.no_id, x]));
+        let ordem = Number((await c.query('SELECT coalesce(max(ordem), 0) AS n FROM indireto_itens WHERE obra_id = $1', [obra.id])).rows[0].n);
+        for (const k of copias) {
+          await c.query('INSERT INTO indireto_nos (id, obra_id, pai_id, nivel, codigo, descricao) VALUES ($1,$2,$3,$4,$5,$6)', [k.id, obra.id, k.paiId, k.nivel, `tmp-${k.id}`, porId.get(k.origemId)!.descricao]);
+          const sv = servicoDe.get(k.origemId);
+          if (sv) {
+            ordem += 1;
+            await c.query('INSERT INTO indireto_itens (obra_id, no_id, obra_item_id, quantidade, ordem) VALUES ($1,$2,$3,$4,$5)', [obra.id, k.id, sv.obra_item_id, sv.quantidade, ordem]);
+          }
+        }
+        await gravarCodigosIndiretos(c, obra.id, codigos);
+        return { coladas: copias.length };
+      });
+    });
+
+    app.post<{ Params: { id: string } }>('/obras/:id/planilha-indireta/excluir-lote', { schema: { body: corpoLotePlanilha } }, async (req) => {
+      const d = corpoLotePlanilha.parse(req.body);
+      const empresaId = empresaDo(req);
+      return emTransacao(banco, async (c) => {
+        const obra = await obraDaEmpresa(c, empresaId, req.params.id);
+        await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`planilha-indireta:${obra.id}`]);
+        const nos = await nosIndiretos(c, obra.id);
+        if (d.ids.some((id) => !nos.some((n) => n.id === id))) throw naoEncontrado('Linha da planilha');
+        const saem = [...subarvore(nos, d.ids)];
+        await c.query('DELETE FROM indireto_nos WHERE id = ANY($1::uuid[])', [saem]);
+        const sobram = new Set(saem);
+        await gravarCodigosIndiretos(c, obra.id, renumerar(nos.filter((n) => !sobram.has(n.id))));
+        return { excluidas: saem.length };
+      });
+    });
+
     // ---------------------------------------------------------------- relatório de orçamento
 
     /** Insumos (já desdobrados) de cada serviço lançado na planilha, com o preço da obra. */
@@ -3836,7 +4077,7 @@ export function rotasEngenharia(banco: Banco) {
     }
 
     // Curva ABC: serviços (preço com BDI) ou insumos (custo direto), do maior para o menor valor, com classes A, B e C.
-    // ---------------------------------------------------------------- composição do preço (indiretos, acessórios, impostos, lucratividade)
+    // ---------------------------------------------------------------- composição do preço (custos indiretos pela planilha, acessórios, impostos, lucratividade)
 
     const pctCampo = z.number().min(0, 'O percentual não pode ser negativo.').max(99.99, 'Percentual alto demais.');
     const esquemaComposicao = z.object({
@@ -3844,7 +4085,6 @@ export function rotasEngenharia(banco: Banco) {
       imprevistos: pctCampo,
       cdi: pctCampo,
       lucro: pctCampo,
-      indiretos: z.array(z.object({ descricao: z.string().trim().min(2, 'Descreva o custo indireto.').max(200), valor: z.number().min(0, 'O valor não pode ser negativo.') })),
       // Só os impostos digitados; o DAS é calculado pelo enquadramento da empresa.
       impostos: z.array(z.object({ descricao: z.string().trim().min(2, 'Descreva o imposto.').max(200), percentual: pctCampo })),
     });
@@ -3862,7 +4102,7 @@ export function rotasEngenharia(banco: Banco) {
         ? (await c.query('SELECT regime_tributario, simples_anexo, simples_faixa FROM empresas_grupo WHERE id = $1', [obra.empresa_grupo_id])).rows[0]
         : (await c.query('SELECT regime_tributario, simples_anexo, simples_faixa FROM empresas WHERE id = $1', [obra.empresa_id])).rows[0];
       const simples = !emp || emp.regime_tributario === 'simples';
-      const ind = (await c.query('SELECT id, descricao, valor_centavos FROM obra_custos_indiretos WHERE obra_id = $1 ORDER BY ordem, criado_em', [obra.id])).rows;
+      const indireto = (await linhasIndiretas(c, obra.id)).reduce((t, l) => t + (l.servico ? r2(l.servico.quantidade * l.servico.custoUnitario) : 0), 0);
       const imp = (await c.query('SELECT id, descricao, percentual FROM obra_impostos WHERE obra_id = $1 ORDER BY ordem, criado_em', [obra.id])).rows;
       const percentuais = {
         administracao: Number(p?.administracao_pct ?? 0),
@@ -3879,9 +4119,8 @@ export function rotasEngenharia(banco: Banco) {
       const digitados = (imp.length ? imp : [{ descricao: 'ISS (quando devido na nota)', percentual: 0 }]).map((x) => ({ descricao: x.descricao as string, percentual: Number(x.percentual), automatico: false }));
       // Fora do Simples não há DAS automático: valem só os impostos digitados.
       const impostos = simples ? [das, ...digitados] : digitados;
-      const indiretos = ind.map((x) => ({ descricao: x.descricao as string, valor: reais(x.valor_centavos)! }));
-      const formacao = formacaoPreco(direto, indiretos.reduce((s, x) => s + x.valor, 0), { administracao: percentuais.administracao, imprevistos: percentuais.imprevistos, financeiro: percentuais.cdi, lucro: percentuais.lucro }, impostos.map((x) => x.percentual));
-      return { direto: r2(direto), percentuais, indiretos, impostos, formacao };
+      const formacao = formacaoPreco(direto, indireto, { administracao: percentuais.administracao, imprevistos: percentuais.imprevistos, financeiro: percentuais.cdi, lucro: percentuais.lucro }, impostos.map((x) => x.percentual));
+      return { direto: r2(direto), indireto: r2(indireto), percentuais, impostos, formacao };
     }
 
     /** BDI que vale para a obra: o da composição quando ela existe; senão, o cadastrado. */
@@ -3907,10 +4146,6 @@ export function rotasEngenharia(banco: Banco) {
              cdi_pct = EXCLUDED.cdi_pct, lucro_pct = EXCLUDED.lucro_pct, atualizado_em = now()`,
           [obra.id, d.administracao, d.imprevistos, d.cdi, d.lucro],
         );
-        await c.query('DELETE FROM obra_custos_indiretos WHERE obra_id = $1', [obra.id]);
-        for (const [n, x] of d.indiretos.entries()) {
-          await c.query('INSERT INTO obra_custos_indiretos (obra_id, descricao, valor_centavos, ordem) VALUES ($1,$2,$3,$4)', [obra.id, x.descricao, cent(x.valor), n]);
-        }
         await c.query('DELETE FROM obra_impostos WHERE obra_id = $1', [obra.id]);
         for (const [n, x] of d.impostos.entries()) {
           await c.query('INSERT INTO obra_impostos (obra_id, descricao, percentual, ordem) VALUES ($1,$2,$3,$4)', [obra.id, x.descricao, x.percentual, n]);
