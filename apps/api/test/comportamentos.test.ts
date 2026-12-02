@@ -59,7 +59,7 @@ test('P34: PATCH da parcela apaga a observação quando ela vem vazia', { skip: 
 test('P34: solicitação de serviço sem o campo tipo é reconhecida pelo formato', { skip: semBanco }, async () => {
   const obraNivel = (await ctx.pedir('dono', 'POST', '/api/eng/obras', { corpo: { codigo: 'P34-S', nome: 'Obra no nível obra', nivelApropriacao: 'obra' } })).corpo.obra.id;
   const comp = await um(`INSERT INTO obra_itens (obra_id, tipo, codigo, descricao, unidade, preco_centavos) VALUES ($1, 'composicao', 'S-9', 'Pintura', 'm2', 1500) RETURNING id`, [obraNivel]);
-  const r = await ctx.pedir('dono', 'POST', '/api/sup/solicitacoes', { corpo: { obraId: obraNivel, planoContaId: despesa, escopo: 'mo', itens: [{ obraItemId: comp, quantidade: 10 }] } });
+  const r = await ctx.pedir('dono', 'POST', '/api/sup/solicitacoes', { corpo: { obraId: obraNivel, planoContaId: despesa, escopo: 'empreitada', modalidade: 'unitarios', itens: [{ obraItemId: comp, quantidade: 10 }] } });
   assert.equal(r.status, 201, JSON.stringify(r.corpo));
   assert.equal(r.corpo.solicitacao.tipo, 'servico');
 });

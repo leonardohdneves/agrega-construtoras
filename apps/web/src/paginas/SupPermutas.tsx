@@ -102,7 +102,7 @@ function Linhas({ titulo, lado, linhas, aoMudar }: { titulo: string; lado: strin
     <fieldset className="card" style={{ border: 'none', padding: 0 }}>
       <legend><strong>{titulo}</strong></legend>
       {linhas.map((l, i) => (
-        <div key={i} className="grade-campos" style={{ display: 'grid', gap: 8, gridTemplateColumns: 'minmax(0,3fr) 90px 100px 130px auto', alignItems: 'end', marginBottom: 8 }}>
+        <div key={i} className="linha-permuta">
           <div className="campo"><label htmlFor={`${lado}-d-${i}`}>Descrição</label><input id={`${lado}-d-${i}`} value={l.descricao} onChange={(e) => set(i, 'descricao', e.target.value)} /></div>
           <div className="campo"><label htmlFor={`${lado}-u-${i}`}>Unid.</label>
             <SelectUnidade id={`${lado}-u-${i}`} value={l.unidade} onChange={(valor) => set(i, 'unidade', valor)} />

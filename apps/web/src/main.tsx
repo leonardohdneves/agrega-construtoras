@@ -46,13 +46,10 @@ import { EstoqueEtiquetasImprimir } from './paginas/EstoqueEtiquetas';
 import { PatrimonioEtiquetasImprimir, SupPatrimonio } from './paginas/SupPatrimonio';
 import { SupRelatorios } from './paginas/SupRelatorios';
 import { Regras } from './paginas/Regras';
-import { Dre } from './paginas/Dre';
-import { Fluxo } from './paginas/Fluxo';
 import { RelFinanceiro } from './paginas/RelFinanceiro';
 import { RelAdm } from './paginas/RelAdm';
 import { RelConfig } from './paginas/RelConfig';
 import { RelGerencial } from './paginas/RelGerencial';
-import { Indicadores } from './paginas/Indicadores';
 import { Conciliacao } from './paginas/Conciliacao';
 import { ComVendas, EditarVenda, NovaVenda, VendaDetalhe } from './paginas/Comercial';
 import { ComPropostas, PropostaDetalhe, PropostaEditar, PropostaImprimir, PropostaNova } from './paginas/Propostas';
@@ -79,8 +76,6 @@ import { EngCanteiroVertical } from './paginas/EngCanteiroVertical';
 import { EngCanteiroOsEap } from './paginas/EngCanteiroOsEap';
 import { LaudosLista, LaudoGlp, LaudoPatologia, LaudoAvaliacao } from './paginas/Laudos';
 import { EngAcompanhamento } from './paginas/EngAcompanhamento';
-import { GerAcompanhamento } from './paginas/GerAcompanhamento';
-import { GerProducaoEquipe } from './paginas/GerProducaoEquipe';
 import { GerAdministrativo, GerFinanceiro, GerObras } from './paginas/GerAbas';
 import { MuralAvisos } from './paginas/Mural';
 
@@ -151,10 +146,11 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="ger/obras" element={<Protegido perfis={['dono', 'gestor']}><GerObras /></Protegido>} />
             <Route path="ger/administrativo" element={<Protegido perfis={['dono', 'gestor']}><GerAdministrativo /></Protegido>} />
             <Route path="ger/relatorios" element={<Protegido perfis={['dono', 'gestor']}><RelGerencial /></Protegido>} />
-            <Route path="ger/acompanhamento" element={<Protegido perfis={['dono', 'gestor']}><GerAcompanhamento /></Protegido>} />
-            <Route path="ger/indicadores" element={<Protegido perfis={['dono', 'gestor']}><Indicadores /></Protegido>} />
-            <Route path="ger/dre" element={<Protegido perfis={['dono', 'gestor']}><Dre /></Protegido>} />
-            <Route path="ger/fluxo" element={<Protegido perfis={['dono', 'gestor']}><Fluxo /></Protegido>} />
+            {/* Endereços antigos: as telas viraram abas do Gerencial (assim o menu destaca o item certo). */}
+            <Route path="ger/acompanhamento" element={<Navigate to="/ger/obras?aba=acompanhamento" replace />} />
+            <Route path="ger/indicadores" element={<Navigate to="/ger/administrativo?aba=indicadores" replace />} />
+            <Route path="ger/dre" element={<Navigate to="/ger/financeiro?aba=dre" replace />} />
+            <Route path="ger/fluxo" element={<Navigate to="/ger/financeiro?aba=fluxo" replace />} />
             <Route path="fin/conciliacao" element={<Protegido perfis={['dono', 'gestor']}><Conciliacao /></Protegido>} />
             <Route path="fin/regras" element={<Protegido perfis={['dono', 'gestor']}><Regras /></Protegido>} />
             <Route path="fin/plano-contas" element={<Protegido perfis={['dono', 'gestor']}><PlanoContas /></Protegido>} />
@@ -165,6 +161,7 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="sup/solicitacoes" element={<Protegido perfis={['dono', 'gestor']}><SupSolicitacoes /></Protegido>} />
             <Route path="sup/solicitacoes/nova" element={<Protegido perfis={['dono', 'gestor']}><NovaSolicitacao /></Protegido>} />
             <Route path="sup/solicitacoes/:id" element={<Protegido perfis={['dono', 'gestor']}><SolicitacaoDetalhe /></Protegido>} />
+            <Route path="sup/solicitacoes-servico/:id" element={<Protegido perfis={['dono', 'gestor']}><SolicitacaoDetalhe /></Protegido>} />
             <Route path="sup/solicitacoes-servico" element={<Protegido perfis={['dono', 'gestor']}><SupSolicitacoes tipo="servico" /></Protegido>} />
             <Route path="sup/solicitacoes-servico/nova" element={<Protegido perfis={['dono', 'gestor']}><NovaSolicitacao tipo="servico" /></Protegido>} />
             <Route path="sup/cotacoes" element={<Protegido perfis={['dono', 'gestor']}><SupCotacoes /></Protegido>} />
@@ -241,7 +238,7 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="com/vendas/:id/editar" element={<Protegido perfis={COMERCIAL}><EditarVenda /></Protegido>} />
             <Route path="incorporacao" element={<Protegido perfis={['dono', 'gestor']}><ComIncorporacao /></Protegido>} />
             <Route path="com/relatorios" element={<Protegido perfis={COMERCIAL}><ComRelatoriosContratos /></Protegido>} />
-            <Route path="ger/producao-equipe" element={<Protegido perfis={['dono', 'gestor']}><GerProducaoEquipe /></Protegido>} />
+            <Route path="ger/producao-equipe" element={<Navigate to="/ger/obras?aba=producao" replace />} />
             <Route path="mural" element={<MuralAvisos />} />
             <Route path="conta" element={<Conta />} />
             <Route path="admin/empresas" element={<Protegido perfis={['admin_sistema']}><AdminEmpresas /></Protegido>} />

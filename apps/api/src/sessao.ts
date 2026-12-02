@@ -111,7 +111,14 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
     if (senhaProvisoria && !ROTAS_COM_SENHA_PROVISORIA.has(`${req.method} ${caminhoDaRota(req)}`)) {
       throw new ErroHttp(403, 'Troque a senha inicial para continuar.', { senhaProvisoria: true });
     }
-    if (!acessoPermitido({ perfil: u.perfil, perfilSecundario: u.perfil_secundario, modulos: lista, perfisRota: perfis, url: caminhoDaRota(req), metodo: req.method, contratados })) throw semPermissao();
+    const pedido = { perfil: u.perfil, perfilSecundario: u.perfil_secundario, modulos: lista, perfisRota: perfis, url: caminhoDaRota(req), metodo: req.method };
+    if (!acessoPermitido({ ...pedido, contratados })) {
+      // Barrado só pelo contrato (o perfil teria acesso): diz que o módulo não foi contratado, e não que falta permissão.
+      if (contratados && acessoPermitido(pedido)) {
+        throw new ErroHttp(403, 'Este módulo não está contratado pela sua empresa. Para usá-lo, fale com o suporte do Agrega.', { moduloNaoContratado: true });
+      }
+      throw semPermissao();
+    }
     renovarSessao(req, reply);
   };
 }

@@ -704,6 +704,7 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
             <textarea id="p-obs" rows={3} value={f.observacoes} onChange={(e) => set('observacoes', e.target.value)} placeholder="Observações para o cliente: premissas, condições especiais, o que não está incluído." />
           </div>
           <div className="campo">
+            <label htmlFor="p-cond">Condições comerciais</label>
             <textarea id="p-cond" rows={4} value={f.condicoes} onChange={(e) => set('condicoes', e.target.value)} placeholder="Forma de pagamento, reajuste, responsabilidades, exclusões…" />
           </div>
 

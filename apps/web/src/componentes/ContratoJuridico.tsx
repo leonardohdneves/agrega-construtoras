@@ -18,20 +18,94 @@ type Clausula = { titulo: string; paragrafos: string[] };
 const pct = (n: number) => `${n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 const RETENCOES_NOMES: Record<keyof Retencoes, string> = { caucao: 'caução', iss: 'ISS', inss: 'INSS', ir: 'IR', pcc: 'PIS/COFINS/CSLL' };
 
-/** Cláusulas do contrato, do objeto ao foro. Função pura, para o texto ficar igual na tela e na impressão. */
-export function clausulasContrato(k: Contrato, contratante: string): Clausula[] {
-  const valor = formatarMoeda(k.resumo.valorContrato);
-  const retidos = (Object.keys(RETENCOES_NOMES) as (keyof Retencoes)[]).filter((c) => k.retencoes[c] > 0);
-  const forma = k.formaPagamento ? NOMES_FORMA[k.formaPagamento as FormaPagamento] ?? k.formaPagamento : 'a combinar';
-  const vigencia = k.fim
-    ? `de ${formatarData(k.inicio)} a ${formatarData(k.fim)}`
-    : `a partir de ${formatarData(k.inicio)}, por prazo indeterminado, até a conclusão dos serviços contratados`;
+/** Partes do escopo de fornecimento (fora da empreitada): mão de obra, material e locação de equipamento. */
+function partesDoEscopo(escopo: Contrato['escopo']) {
+  if (!escopo || escopo === 'empreitada') return null;
+  return { mo: escopo.includes('mo'), mat: escopo.includes('mat'), eq: escopo.includes('eq') };
+}
 
+/** Título do contrato conforme o escopo. */
+export function tituloContrato(k: Contrato): string {
+  if (k.escopo === 'empreitada') return k.modalidade === 'global' ? 'Contrato de empreitada global' : 'Contrato de empreitada por preços unitários';
+  if (k.escopo === 'mat') return 'Contrato de fornecimento de material';
+  if (k.escopo === 'eq') return 'Contrato de locação de equipamentos';
+  return 'Contrato de prestação de serviços';
+}
+
+const juntar = (l: string[]) => (l.length <= 1 ? l.join('') : `${l.slice(0, -1).join('; ')} e ${l[l.length - 1]}`);
+
+/** Objeto e preço/medição conforme o escopo e a modalidade (textos aprovados para cada possibilidade). */
+function objetoEPreco(k: Contrato, valor: string): Clausula[] {
+  const obra = `na obra indicada pela CONTRATANTE${k.centroCusto ? ` (${k.centroCusto})` : ''}`;
+  const foraDoEscopo = 'Serviços ou fornecimentos fora do escopo contratado só são pagos mediante aditivo por escrito, assinado pelas partes antes da execução.';
+  if (k.escopo === 'empreitada' && k.modalidade === 'global') {
+    return [
+      {
+        titulo: 'Objeto',
+        paragrafos: [
+          `A CONTRATADA executa para a CONTRATANTE, por empreitada global, com fornecimento de material, os serviços de ${k.objeto}, ${obra}, conforme os projetos, as especificações e o escopo descritos no Anexo I, que faz parte deste contrato.`,
+        ],
+      },
+      {
+        titulo: 'Preço e medição',
+        paragrafos: [
+          `O preço global e fixo é de ${valor} e remunera todos os custos da execução, inclusive materiais, mão de obra, encargos, ferramentas, equipamentos e transporte.`,
+          'As quantidades do Anexo I são referência. Diferenças de quantidade dentro do escopo contratado não alteram o preço.',
+          'Cada medição apura o percentual físico executado no período, aprovado pela CONTRATANTE, aplicado sobre o preço global.',
+          foraDoEscopo,
+        ],
+      },
+    ];
+  }
+  if (k.escopo === 'empreitada') {
+    return [
+      {
+        titulo: 'Objeto',
+        paragrafos: [
+          `A CONTRATADA executa para a CONTRATANTE, por empreitada a preços unitários, com fornecimento de material, os serviços descritos no Anexo I, com suas quantidades e preços unitários, ${obra}. O Anexo I faz parte deste contrato.`,
+        ],
+      },
+      {
+        titulo: 'Preço e medição',
+        paragrafos: [
+          `O valor estimado do contrato é de ${valor}, resultado das quantidades previstas multiplicadas pelos preços unitários do Anexo I.`,
+          'Paga-se a quantidade efetivamente executada, medida e aprovada pela CONTRATANTE, multiplicada pelo preço unitário, que fica fixo durante a vigência. Os preços unitários remuneram materiais, mão de obra, encargos, ferramentas e transporte.',
+          'Quantidade acima da prevista no Anexo I depende de autorização escrita da CONTRATANTE antes da execução.',
+          foraDoEscopo,
+        ],
+      },
+    ];
+  }
+  const p = partesDoEscopo(k.escopo);
+  if (p) {
+    const itens = [
+      p.mo && 'o fornecimento de mão de obra nas funções, quantidades e preços unitários do Anexo I (por hora, dia ou mês)',
+      p.mat && 'o fornecimento dos materiais do Anexo I',
+      p.eq && 'a locação dos equipamentos do Anexo I',
+    ].filter(Boolean) as string[];
+    return [
+      {
+        titulo: 'Objeto',
+        paragrafos: [`A CONTRATADA presta à CONTRATANTE, ${obra}, ${juntar(itens)}, referentes a ${k.objeto}. O Anexo I faz parte deste contrato.`],
+      },
+      {
+        titulo: p.mat && !p.mo && !p.eq ? 'Preço' : 'Preço e medição',
+        paragrafos: [
+          `O valor estimado do contrato é de ${valor}, resultado das quantidades previstas multiplicadas pelos preços unitários do Anexo I, que ficam fixos durante a vigência.`,
+          ...(p.mo ? ['Mão de obra: paga-se o tempo efetivamente trabalhado, apontado e aprovado pela CONTRATANTE, multiplicado pelos preços unitários do Anexo I.'] : []),
+          ...(p.mat ? ['Material: paga-se a quantidade entregue e aceita pela CONTRATANTE, multiplicada pelos preços unitários do Anexo I.'] : []),
+          ...(p.eq ? ['Locação: cobra-se o período de uso de cada equipamento, da entrega à devolução, registradas em termos de entrega e de devolução assinados pelas partes, pelos preços do Anexo I.'] : []),
+          foraDoEscopo,
+        ],
+      },
+    ];
+  }
+  // Contrato feito à mão, sem escopo de solicitação: texto geral.
   return [
     {
       titulo: 'Objeto',
       paragrafos: [
-        `A CONTRATADA presta à CONTRATANTE os serviços de ${k.objeto}, na obra indicada pela CONTRATANTE${k.centroCusto ? ` (${k.centroCusto})` : ''}, com a mão de obra, equipamentos e materiais previstos neste contrato.`,
+        `A CONTRATADA presta à CONTRATANTE os serviços de ${k.objeto}, ${obra}, com a mão de obra, equipamentos e materiais previstos neste contrato.`,
         k.tipo === 'itens'
           ? 'Os serviços, quantidades e preços unitários estão no Anexo I, que faz parte deste contrato.'
           : 'O serviço é contratado por valor global, pago conforme o percentual ou o valor executado em cada medição.',
@@ -46,6 +120,83 @@ export function clausulasContrato(k: Contrato, contratante: string): Clausula[] 
         'Serviços executados fora do escopo contratado só são pagos mediante aditivo por escrito, assinado pelas partes antes da execução.',
       ],
     },
+  ];
+}
+
+/** Cláusulas próprias de cada escopo (empreitada com material, mão de obra, material, locação), em ordem. */
+function clausulasDoEscopo(k: Contrato): Clausula[] {
+  const c: Clausula[] = [];
+  if (k.escopo === 'empreitada') {
+    c.push({
+      titulo: 'Fornecimento de material',
+      paragrafos: [
+        'A CONTRATADA fornece todos os materiais necessários à execução, novos, de primeira qualidade e conforme as especificações e as normas técnicas, e responde pela guarda deles até a entrega dos serviços.',
+        'Material recusado pela fiscalização da CONTRATANTE é substituído pela CONTRATADA, sem custo.',
+      ],
+    });
+    if (k.modalidade === 'global') {
+      c.push({ titulo: 'Mudanças de projeto ou de escopo', paragrafos: ['Mudanças de projeto ou de escopo pedidas pela CONTRATANTE são feitas por aditivo, com o preço acertado entre as partes antes da execução.'] });
+    }
+    return c;
+  }
+  const p = partesDoEscopo(k.escopo);
+  if (!p) return c;
+  if (p.mo) {
+    const daContratante = [!p.mat && 'os materiais', !p.eq && 'os equipamentos'].filter(Boolean) as string[];
+    c.push({
+      titulo: 'Mão de obra',
+      paragrafos: [
+        `${daContratante.length ? `A CONTRATANTE fornece ${daContratante.join(' e ')} necessários à execução. ` : ''}A CONTRATADA fornece as ferramentas manuais e os EPIs da sua equipe, zela pelos materiais recebidos e responde pelas perdas acima das normais do serviço.`,
+        'A CONTRATADA dirige a própria equipe. Os empregados dela não ficam subordinados à CONTRATANTE.',
+      ],
+    });
+  }
+  if (p.mat) {
+    c.push({
+      titulo: 'Entrega, recebimento e garantia do material',
+      paragrafos: [
+        'Os materiais são entregues no canteiro da obra, acompanhados de nota fiscal. Frete, carga e descarga correm por conta da CONTRATADA, salvo previsão diferente no Anexo I.',
+        'A CONTRATANTE confere o material na entrega e pode recusar o que estiver fora da especificação, avariado ou em quantidade diferente. O material recusado é substituído pela CONTRATADA em até 5 dias, sem custo.',
+        'A CONTRATADA responde pelos vícios dos materiais fornecidos, sem prejuízo da garantia do fabricante.',
+      ],
+    });
+  }
+  if (p.eq) {
+    c.push({
+      titulo: 'Locação de equipamentos',
+      paragrafos: [
+        'A CONTRATADA entrega os equipamentos em perfeito funcionamento e faz a manutenção preventiva e corretiva. O tempo em que o equipamento ficar parado por defeito não é cobrado.',
+        'A CONTRATANTE responde pelos danos causados por mau uso. Quando o Anexo I prever operador, ele é empregado da CONTRATADA.',
+        'A mobilização e a desmobilização dos equipamentos seguem o previsto no Anexo I.',
+      ],
+    });
+  }
+  return c;
+}
+
+/** Obrigações gerais da CONTRATADA; no fornecimento só de material saem EPI e limpeza de obra. */
+function obrigacoesContratada(k: Contrato): string[] {
+  if (k.escopo === 'mat') {
+    return ['Entregar os materiais conforme as especificações, as quantidades e os prazos combinados, e cumprir as normas de segurança do canteiro durante a entrega.'];
+  }
+  return [
+    'Executar os serviços com diligência, conforme as especificações, os prazos e o cronograma da obra, e com profissionais habilitados.',
+    'Fornecer e exigir o uso de EPIs por sua equipe e cumprir as normas regulamentadoras de segurança e saúde no trabalho aplicáveis.',
+    'Manter a obra limpa e organizada e retirar o próprio entulho e equipamentos ao final de cada etapa.',
+  ];
+}
+
+/** Cláusulas do contrato, do objeto ao foro. Função pura, para o texto ficar igual na tela e na impressão. */
+export function clausulasContrato(k: Contrato, contratante: string): Clausula[] {
+  const valor = formatarMoeda(k.resumo.valorContrato);
+  const retidos = (Object.keys(RETENCOES_NOMES) as (keyof Retencoes)[]).filter((c) => k.retencoes[c] > 0);
+  const forma = k.formaPagamento ? NOMES_FORMA[k.formaPagamento as FormaPagamento] ?? k.formaPagamento : 'a combinar';
+  const vigencia = k.fim
+    ? `de ${formatarData(k.inicio)} a ${formatarData(k.fim)}`
+    : `a partir de ${formatarData(k.inicio)}, por prazo indeterminado, até a conclusão dos serviços contratados`;
+
+  return [
+    ...objetoEPreco(k, valor),
     {
       titulo: 'Vigência',
       paragrafos: [`O contrato vigora ${vigencia}. Prorrogação ou alteração de prazo depende de aditivo escrito.`],
@@ -66,11 +217,7 @@ export function clausulasContrato(k: Contrato, contratante: string): Clausula[] 
     },
     {
       titulo: 'Obrigações da CONTRATADA',
-      paragrafos: [
-        'Executar os serviços com diligência, conforme as especificações, os prazos e o cronograma da obra, e com profissionais habilitados.',
-        'Fornecer e exigir o uso de EPIs por sua equipe e cumprir as normas regulamentadoras de segurança e saúde no trabalho aplicáveis.',
-        'Manter a obra limpa e organizada e retirar o próprio entulho e equipamentos ao final de cada etapa.',
-      ],
+      paragrafos: obrigacoesContratada(k),
     },
     {
       titulo: 'Obrigações da CONTRATANTE',
@@ -79,6 +226,7 @@ export function clausulasContrato(k: Contrato, contratante: string): Clausula[] 
         'Pagar as autorizações de pagamento nas datas acordadas.',
       ],
     },
+    ...clausulasDoEscopo(k),
     {
       titulo: 'Encargos trabalhistas, previdenciários e fiscais',
       paragrafos: [
@@ -216,7 +364,7 @@ export function ContratoJuridico({ k, aoAtualizar }: { k: Contrato; aoAtualizar:
           {empresa?.cnpj && <span>CNPJ {cnpjContratante}</span>}
         </div>
       </header>
-      <h2>Contrato de prestação de serviços nº {numeroDoc(k.numero)}</h2>
+      <h2>{tituloContrato(k)} nº {numeroDoc(k.numero)}</h2>
       <p>
         Este contrato é firmado entre <b>{contratante}</b>, CNPJ {cnpjContratante}, com sede em {k.enderecoContratante ?? '—'} (CONTRATANTE), e{' '}
         <b>{k.fornecedor.razaoSocial}</b>, CNPJ/CPF {docContratada}, com sede em {k.enderecoContratada ?? '—'} (CONTRATADA).
@@ -231,13 +379,13 @@ export function ContratoJuridico({ k, aoAtualizar }: { k: Contrato; aoAtualizar:
         </section>
       ))}
 
-      {k.tipo === 'itens' && (
+      {(k.tipo === 'itens' || k.itens.length > 0) && (
         <section>
-          <h3>Anexo I – Serviços e preços</h3>
+          <h3>{k.tipo === 'global' ? 'Anexo I – Planilha de serviços (referência do preço global)' : k.escopo && k.escopo !== 'empreitada' ? 'Anexo I – Itens e preços' : 'Anexo I – Serviços e preços'}</h3>
           <div className="tabela-caixa">
             <table className="tabela tabela-compacta">
               <thead>
-                <tr><th>Serviço</th><th style={{ textAlign: 'right' }}>Quantidade</th><th style={{ textAlign: 'right' }}>Preço unitário</th><th style={{ textAlign: 'right' }}>Total</th></tr>
+                <tr><th>{k.escopo && k.escopo !== 'empreitada' ? 'Item' : 'Serviço'}</th><th style={{ textAlign: 'right' }}>Quantidade</th><th style={{ textAlign: 'right' }}>Preço unitário</th><th style={{ textAlign: 'right' }}>Total</th></tr>
               </thead>
               <tbody>
                 {k.itens.map((i) => (
@@ -250,7 +398,7 @@ export function ContratoJuridico({ k, aoAtualizar }: { k: Contrato; aoAtualizar:
                 ))}
               </tbody>
               <tfoot>
-                <tr><td colSpan={3} className="forte">Total do contrato</td><td className="mono forte" style={{ textAlign: 'right' }}>{formatarMoeda(k.resumo.valorContrato)}</td></tr>
+                <tr><td colSpan={3} className="forte">{k.tipo === 'global' ? 'Total da planilha (preço global)' : 'Total do contrato'}</td><td className="mono forte" style={{ textAlign: 'right' }}>{formatarMoeda(k.tipo === 'global' ? k.itens.reduce((s, i) => s + i.total, 0) : k.resumo.valorContrato)}</td></tr>
               </tfoot>
             </table>
           </div>

@@ -3,7 +3,7 @@
 // com a logo e as cores da empresa, para enviar ao cliente.
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { api, formatarData, formatarDataHora, formatarCnpj, type Empresa, type Impressao } from '../api';
+import { api, ErroApi, formatarData, formatarDataHora, formatarCnpj, type Empresa, type Impressao } from '../api';
 import { AssinaturaPad } from '../componentes/AssinaturaPad';
 import { OpcoesPagina, imprimirPagina } from '../componentes/Documento';
 import { comprimirImagem } from '../lib/comprimirFoto';
@@ -68,13 +68,17 @@ export function EngVisitasObra() {
   const [visitas, setVisitas] = useState<Visita[] | null>(null);
   const [obra, setObra] = useState<ObraVisitas | null>(null);
   const [erro, setErro] = useState('');
+  // Obra que não é de acompanhamento: não é erro, é só a tela errada para ela (aviso neutro com o caminho certo).
+  const [naoAcompanhamento, setNaoAcompanhamento] = useState(false);
   const [criando, setCriando] = useState(false);
 
   useEffect(() => {
     api<{ obras: ObraVisitas[] }>('/eng/acompanhamento/obras')
       .then((r) => setObra(r.obras.find((o) => o.id === obraId) ?? null))
       .catch(() => undefined);
-    api<{ visitas: Visita[] }>(`${apiBase(obraId!)}`).then((r) => setVisitas(r.visitas)).catch((e) => setErro((e as Error).message));
+    api<{ visitas: Visita[] }>(`${apiBase(obraId!)}`)
+      .then((r) => setVisitas(r.visitas))
+      .catch((e) => (e instanceof ErroApi && e.status === 409 ? setNaoAcompanhamento(true) : setErro((e as Error).message)));
   }, [obraId]);
 
   async function novaVisita() {
@@ -94,17 +98,24 @@ export function EngVisitasObra() {
       <div className="cabecalho">
         <div className="titulo">
           <h1>{obra ? `${obra.codigo} · ${obra.nome}` : 'Visitas'}</h1>
-          <span className="muted">Obra de acompanhamento · sem EAP, orçamento, planejamento ou estoque</span>
+          {!naoAcompanhamento && <span className="muted">Obra de acompanhamento · sem EAP, orçamento, planejamento ou estoque</span>}
         </div>
         <div className="acoes nao-imprimir">
           <Link className="btn" to="/eng/visitas">Todas as obras</Link>
-          <button className="btn btn-primario" type="button" disabled={criando} onClick={() => void novaVisita()}>
-            {criando ? 'Criando…' : 'Nova visita'}
-          </button>
+          {!naoAcompanhamento && (
+            <button className="btn btn-primario" type="button" disabled={criando} onClick={() => void novaVisita()}>
+              {criando ? 'Criando…' : 'Nova visita'}
+            </button>
+          )}
         </div>
       </div>
+      {naoAcompanhamento && (
+        <div className="alerta alerta-info" role="status">
+          Esta obra é de execução e não usa visitas de acompanhamento. O dia a dia dela fica no diário de obra e no acompanhamento físico.
+        </div>
+      )}
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
-      {!visitas && !erro && <p className="muted">Carregando…</p>}
+      {!visitas && !erro && !naoAcompanhamento && <p className="muted">Carregando…</p>}
       {visitas && visitas.length === 0 && <div className="card"><p className="muted" style={{ margin: 0 }}>Nenhuma visita registrada. Toque em “Nova visita” quando estiver na obra.</p></div>}
       {visitas && visitas.length > 0 && (
         <div className="visitas-lista">

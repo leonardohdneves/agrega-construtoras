@@ -24,7 +24,10 @@ import {
   IconeVenda,
 } from './Icones';
 
-type Item = { rotulo: string; para?: string; arquivo?: string; etapa?: number; perfis?: Perfil[]; soDemo?: boolean; soAdmin?: boolean; livre?: boolean; soConstrutora?: boolean; soConcreteira?: boolean; secao?: string };
+type Item = { rotulo: string; para?: string; arquivo?: string; etapa?: number; perfis?: Perfil[]; soDemo?: boolean; soAdmin?: boolean; livre?: boolean; soConstrutora?: boolean; soConcreteira?: boolean; secao?: string; tambem?: string[] };
+/** A tela atual é deste item (ou de uma tela que só se abre a partir dele, em `tambem`)? */
+const ehDoItem = (i: Item, caminho: string) =>
+  [i.para, ...(i.tambem ?? [])].some((p) => p && (caminho === p || caminho.startsWith(`${p}/`)));
 type Modulo = { id: string; numero?: number; titulo: string; icone: ReactNode; perfis?: Perfil[]; itens: Item[] };
 
 const GESTAO: Perfil[] = ['dono', 'gestor'];
@@ -58,7 +61,7 @@ export const MODULOS: Modulo[] = [
     icone: <IconeVenda />,
     perfis: ['dono', 'gestor', 'vendedor'],
     itens: [
-      { rotulo: 'Propostas', para: '/com/propostas' },
+      { rotulo: 'Propostas', para: '/com/propostas', tambem: ['/com/vendas'] },
       { rotulo: 'Contratos', para: '/com/contratos' },
       { rotulo: 'Relatórios', para: '/com/relatorios' },
     ],
@@ -88,7 +91,7 @@ export const MODULOS: Modulo[] = [
     perfis: GESTAO,
     itens: [
       { rotulo: 'Obras', para: '/eng/obras', secao: 'Obra' },
-      { rotulo: 'EAP e orçamento', para: '/eng/eap', secao: 'Obra' },
+      { rotulo: 'EAP e orçamento', para: '/eng/eap', secao: 'Obra', tambem: ['/eng/apropriacao'] },
       { rotulo: 'Planejamento', para: '/eng/planejamento', secao: 'Obra' },
       { rotulo: 'Importar quantitativos', para: '/eng/importar-quantitativos', secao: 'Obra' },
       { rotulo: 'Canteiro de obra', para: '/eng/canteiro', secao: 'Campo' },
@@ -130,7 +133,7 @@ export const MODULOS: Modulo[] = [
     perfis: GESTAO,
     itens: [
       { rotulo: 'Contas a pagar e receber', para: '/fin/pagar-receber' },
-      { rotulo: 'Lançamentos', para: '/fin/lancamentos' },
+      { rotulo: 'Lançamentos', para: '/fin/lancamentos', tambem: ['/fin/regras'] },
       { rotulo: 'Bancos e caixa', para: '/fin/contas' },
       { rotulo: 'Conciliação OFX', para: '/fin/conciliacao' },
       { rotulo: 'Plano de contas', para: '/fin/plano-contas' },
@@ -211,7 +214,7 @@ function MenuModulos({ perfil, caminho, aoNavegar }: { perfil: Perfil; caminho: 
     .sort((a, b) => (construtora ? ORDEM_CONSTRUTORA.indexOf(a.id) - ORDEM_CONSTRUTORA.indexOf(b.id) : 0))
     .map((m) => ({ ...m, itens: m.itens.filter((i) => itemOk(m, i)) }))
     .filter((m) => m.itens.length);
-  const ehAtual = (m: Modulo) => m.itens.some((i) => i.para && (caminho === i.para || caminho.startsWith(`${i.para}/`)));
+  const ehAtual = (m: Modulo) => m.itens.some((i) => ehDoItem(i, caminho));
   const idAtual = modulos.find(ehAtual)?.id ?? null;
   useEffect(() => {
     if (idAtual) setAberto(idAtual);
@@ -250,13 +253,13 @@ function MenuModulos({ perfil, caminho, aoNavegar }: { perfil: Perfil; caminho: 
                   const nova = it.secao && it.secao !== m.itens[n - 1]?.secao;
                   const semSecao = it.secao === '' && m.itens[n - 1]?.secao;
                   // Seção começa fechada (menos a da tela atual) e cada clique abre ou fecha. Item sem seção aparece sempre.
-                  const aberta = !it.secao || (secoes[it.secao] ?? m.itens.some((x) => x.secao === it.secao && x.para && (caminho === x.para || caminho.startsWith(`${x.para}/`))));
+                  const aberta = !it.secao || (secoes[it.secao] ?? m.itens.some((x) => x.secao === it.secao && ehDoItem(x, caminho)));
                   const link = it.arquivo ? (
                     <a key={it.rotulo} href={it.arquivo} download onClick={aoNavegar}>
                       {it.rotulo}
                     </a>
                   ) : it.para ? (
-                    <NavLink key={it.rotulo} to={it.para} className={({ isActive }) => (isActive ? 'ativo' : undefined)} onClick={aoNavegar}>
+                    <NavLink key={it.rotulo} to={it.para} className={({ isActive }) => (isActive || ehDoItem(it, caminho) ? 'ativo' : undefined)} onClick={aoNavegar}>
                       {it.rotulo}
                     </NavLink>
                   ) : (

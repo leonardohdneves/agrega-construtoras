@@ -17,10 +17,16 @@ export type ItemSolicitacao = ItemEap & {
   natureza?: 'servico' | 'insumo';
 };
 export type TipoSolicitacao = 'insumo' | 'servico';
-/** Escopo do serviço: o que a contratada fornece (direciona a minuta do contrato). */
-export type EscopoServico = 'mo' | 'eq' | 'mat' | 'mat_mo' | 'mat_mo_eq' | 'mo_eq' | 'mat_eq';
+/**
+ * Escopo do serviço (direciona os itens e a minuta do contrato): empreitada (serviços da obra com fornecimento de material,
+ * global ou por preços unitários) ou fornecimento de insumos de mão de obra, material e equipamento, e combinações.
+ */
+export type EscopoServico = 'empreitada' | 'mo' | 'eq' | 'mat' | 'mat_mo' | 'mat_mo_eq' | 'mo_eq' | 'mat_eq';
+export type ModalidadeEmpreitada = 'global' | 'unitarios';
+export const ROTULO_MODALIDADE: Record<ModalidadeEmpreitada, string> = { global: 'Empreitada global', unitarios: 'Empreitada por preços unitários' };
 /** Atuações do fornecedor que atendem cada escopo (escopo combinado: basta uma delas). */
 const ATUACAO_DO_ESCOPO: Record<EscopoServico, AtuacaoFornecedor[]> = {
+  empreitada: ['mo'],
   mo: ['mo'],
   eq: ['eq'],
   mat: ['mat'],
@@ -33,18 +39,25 @@ export function fornecedorAtendeEscopo(atuacao: AtuacaoFornecedor[] | null | und
   if (!escopo) return true;
   return (atuacao ?? []).some((a) => ATUACAO_DO_ESCOPO[escopo].includes(a));
 }
-/** O que cada escopo permite incluir: serviços (mão de obra), insumos de material e insumos de equipamento (locação). */
-export type TipoItemServico = 'servico' | 'material' | 'equipamento';
+/** O que cada escopo permite incluir: a empreitada abre os serviços da obra; os demais, insumos da classe (mão de obra, material, equipamento). */
+export type TipoItemServico = 'servico' | 'mao_obra' | 'material' | 'equipamento';
 export function tiposDoEscopo(escopo: EscopoServico | '' | null | undefined): TipoItemServico[] {
   if (!escopo) return [];
+  if (escopo === 'empreitada') return ['servico'];
   const tipos: TipoItemServico[] = [];
-  if (escopo.includes('mo')) tipos.push('servico');
+  if (escopo.includes('mo')) tipos.push('mao_obra');
   if (escopo.includes('mat')) tipos.push('material');
   if (escopo.includes('eq')) tipos.push('equipamento');
   return tipos;
 }
-export const ROTULO_TIPO_ITEM: Record<TipoItemServico, string> = { servico: 'Serviço (mão de obra)', material: 'Material (insumo)', equipamento: 'Locação de equipamento (insumo)' };
+export const ROTULO_TIPO_ITEM: Record<TipoItemServico, string> = {
+  servico: 'Serviço da obra',
+  mao_obra: 'Mão de obra (insumo)',
+  material: 'Material (insumo)',
+  equipamento: 'Locação de equipamento (insumo)',
+};
 export const ESCOPOS_SERVICO: { valor: EscopoServico; rotulo: string }[] = [
+  { valor: 'empreitada', rotulo: 'Empreitada (serviços com fornecimento de material)' },
   { valor: 'mo', rotulo: 'Somente mão de obra' },
   { valor: 'eq', rotulo: 'Somente locação de equipamento' },
   { valor: 'mat', rotulo: 'Somente material' },
@@ -54,7 +67,7 @@ export const ESCOPOS_SERVICO: { valor: EscopoServico; rotulo: string }[] = [
   { valor: 'mat_eq', rotulo: 'Material e equipamento' },
 ];
 export type Solicitacao = {
-  id: string; numero: number; data: string; necessidade: string | null; obraId: string | null; obra: ObraRef | null; centroCustoId: string | null; centroCusto: string | null; tipo: TipoSolicitacao; planoContaId: string | null; escopo: EscopoServico | null;
+  id: string; numero: number; data: string; necessidade: string | null; obraId: string | null; obra: ObraRef | null; centroCustoId: string | null; centroCusto: string | null; tipo: TipoSolicitacao; planoContaId: string | null; escopo: EscopoServico | null; modalidade?: ModalidadeEmpreitada | null;
   observacao: string | null; status: StatusSolicitacao; finalizadaEm: string | null; solicitante: string | null; cotacoes: { id: string; numero: number; status: StatusCotacao }[];
   pedidos: { id: string; numero: number; status: StatusPedido }[]; itens: ItemSolicitacao[];
 };
@@ -200,6 +213,8 @@ export type FornecedorDoc = { nome: string; razaoSocial: string; documento: stri
 export type Contrato = {
   id: string; numero: number; status: StatusContrato; enviadoAprovacaoEm: string | null; aprovadoPor: string | null; aprovadoEm: string | null; aprovacaoAutomatica: boolean;
   motivoReprovacao: string | null; podeAprovar: boolean; regrasAprovacao: string; fornecedorId: string; fornecedor: FornecedorDoc; objeto: string; tipo: 'itens' | 'global';
+  /** Escopo e modalidade vindos da solicitação de serviço: definem as cláusulas da minuta. */
+  escopo?: EscopoServico | null; modalidade?: ModalidadeEmpreitada | null;
   dataAssinatura: string | null; inicio: string; fim: string | null; vencido: boolean; valorGlobal: number | null; planoContaId: string; planoConta: string;
   centroCustoId: string | null; centroCusto: string | null; prazoPagamentoDias: number; formaPagamento: string | null; retencoes: Retencoes; observacao: string | null;
   enderecoContratante: string | null; enderecoContratada: string | null; prazoCorrecaoDias: number | null; garantiaMeses: number | null;

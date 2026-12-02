@@ -3,6 +3,8 @@ export const ATUACOES = ['mat', 'mo', 'eq'] as const;
 export type Atuacao = (typeof ATUACOES)[number];
 
 const COMPONENTES: Record<string, Atuacao[]> = {
+  // Empreitada (serviço com fornecimento de material): quem executa é o empreiteiro, que atua em mão de obra.
+  empreitada: ['mo'],
   mo: ['mo'],
   eq: ['eq'],
   mat: ['mat'],

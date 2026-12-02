@@ -1,7 +1,7 @@
 import { combina, FiltroLista } from '../componentes/FiltroLista';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { AvisoLista } from '../componentes/AvisoLista';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarData, hojeLocal, lerNumero, somarDias, type PlanoConta } from '../api';
 import { opcoesEap } from '../componentes/eapOpcoes';
 import { CabecalhoDocumento } from '../componentes/Documento';
@@ -23,6 +23,8 @@ import {
   ROTULO_TIPO_ITEM,
   type TipoItemServico,
   type EscopoServico,
+  type ModalidadeEmpreitada,
+  ROTULO_MODALIDADE,
   type Solicitacao,
   type SolicitacaoResumo,
   type TipoSolicitacao,
@@ -613,13 +615,15 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
     necessidade: inicial?.necessidade ?? '',
     planoContaId: inicial?.planoContaId ?? '',
     escopo: (inicial?.escopo ?? '') as EscopoServico | '',
+    modalidade: (inicial?.modalidade ?? '') as ModalidadeEmpreitada | '',
     observacao: inicial?.observacao ?? '',
   });
+  const faltaModalidade = f.escopo === 'empreitada' && !f.modalidade;
   const [composicoes, setComposicoes] = useState<ComposicaoPlanilha[] | null>(null);
   // O que se inclui: serviço (composição do orçamento) ou fornecimento de insumo (insumo da planilha, apropriado a um nó da EAP).
   const [tipoEscolhido, setTipoEscolhido] = useState<TipoItemServico | ''>('');
   const [insumosObra, setInsumosObra] = useState<ComposicaoPlanilha[]>([]);
-  // O escopo define o que se pode incluir: mão de obra abre os serviços; material e locação abrem os insumos da classe.
+  // O escopo define o que se pode incluir: a empreitada abre os serviços; os demais, os insumos da classe (mão de obra, material, equipamento).
   const tiposPermitidos = tiposDoEscopo(f.escopo);
   const tipoItem: TipoItemServico | '' = tiposPermitidos.includes(tipoEscolhido as TipoItemServico) ? (tipoEscolhido as TipoItemServico) : (tiposPermitidos[0] ?? '');
   const natureza: 'servico' | 'insumo' = tipoItem === 'servico' ? 'servico' : 'insumo';
@@ -728,7 +732,8 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
     setErro('');
     if (!f.obraId) return setErro('Escolha a obra.');
     if (!f.planoContaId) return setErro('Escolha a categoria (plano de contas) do serviço.');
-    if (!f.escopo) return setErro('Escolha o escopo do serviço (mão de obra, equipamento e/ou material).');
+    if (!f.escopo) return setErro('Escolha o escopo do serviço (empreitada, mão de obra, equipamento e/ou material).');
+    if (faltaModalidade) return setErro('Escolha a modalidade da empreitada: global ou por preços unitários.');
     if (novos.length === 0) return setErro('Inclua pelo menos um serviço ou insumo.');
     setOcupado(true);
     try {
@@ -740,6 +745,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         observacao: f.observacao || null,
         planoContaId: f.planoContaId,
         escopo: f.escopo,
+        modalidade: f.escopo === 'empreitada' ? f.modalidade : null,
         itens: novos.map((n) => ({ natureza: n.natureza, obraItemId: n.obraItemId, eapNoId: n.eapNoId, quantidade: n.quantidade, observacao: null })),
       };
       const r = inicial
@@ -785,10 +791,21 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
             {ESCOPOS_SERVICO.map((e) => <option key={e.valor} value={e.valor}>{e.rotulo}</option>)}
           </select>
         </div>
+        {f.escopo === 'empreitada' && (
+          <div className="campo">
+            <label htmlFor="serv-modalidade">Modalidade da empreitada</label>
+            <select id="serv-modalidade" value={f.modalidade} onChange={(e) => setF({ ...f, modalidade: e.target.value as ModalidadeEmpreitada | '' })}>
+              <option value="">Escolha…</option>
+              <option value="global">{ROTULO_MODALIDADE.global}</option>
+              <option value="unitarios">{ROTULO_MODALIDADE.unitarios}</option>
+            </select>
+            <span className="ajuda">{f.modalidade === 'global' ? 'Gera contrato de preço global; a planilha cotada vai como Anexo I.' : f.modalidade === 'unitarios' ? 'Gera contrato por preços unitários: paga-se a quantidade medida.' : 'Define o tipo de contrato que a cotação vai gerar.'}</span>
+          </div>
+        )}
       </div>
 
       <h2 style={{ borderTop: '1px solid var(--border)', paddingTop: 16, marginBottom: 0 }}>Itens da solicitação</h2>
-      {(!f.obraId || !f.escopo) && <p className="muted small" style={{ margin: '0 0 8px' }}>Escolha a obra e o escopo, no alto do formulário: o escopo define se você inclui serviços (mão de obra), material ou locação de equipamento.</p>}
+      {(!f.obraId || !f.escopo) && <p className="muted small" style={{ margin: '0 0 8px' }}>Escolha a obra e o escopo, no alto do formulário: a empreitada abre os serviços da obra; os demais escopos abrem os insumos de mão de obra, material ou locação de equipamento.</p>}
       {f.obraId && composicoes === null && <p className="muted small">Carregando serviços…</p>}
       {f.obraId && f.escopo && composicoes !== null && (
         <>
@@ -810,12 +827,12 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
             </div>
           )}
           {tipoItem === 'servico' && composicoes.length === 0 && <p className="small muted">Esta obra ainda não tem serviços cadastrados no orçamento.</p>}
-          {tipoItem !== 'servico' && insumosDoTipo.length === 0 && <p className="small muted">Esta obra ainda não tem insumos de {tipoItem === 'equipamento' ? 'equipamento (grupo "Equipamentos e locação")' : 'material'} cadastrados na planilha.</p>}
+          {tipoItem !== 'servico' && insumosDoTipo.length === 0 && <p className="small muted">Esta obra ainda não tem insumos de {tipoItem === 'equipamento' ? 'equipamento (grupo "Equipamentos e locação")' : tipoItem === 'mao_obra' ? 'mão de obra' : 'material'} cadastrados na planilha.</p>}
           <div className="campos editor-linha">
             {natureza === 'insumo' ? (
               <SeletorBusca
                 id="serv-insumo"
-                label={tipoItem === 'equipamento' ? 'Equipamento (locação)' : 'Material'}
+                label={tipoItem === 'equipamento' ? 'Equipamento (locação)' : tipoItem === 'mao_obra' ? 'Mão de obra' : 'Material'}
                 opcoes={insumosDoTipo.map((i) => ({ id: i.id, rotulo: `${i.codigo} · ${i.descricao}` }))}
                 valor={add.obraItemId}
                 onChange={(v) => setAdd({ ...add, obraItemId: v })}
@@ -892,9 +909,9 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         <label htmlFor="serv-obs">Observação</label>
         <textarea id="serv-obs" rows={2} maxLength={500} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} placeholder="Local, condições, prazo de execução…" />
       </div>
-      <p className="small muted" style={{ marginBottom: 0 }}>{novos.length} {novos.length === 1 ? 'item na solicitação' : 'itens na solicitação'}.{(!f.obraId || !f.planoContaId || !f.escopo || novos.length === 0) && ` Para registrar, falta: ${[!f.obraId && 'a obra', !f.planoContaId && 'a categoria', !f.escopo && 'o escopo', novos.length === 0 && 'pelo menos um item'].filter(Boolean).join(', ')}.`}</p>
+      <p className="small muted" style={{ marginBottom: 0 }}>{novos.length} {novos.length === 1 ? 'item na solicitação' : 'itens na solicitação'}.{(!f.obraId || !f.planoContaId || !f.escopo || faltaModalidade || novos.length === 0) && ` Para registrar, falta: ${[!f.obraId && 'a obra', !f.planoContaId && 'a categoria', !f.escopo && 'o escopo', faltaModalidade && 'a modalidade da empreitada', novos.length === 0 && 'pelo menos um item'].filter(Boolean).join(', ')}.`}</p>
       <div className="acoes">
-        <button className="btn btn-primario" type="submit" disabled={ocupado || !f.obraId || !f.planoContaId || !f.escopo || novos.length === 0}>{ocupado ? 'Salvando…' : inicial ? 'Salvar alterações' : 'Registrar solicitação'}</button>
+        <button className="btn btn-primario" type="submit" disabled={ocupado || !f.obraId || !f.planoContaId || !f.escopo || faltaModalidade || novos.length === 0}>{ocupado ? 'Salvando…' : inicial ? 'Salvar alterações' : 'Registrar solicitação'}</button>
         {aoCancelar && <button className="btn btn-secundario" type="button" onClick={aoCancelar}>Cancelar</button>}
       </div>
     </form>
@@ -905,7 +922,7 @@ export function NovaSolicitacao({ tipo = 'insumo' }: { tipo?: TipoSolicitacao })
   const navegar = useNavigate();
   const servico = tipo === 'servico';
   const [sujo, setSujo] = useState(false);
-  const aoSalvar = (s: Solicitacao) => { setSujo(false); navegar(`/sup/solicitacoes/${s.id}`, { replace: true }); };
+  const aoSalvar = (s: Solicitacao) => { setSujo(false); navegar(`/sup/${servico ? 'solicitacoes-servico' : 'solicitacoes'}/${s.id}`, { replace: true }); };
   // Sair com insumos não salvos perde a lista: pede confirmação ao fechar a aba ou recarregar.
   useEffect(() => {
     if (!sujo) return;
@@ -951,6 +968,12 @@ export function SolicitacaoDetalhe() {
     api<{ solicitacao: Solicitacao }>(`/sup/solicitacoes/${id}`).then((r) => setS(r.solicitacao)).catch((e) => setErro((e as Error).message));
   }, [id]);
   useEffect(carregar, [carregar]);
+  // Solicitação de serviço aberta pelo endereço das de compra: troca para o endereço dela, para o menu destacar o item certo.
+  const local = useLocation();
+  const navegarDetalhe = useNavigate();
+  useEffect(() => {
+    if (s?.tipo === 'servico' && local.pathname.startsWith('/sup/solicitacoes/')) navegarDetalhe(`/sup/solicitacoes-servico/${s.id}${local.search}`, { replace: true });
+  }, [s?.tipo, s?.id, local.pathname, local.search, navegarDetalhe]);
 
   async function acao(caminho: 'finalizar' | 'reabrir' | 'reabrir-atendida' | 'cancelar', pergunta?: string) {
     if (!s) return;
@@ -1086,7 +1109,7 @@ export function SolicitacaoDetalhe() {
                 ))}
               </tbody>
             </table>
-            {s.escopo && <p className="small" style={{ marginBottom: 0 }}><b>Escopo:</b> {ESCOPOS_SERVICO.find((e) => e.valor === s.escopo)?.rotulo ?? s.escopo}</p>}
+            {s.escopo && <p className="small" style={{ marginBottom: 0 }}><b>Escopo:</b> {ESCOPOS_SERVICO.find((e) => e.valor === s.escopo)?.rotulo ?? s.escopo}{s.modalidade ? ` · ${ROTULO_MODALIDADE[s.modalidade]}` : ''}</p>}
             {s.observacao && <p className="small" style={{ marginBottom: 0 }}><b>Observação:</b> {s.observacao}</p>}
             <p className="small muted" style={{ marginBottom: 0 }}>Solicitado por {s.solicitante ?? '—'}{s.finalizadaEm ? ` · finalizada em ${formatarData(s.finalizadaEm.slice(0, 10))}` : ''}.</p>
           </div>
