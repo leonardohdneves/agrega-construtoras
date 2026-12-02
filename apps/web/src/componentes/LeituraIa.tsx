@@ -19,9 +19,10 @@ export function arquivoParaBase64(arquivo: File): Promise<string> {
 }
 
 /** Leitura de cadastro (entidade) ou de lançamento (tipoLancamento). Os dados só entram no formulário; nada é salvo aqui. */
-export function LeituraIa({ entidade, tipoLancamento, aoLer }: { entidade?: EntidadeLeitura; tipoLancamento?: 'receita' | 'despesa'; aoLer: (dados: DadosLidos, itens: ItemLidoDoc[]) => void }) {
-  const caminho = tipoLancamento ? '/fin/lancamentos/leitura' : '/adm/cadastros/leitura';
-  const extra = tipoLancamento ? { tipoLancamento } : { entidade };
+export function LeituraIa({ entidade, tipoLancamento, caminhoLeitura, rotulo, aoLer }: { entidade?: EntidadeLeitura; tipoLancamento?: 'receita' | 'despesa'; caminhoLeitura?: string; rotulo?: string; aoLer: (dados: DadosLidos, itens: ItemLidoDoc[]) => void }) {
+  // caminhoLeitura: leitura própria de outra tela (ex.: nota de serviço da autorização de pagamento), sem parâmetros extras.
+  const caminho = caminhoLeitura ?? (tipoLancamento ? '/fin/lancamentos/leitura' : '/adm/cadastros/leitura');
+  const extra = caminhoLeitura ? {} : tipoLancamento ? { tipoLancamento } : { entidade };
   const [disponivel, setDisponivel] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
@@ -58,7 +59,7 @@ export function LeituraIa({ entidade, tipoLancamento, aoLer }: { entidade?: Enti
   return (
     <div className="nao-imprimir" style={{ marginBottom: 12 }}>
       <label className="btn btn-secundario" style={{ cursor: ocupado ? 'wait' : 'pointer' }}>
-        {ocupado ? 'Lendo o documento…' : 'Preencher pela foto ou PDF'}
+        {ocupado ? 'Lendo o documento…' : (rotulo ?? 'Preencher pela foto ou PDF')}
         <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={aoEscolher} disabled={ocupado} hidden />
       </label>
       <span className="small muted" style={{ marginLeft: 10 }}>Os dados lidos entram no formulário para você conferir antes de salvar.</span>
