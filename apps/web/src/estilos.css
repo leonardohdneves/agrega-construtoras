@@ -527,6 +527,7 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
   .kpi-valor { font-size: 13pt !important; }
   a { color: inherit !important; text-decoration: none !important; }
   .selo { border: 0.5pt solid currentColor; }
+  .arv-botao { display: none !important; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

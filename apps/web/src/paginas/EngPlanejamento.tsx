@@ -215,7 +215,7 @@ function AbaAtividades({ obraId, nos, lista, recarregar, setErro, fechados, setF
           </div>
         </div>
         <ControlesArvore nos={nos} fechados={fechados} setFechados={setFechados} />
-        {aviso && <p className="small muted" style={{ marginTop: 8 }}>{aviso}</p>}
+        {aviso && <p className="small muted nao-imprimir" style={{ marginTop: 8 }}>{aviso}</p>}
         {!linhas.length ? (
           <p className="muted" style={{ margin: 0 }}>Nenhuma atividade ainda. Monte a EAP e o orçamento, depois use “Atualizar pela EAP”.</p>
         ) : (

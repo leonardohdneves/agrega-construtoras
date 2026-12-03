@@ -60,7 +60,7 @@ export function SecaoObra({ titulo, ajuda, children }: { titulo: string; ajuda?:
         </div>
       )}
       {obras && obras.length > 0 && (
-        <div className="card" style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap' }}>
+        <div className="card nao-imprimir" style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap' }}>
           <div className="campo" style={{ minWidth: 280 }}>
             <label htmlFor="sec-obra">Obra</label>
             <select id="sec-obra" value={escolhida} onChange={(e) => setParams({ obra: e.target.value })}>
@@ -73,6 +73,11 @@ export function SecaoObra({ titulo, ajuda, children }: { titulo: string; ajuda?:
             </span>
           )}
         </div>
+      )}
+      {dados && (
+        <p className="so-imprimir" style={{ margin: '0 0 3mm' }}>
+          <strong>Obra:</strong> {dados.obra.codigo} · {dados.obra.nome} · BDI {String(dados.obra.bdiPercentual).replace('.', ',')}%
+        </p>
       )}
       {dados && children({ ...dados, recarregar: carregar, setErro })}
     </>
