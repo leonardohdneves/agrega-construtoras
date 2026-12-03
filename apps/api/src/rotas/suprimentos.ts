@@ -321,7 +321,8 @@ export async function referenciaOrcamentaria(
   if (!item) return null;
   const servico = item.tipo === 'composicao';
   // O serviço vale pelo preço de venda da planilha (custo da composição com o BDI da obra); o insumo, pelo preço de custo.
-  const preco = Number(item.custo ?? 0) * (servico ? 1 + Number(item.bdi ?? 0) / 100 : 1);
+  // Preço unitário em centavos inteiros, como na planilha (o total é quantidade × preço unitário arredondado).
+  const preco = Math.round(Number(item.custo ?? 0) * (servico ? 1 + Number(item.bdi ?? 0) / 100 : 1));
   const p = [obraId, obraItemId, empresaId, eapNoId, excetoSolicitacaoId];
   // O orçamento fica nas linhas de Tarefa; o nó escolhido (etapa, subetapa ou tarefa) soma tudo que está abaixo dele.
   const sub = `WITH RECURSIVE sub AS (SELECT id FROM eap_nos WHERE id = $4 AND obra_id = $1 UNION ALL SELECT n.id FROM eap_nos n JOIN sub ON n.pai_id = sub.id)`;

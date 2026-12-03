@@ -621,24 +621,37 @@ function QuadroReferencia({ r, quantidade, jaNoForm }: { r: Referencia; quantida
   const estimado = preco === null ? null : Math.round(pedido * preco * 100) / 100;
   const semOrcamento = r.orcado.quantidade <= 0;
   const acima = quantidade !== null && pedido > saldoQ + 0.0005;
-  const celula = (rotulo: string, q: number, v: number | null, destaque = false) => (
-    <div style={{ minWidth: 0 }}>
-      <div className="small muted">{rotulo}</div>
-      <div className="mono" style={{ textAlign: 'right', fontWeight: destaque ? 700 : 400 }}>{qtd(q, un)}</div>
-      <div className="mono small muted" style={{ textAlign: 'right' }}>{v === null ? '—' : formatarMoeda(v)}</div>
-    </div>
-  );
   const servico = r.natureza === 'servico';
+  // Uma coluna por medida e duas linhas (quantidade e valor): rótulo e número ficam alinhados à direita, um sobre o outro.
+  const colunas: { rotulo: string; q: number; v: number | null; destaque?: boolean }[] = [
+    { rotulo: 'Orçado', q: r.orcado.quantidade, v: r.orcado.valor },
+    ...(servico ? [{ rotulo: 'Já contratado', q: r.contratado.quantidade, v: r.contratado.valor }, { rotulo: 'Já medido', q: r.medido.quantidade, v: r.medido.valor }] : []),
+    { rotulo: servico ? 'Em outras solicitações' : 'Já solicitado', q: r.solicitado.quantidade, v: r.solicitado.valor },
+    { rotulo: servico ? 'Saldo a contratar' : 'Saldo', q: saldoQ, v: saldoV, destaque: true },
+    ...(quantidade !== null ? [{ rotulo: 'Esta solicitação', q: pedido, v: estimado }] : []),
+  ];
   return (
-    <div className={`alerta ${acima ? 'alerta-aviso' : semOrcamento ? 'alerta-info' : 'alerta-info'}`} role="status" style={{ marginTop: 8 }}>
-      <div style={{ fontWeight: 700, marginBottom: 6 }}>Referência orçamentária neste nó da EAP</div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
-        {celula('Orçado', r.orcado.quantidade, r.orcado.valor)}
-        {servico && celula('Já contratado', r.contratado.quantidade, r.contratado.valor)}
-        {servico && celula('Já medido', r.medido.quantidade, r.medido.valor)}
-        {celula(servico ? 'Em outras solicitações' : 'Já solicitado', r.solicitado.quantidade, r.solicitado.valor)}
-        {celula(servico ? 'Saldo a contratar' : 'Saldo', saldoQ, saldoV, true)}
-        {quantidade !== null && celula('Esta solicitação', pedido, estimado)}
+    <div className={`alerta ${acima ? 'alerta-aviso' : 'alerta-info'}`} role="status" style={{ marginTop: 8 }}>
+      <div style={{ fontWeight: 700, marginBottom: 4 }}>Referência orçamentária neste nó da EAP</div>
+      <div className="tabela-wrap">
+        <table className="tabela tabela-compacta" style={{ background: 'transparent' }}>
+          <thead>
+            <tr>
+              <th scope="col" style={{ color: 'inherit' }}>Medida</th>
+              {colunas.map((c) => <th key={c.rotulo} scope="col" className="num" style={{ textAlign: 'right', color: 'inherit', whiteSpace: 'normal', padding: '6px 10px', verticalAlign: 'bottom' }}>{c.rotulo}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" style={{ color: 'inherit', fontWeight: 400, padding: '6px 10px' }}>Quantidade</th>
+              {colunas.map((c) => <td key={c.rotulo} className="num mono" style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: c.destaque ? 700 : 400, padding: '6px 10px', fontSize: 14 }}>{qtd(c.q, un)}</td>)}
+            </tr>
+            <tr>
+              <th scope="row" style={{ color: 'inherit', fontWeight: 400, padding: '6px 10px' }}>Valor</th>
+              {colunas.map((c) => <td key={c.rotulo} className="num mono" style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: c.destaque ? 700 : 400, padding: '6px 10px', fontSize: 14 }}>{c.v === null ? '—' : formatarMoeda(c.v)}</td>)}
+            </tr>
+          </tbody>
+        </table>
       </div>
       {preco !== null && <p className="small" style={{ margin: '8px 0 0' }}>Preço da planilha da obra: <b>{formatarMoeda(preco)}</b>{un ? ` por ${unidadeTexto(un)}` : ''}{r.ultimaCompra ? ` · última compra em ${formatarData(r.ultimaCompra.data)} a ${formatarMoeda(r.ultimaCompra.precoUnitario)}` : ''}.</p>}
       {semOrcamento && <p className="small" style={{ margin: '6px 0 0' }}>Este item não tem orçamento neste nó da EAP. Para pedir, escreva a justificativa.</p>}
