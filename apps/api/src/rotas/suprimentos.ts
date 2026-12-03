@@ -317,10 +317,11 @@ export async function referenciaOrcamentaria(
   eapNoId: string | null,
   excetoSolicitacaoId: string | null,
 ): Promise<ReferenciaOrcamentaria | null> {
-  const item = (await c.query('SELECT tipo, unidade, preco_centavos FROM obra_itens WHERE id = $1 AND obra_id = $2', [obraItemId, obraId])).rows[0];
+  const item = (await c.query('SELECT tipo, unidade, custo_obra_item(id) AS custo, (SELECT bdi_percentual FROM obras WHERE id = $2) AS bdi FROM obra_itens WHERE id = $1 AND obra_id = $2', [obraItemId, obraId])).rows[0];
   if (!item) return null;
-  const preco = Number(item.preco_centavos ?? 0);
   const servico = item.tipo === 'composicao';
+  // O serviço vale pelo preço de venda da planilha (custo da composição com o BDI da obra); o insumo, pelo preço de custo.
+  const preco = Number(item.custo ?? 0) * (servico ? 1 + Number(item.bdi ?? 0) / 100 : 1);
   const p = [obraId, obraItemId, empresaId, eapNoId, excetoSolicitacaoId];
   // O orçamento fica nas linhas de Tarefa; o nó escolhido (etapa, subetapa ou tarefa) soma tudo que está abaixo dele.
   const sub = `WITH RECURSIVE sub AS (SELECT id FROM eap_nos WHERE id = $4 AND obra_id = $1 UNION ALL SELECT n.id FROM eap_nos n JOIN sub ON n.pai_id = sub.id)`;
@@ -381,7 +382,7 @@ export async function referenciaOrcamentaria(
   return {
     natureza: servico ? 'servico' : 'insumo',
     unidade: (item.unidade as string | null) ?? null,
-    precoUnitario: item.preco_centavos === null ? null : emReais(preco),
+    precoUnitario: item.custo === null ? null : emReais(preco),
     orcado: { quantidade: r3(orcado), valor: Math.round(orcado * preco) / 100 },
     contratado: { quantidade: r3(contratado.quantidade), valor: contratado.valor },
     medido: { quantidade: r3(medido.quantidade), valor: medido.valor },

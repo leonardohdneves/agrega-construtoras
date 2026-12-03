@@ -124,7 +124,7 @@ test('referência orçamentária: quantidade acima do saldo no nó exige justifi
   const ref = await ctx.pedir('comprador', 'GET', `/api/sup/referencia-orcamentaria?obraId=${obra}&obraItemId=${comp}&eapNoId=${tarefa}`);
   assert.equal(ref.status, 200, JSON.stringify(ref.corpo));
   assert.equal(ref.corpo.referencia.orcado.quantidade, 1000);
-  assert.equal(ref.corpo.referencia.orcado.valor, 50000, '1000 m2 a R$ 50,00');
+  assert.equal(ref.corpo.referencia.orcado.valor, 67000, 'custo da composição (bloco, pedreiro, betoneira e andaime = R$ 67,00) × 1000, com BDI zero');
   const semNo = await ctx.pedir('comprador', 'GET', `/api/sup/referencia-orcamentaria?obraId=${obra}&obraItemId=${pedreiro}&eapNoId=${tarefa}`);
   assert.equal(semNo.corpo.referencia.natureza, 'insumo');
   assert.equal(semNo.corpo.referencia.orcado.quantidade, 1000, 'insumo orçado no nó = serviço × coeficiente');
