@@ -3681,7 +3681,8 @@
                       "fornecedor",
                       "credor",
                       "cliente",
-                      "colaborador"
+                      "colaborador",
+                      "empresa_grupo"
                     ]
                   }
                 },

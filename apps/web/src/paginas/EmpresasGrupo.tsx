@@ -2,6 +2,7 @@
 // e o regime dessa empresa define os impostos da obra.
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, formatarCnpj } from '../api';
+import { LeituraIa, type DadosLidos } from '../componentes/LeituraIa';
 
 export type EmpresaGrupo = {
   id: string;
@@ -49,6 +50,21 @@ function paraFormulario(e: EmpresaGrupo): Formulario {
     cidade: e.cidade ?? '',
     uf: e.uf ?? '',
     ativo: e.ativo,
+  };
+}
+
+/** Campos lidos pela IA entram no formulário; o que a IA não leu fica como o usuário já digitou. */
+function mesclarLeitura(f: Formulario, d: DadosLidos): Formulario {
+  const txt = (k: string, atual: string) => (d[k] !== undefined && d[k] !== null ? String(d[k]) : atual);
+  return {
+    ...f,
+    razaoSocial: txt('razaoSocial', f.razaoSocial),
+    nomeFantasia: txt('nomeFantasia', f.nomeFantasia),
+    cnpj: d.cnpj ? formatarCnpj(String(d.cnpj)) : f.cnpj,
+    inscricaoEstadual: txt('inscricaoEstadual', f.inscricaoEstadual),
+    endereco: txt('endereco', f.endereco),
+    cidade: txt('cidade', f.cidade),
+    uf: txt('uf', f.uf),
   };
 }
 
@@ -148,6 +164,7 @@ function FormEmpresaGrupo({ inicial, aoSalvar, aoCancelar, setErro }: { inicial:
   return (
     <form onSubmit={salvar} style={{ marginTop: 12 }}>
       <h3 style={{ margin: '0 0 8px' }}>{inicial ? 'Editar empresa do grupo' : 'Nova empresa do grupo'}</h3>
+      {!inicial && <LeituraIa entidade="empresa_grupo" rotulo="Preencher pelo cartão CNPJ (foto ou PDF)" aoLer={(d) => setF((x) => mesclarLeitura(x, d))} />}
       <div className="campos">
         <div className="campo">
           <label htmlFor="eg-razao">Razão social</label>

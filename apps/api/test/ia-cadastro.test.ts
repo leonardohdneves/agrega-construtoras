@@ -25,6 +25,16 @@ test('credor: UF inválida e documento com tamanho errado não entram', () => {
   assert.equal(r.dados.razaoSocial, 'Banco X S.A.');
 });
 
+test('empresa do grupo: CNPJ com 14 dígitos, endereço e UF limpos, sem inventar regime', () => {
+  const r = cadastroDaIa('empresa_grupo', { cnpj: '12.345.678/0001-90', razaoSocial: ' Neves Engenharia Ltda ', endereco: 'Rua A, 10, Centro, Palmas/TO, 77000-000', uf: 'to', regimeTributario: 'real', inscricaoEstadual: '' });
+  assert.equal(r.dados.cnpj, '12345678000190');
+  assert.equal(r.dados.razaoSocial, 'Neves Engenharia Ltda');
+  assert.equal(r.dados.uf, 'TO');
+  assert.equal('regimeTributario' in r.dados, false);
+  assert.equal('inscricaoEstadual' in r.dados, false);
+  assert.equal('cnpj' in cadastroDaIa('empresa_grupo', { cnpj: '123.456.789-09' }).dados, false, 'CPF não vale como CNPJ');
+});
+
 test('colaborador: CNH e datas validadas, função fora da lista descartada', () => {
   const r = cadastroDaIa('colaborador', {
     nome: 'João Pereira', cpf: '123.456.789-09', dataNascimento: '1985-03-12', dataAdmissao: '12/03/2020',

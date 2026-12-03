@@ -3,7 +3,7 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
 import { api } from '../api';
 
-export type EntidadeLeitura = 'fornecedor' | 'credor' | 'cliente' | 'colaborador';
+export type EntidadeLeitura = 'fornecedor' | 'credor' | 'cliente' | 'colaborador' | 'empresa_grupo';
 export type DadosLidos = Record<string, string | number | null>;
 export type ItemLidoDoc = { descricao: string; quantidade: number | null; unidade: string | null; valor: number | null };
 
