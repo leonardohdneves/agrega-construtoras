@@ -78,3 +78,34 @@ test('cada nota liga ao pedido do seu fornecedor, e não ao do outro', { skip: s
   const st = (await ctx.banco.query('SELECT id, status FROM pedidos_compra WHERE id = ANY($1::uuid[])', [pedidos.map((p) => p.id)])).rows;
   assert.deepEqual(st.map((x) => x.status), ['recebido', 'recebido']);
 });
+
+// ---- Mesmo fornecedor e mesmo pedido, notas em nome de empresas diferentes do grupo
+test('duas notas do mesmo fornecedor no mesmo pedido, faturadas para empresas diferentes do grupo, confirmam cada uma por si', { skip: semBanco }, async () => {
+  const empresaId = ctx.empresas.a;
+  await ctx.banco.query(`UPDATE empresas SET cnpj = '11222333000181' WHERE id = $1`, [empresaId]);
+  const grupo = (await ctx.banco.query(`INSERT INTO empresas_grupo (empresa_id, razao_social, cnpj, regime_tributario) VALUES ($1, 'Filial Engenharia', '44555666000199', 'presumido') RETURNING id`, [empresaId])).rows[0].id as string;
+  const forn = (await ctx.pedir('dono', 'POST', '/api/adm/fornecedores', { corpo: { razaoSocial: 'Material Único Ltda' } })).corpo.fornecedor.id as string;
+  const ped = (await ctx.banco.query(`INSERT INTO pedidos_compra (empresa_id, numero, data, fornecedor_id, status, total_centavos) VALUES ($1, 90, '2026-11-10', $2, 'aprovado', 200) RETURNING id`, [empresaId, forn])).rows[0].id as string;
+  const pi = async (d: string) => (await ctx.banco.query(`INSERT INTO pedidos_itens (empresa_id, pedido_id, descricao, unidade, quantidade, preco_unitario_centavos) VALUES ($1, $2, $3, 'm', 10, 100) RETURNING id`, [empresaId, ped, d])).rows[0].id as string;
+  const itemA = await pi('Item A');
+  const itemB = await pi('Item B');
+  const plano = (await ctx.banco.query(`INSERT INTO plano_contas (empresa_id, codigo, nome, tipo, linha_dre) VALUES ($1, '9.99', 'Material de teste', 'despesa', 'custo_producao') RETURNING id`, [empresaId])).rows[0].id as string;
+  const nota = async (descricao: string, documento: string) => {
+    const n = (await ctx.banco.query(`INSERT INTO notas_fiscais (empresa_id, data_emissao, competencia, status, origem, direcao, fornecedor_id, total_centavos, faturado_documento) VALUES ($1, '2026-11-10', '2026-11-01', 'rascunho', 'manual', 'entrada', $2, 1000, $3) RETURNING id`, [empresaId, forn, documento])).rows[0].id as string;
+    const i = (await ctx.banco.query(`INSERT INTO notas_itens (empresa_id, nota_id, numero_item, descricao, unidade, quantidade, valor_produto_centavos, valor_custo_centavos, plano_conta_id) VALUES ($1, $2, 1, $3, 'm', 10, 1000, 1000, $4) RETURNING id`, [empresaId, n, descricao, plano])).rows[0].id as string;
+    return { n, i };
+  };
+  const a = await nota('Item A', '11222333000181'); // empresa principal
+  const b = await nota('Item B', '44555666000199'); // empresa do grupo
+  const ligar = (x: { n: string; i: string }, item: string) => ctx.pedir('dono', 'PUT', `/api/fin/notas/${x.n}/pedido`, { corpo: { pedidoId: ped, itens: [{ notaItemId: x.i, pedidoItemId: item, quantidade: 10 }] } });
+  assert.equal((await ligar(a, itemA)).status, 200);
+  assert.equal((await ligar(b, itemB)).status, 200, 'a segunda nota também liga ao mesmo pedido');
+  assert.equal((await ctx.banco.query('SELECT status FROM pedidos_compra WHERE id = $1', [ped])).rows[0].status, 'recebido');
+  for (const x of [a, b]) {
+    const r = await ctx.pedir('dono', 'POST', `/api/fin/notas/${x.n}/confirmar`, { corpo: { vencimento: '2026-12-10' } });
+    assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  }
+  const l = (await ctx.banco.query(`SELECT faturado_documento FROM lancamentos WHERE nota_id = ANY($1::uuid[]) ORDER BY faturado_documento`, [[a.n, b.n]])).rows.map((x) => x.faturado_documento);
+  assert.deepEqual(l, ['11222333000181', '44555666000199']);
+  void grupo;
+});
