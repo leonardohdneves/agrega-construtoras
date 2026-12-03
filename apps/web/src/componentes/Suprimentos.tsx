@@ -24,11 +24,11 @@ export type TipoSolicitacao = 'insumo' | 'servico';
  * Escopo do serviço (direciona os itens e a minuta do contrato): empreitada (serviços da obra com fornecimento de material,
  * global ou por preços unitários) ou fornecimento de insumos de mão de obra, material e equipamento, e combinações.
  */
-export type EscopoServico = 'empreitada' | 'mo' | 'eq' | 'mat' | 'mat_mo' | 'mat_mo_eq' | 'mo_eq' | 'mat_eq';
+export type EscopoServico = 'empreitada' | 'tecnico' | 'mo' | 'eq' | 'mat' | 'mat_mo' | 'mat_mo_eq' | 'mo_eq' | 'mat_eq';
 export type ModalidadeEmpreitada = 'global' | 'unitarios';
 export const ROTULO_MODALIDADE: Record<ModalidadeEmpreitada, string> = { global: 'Empreitada global', unitarios: 'Empreitada por preços unitários' };
 /** Atuações do fornecedor que atendem cada escopo (escopo combinado: basta uma delas). */
-const ATUACAO_DO_ESCOPO: Record<EscopoServico, AtuacaoFornecedor[]> = {
+const ATUACAO_DO_ESCOPO: Record<Exclude<EscopoServico, 'tecnico'>, AtuacaoFornecedor[]> = {
   empreitada: ['mo'],
   mo: ['mo'],
   eq: ['eq'],
@@ -39,14 +39,15 @@ const ATUACAO_DO_ESCOPO: Record<EscopoServico, AtuacaoFornecedor[]> = {
   mat_eq: ['mat', 'eq'],
 };
 export function fornecedorAtendeEscopo(atuacao: AtuacaoFornecedor[] | null | undefined, escopo: EscopoServico | null | undefined): boolean {
-  if (!escopo) return true;
+  // Serviço técnico (consultoria, projeto, laudo…) não depende de material, mão de obra ou equipamento: qualquer fornecedor pode cotar.
+  if (!escopo || escopo === 'tecnico') return true;
   return (atuacao ?? []).some((a) => ATUACAO_DO_ESCOPO[escopo].includes(a));
 }
 /** O que cada escopo permite incluir: a empreitada abre os serviços da obra; os demais, insumos da classe (mão de obra, material, equipamento). */
 export type TipoItemServico = 'servico' | 'mao_obra' | 'material' | 'equipamento';
 export function tiposDoEscopo(escopo: EscopoServico | '' | null | undefined): TipoItemServico[] {
   if (!escopo) return [];
-  if (escopo === 'empreitada') return ['servico'];
+  if (escopo === 'empreitada' || escopo === 'tecnico') return ['servico'];
   const tipos: TipoItemServico[] = [];
   if (escopo.includes('mo')) tipos.push('mao_obra');
   if (escopo.includes('mat')) tipos.push('material');
@@ -61,6 +62,7 @@ export const ROTULO_TIPO_ITEM: Record<TipoItemServico, string> = {
 };
 export const ESCOPOS_SERVICO: { valor: EscopoServico; rotulo: string }[] = [
   { valor: 'empreitada', rotulo: 'Empreitada (serviços com fornecimento de material)' },
+  { valor: 'tecnico', rotulo: 'Serviços técnicos (consultoria, projeto, laudo, vistoria, avaliação)' },
   { valor: 'mo', rotulo: 'Somente mão de obra' },
   { valor: 'eq', rotulo: 'Somente locação de equipamento' },
   { valor: 'mat', rotulo: 'Somente material' },

@@ -248,7 +248,7 @@ const esquemaItemServico = z.object({
  * Escopo do serviço (direciona a busca e a minuta do contrato): empreitada (serviços da obra, com fornecimento de material,
  * global ou por preços unitários) ou fornecimento de insumos de mão de obra, material e equipamento, e combinações.
  */
-export const ESCOPOS_SERVICO = ['empreitada', 'mo', 'eq', 'mat', 'mat_mo', 'mat_mo_eq', 'mo_eq', 'mat_eq'] as const;
+export const ESCOPOS_SERVICO = ['empreitada', 'tecnico', 'mo', 'eq', 'mat', 'mat_mo', 'mat_mo_eq', 'mo_eq', 'mat_eq'] as const;
 export const MODALIDADES_EMPREITADA = ['global', 'unitarios'] as const;
 const esquemaServico = z.object({
   // Identifica o corpo de serviço (P34: antes ficava fora do esquema e, sem ele, o corpo era lido como material).
@@ -282,6 +282,7 @@ async function validarPlanoConta(c: Cliente, empresaId: string, id: string) {
 /** Classes de insumo que cada escopo permite pedir. Só a empreitada pede serviços (composições), e só ela. */
 const INSUMOS_DO_ESCOPO: Record<(typeof ESCOPOS_SERVICO)[number], ('material' | 'mao_obra' | 'equipamento')[]> = {
   empreitada: [],
+  tecnico: [],
   mo: ['mao_obra'],
   eq: ['equipamento'],
   mat: ['material'],
@@ -395,7 +396,8 @@ async function resolverServicos(c: Cliente, obraId: string, itens: z.infer<typeo
   const saida: ItemResolvido[] = [];
   for (const [n, i] of itens.entries()) {
     // Sem natureza informada, o escopo decide: empreitada pede serviços; os demais, insumos.
-    const natureza = i.natureza ?? (escopo === 'empreitada' ? 'servico' : 'insumo');
+    const pedeServicos = escopo === 'empreitada' || escopo === 'tecnico';
+    const natureza = i.natureza ?? (pedeServicos ? 'servico' : 'insumo');
     const tipoItem = natureza === 'insumo' ? 'insumo' : 'composicao';
     const item = (
       await c.query(
@@ -404,10 +406,10 @@ async function resolverServicos(c: Cliente, obraId: string, itens: z.infer<typeo
       )
     ).rows[0];
     if (!item) throw new ErroHttp(400, `Item ${n + 1}: escolha ${natureza === 'insumo' ? 'um insumo cadastrado' : 'um serviço cadastrado'} nesta obra.`);
-    if (natureza === 'servico' && escopo !== 'empreitada')
-      throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): serviço só entra em solicitação de empreitada. Nos demais escopos, escolha insumos.`);
-    if (natureza === 'insumo' && escopo === 'empreitada')
-      throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): na empreitada, escolha os serviços da obra (o material já faz parte da empreitada).`);
+    if (natureza === 'servico' && !pedeServicos)
+      throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): serviço só entra em solicitação de empreitada ou de serviços técnicos. Nos demais escopos, escolha insumos.`);
+    if (natureza === 'insumo' && pedeServicos)
+      throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): ${escopo === 'tecnico' ? 'nos serviços técnicos' : 'na empreitada'}, escolha os serviços da obra${escopo === 'tecnico' ? '' : ' (o material já faz parte da empreitada)'}.`);
     if (natureza === 'insumo') {
       const classe = classeInsumoObra(item.grupo as string | null, item.grupo_empresa as string | null);
       if (!(INSUMOS_DO_ESCOPO[escopo] as string[]).includes(classe))

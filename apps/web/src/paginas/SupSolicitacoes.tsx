@@ -874,7 +874,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       </div>
 
       <h2 style={{ borderTop: '1px solid var(--border)', paddingTop: 16, marginBottom: 0 }}>Itens da solicitação</h2>
-      {(!f.obraId || !f.escopo) && <p className="muted small" style={{ margin: '0 0 8px' }}>Escolha a obra e o escopo, no alto do formulário: a empreitada abre os serviços da obra; os demais escopos abrem os insumos de mão de obra, material ou locação de equipamento.</p>}
+      {(!f.obraId || !f.escopo) && <p className="muted small" style={{ margin: '0 0 8px' }}>Escolha a obra e o escopo, no alto do formulário: a empreitada e os serviços técnicos abrem os serviços da obra; os demais escopos abrem os insumos de mão de obra, material ou locação de equipamento.</p>}
       {f.obraId && composicoes === null && <p className="muted small">Carregando serviços…</p>}
       {f.obraId && f.escopo && composicoes !== null && (
         <>
