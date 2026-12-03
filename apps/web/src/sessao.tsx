@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, type Empresa, type Usuario } from './api';
+import { entrarComChaveDeAcesso } from './componentes/chaveAcesso';
 
 type Sessao = {
   carregando: boolean;
   usuario: Usuario | null;
   empresa: Empresa | null;
   entrar: (email: string, senha: string) => Promise<void>;
+  entrarComChave: () => Promise<void>;
   sair: () => Promise<void>;
   recarregar: () => Promise<void>;
 };
@@ -42,13 +44,18 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     [recarregar],
   );
 
+  const entrarComChave = useCallback(async () => {
+    await entrarComChaveDeAcesso();
+    await recarregar();
+  }, [recarregar]);
+
   const sair = useCallback(async () => {
     await api('/auth/sair', { metodo: 'POST' }).catch(() => {});
     setUsuario(null);
     setEmpresa(null);
   }, []);
 
-  return <Contexto.Provider value={{ carregando, usuario, empresa, entrar, sair, recarregar }}>{children}</Contexto.Provider>;
+  return <Contexto.Provider value={{ carregando, usuario, empresa, entrar, entrarComChave, sair, recarregar }}>{children}</Contexto.Provider>;
 }
 
 export function useSessao(): Sessao {
