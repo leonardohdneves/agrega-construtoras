@@ -528,6 +528,14 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
   a { color: inherit !important; text-decoration: none !important; }
   .selo { border: 0.5pt solid currentColor; }
   .arv-botao { display: none !important; }
+  /* Gantt: cabe na largura da folha, sem corte à direita e sem linha partida entre páginas. */
+  .gantt-caixa { overflow: visible !important; }
+  .gantt-folha { min-width: 0 !important; width: 100%; }
+  .gantt-folha .gantt-rotulo { flex: 0 0 62mm !important; font-size: 8pt !important; }
+  .gantt-folha .gantt-rotulo .small { font-size: 7.5pt; }
+  .gantt-linha, .gantt-cab { break-inside: avoid; }
+  .gantt-linha { min-height: 0 !important; }
+  .gantt-mes { font-size: 7.5pt; }
 }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
