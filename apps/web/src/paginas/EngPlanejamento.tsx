@@ -340,10 +340,10 @@ function AbaGantt({ nos, lista, fechados, setFechados }: { nos: No[]; lista: Ati
         <BotaoImprimir />
       </div>
       <ControlesArvore nos={nos} fechados={fechados} setFechados={setFechados} />
-      <div style={{ overflowX: 'auto', marginTop: 8 }}>
-        <div style={{ minWidth: largura + 320 }}>
-          <div style={{ display: 'flex', borderBottom: '1px solid var(--border)' }}>
-            <div className="small muted" style={{ flex: '0 0 320px', padding: '4px 8px 4px 0' }}>Atividade</div>
+      <div className="gantt-caixa" style={{ overflowX: 'auto', marginTop: 8 }}>
+        <div className="gantt-folha" style={{ minWidth: largura + 320 }}>
+          <div className="gantt-cab" style={{ display: 'flex', borderBottom: '1px solid var(--border)' }}>
+            <div className="small muted gantt-rotulo" style={{ flex: '0 0 320px', padding: '4px 8px 4px 0' }}>Atividade</div>
             <div style={{ flex: 1, display: 'flex' }}>
               {meses.map((m, i) => (
                 <div key={i} className="gantt-mes" style={{ flex: `${m.dias} 1 0` }}>{m.rotulo}</div>
@@ -355,8 +355,8 @@ function AbaGantt({ nos, lista, fechados, setFechados }: { nos: No[]; lista: Ati
             const esquerda = temBarra ? (diasEntre(ini, l.inicio!) / total) * 100 : 0;
             const largBarra = temBarra ? Math.max(0.5, ((diasEntre(l.inicio!, l.fim!) + 1) / total) * 100) : 0;
             return (
-              <div key={l.chave} style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border)', minHeight: 34 }} className={l.resumo ? 'arv-resumo' : undefined}>
-                <div style={{ flex: '0 0 320px', padding: '4px 8px 4px 0', fontSize: 12, paddingLeft: 4 + l.profundidade * 14 }}>
+              <div key={l.chave} style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid var(--border)', minHeight: 34 }} className={l.resumo ? 'gantt-linha arv-resumo' : 'gantt-linha'}>
+                <div className="gantt-rotulo" style={{ flex: '0 0 320px', padding: '4px 8px 4px 0', fontSize: 12, paddingLeft: 4 + l.profundidade * 14 }}>
                   {l.temFilhos ? (
                     <button className="arv-botao" type="button" aria-expanded={l.aberta} aria-label={`${l.aberta ? 'Recolher' : 'Expandir'} ${l.descricao}`} onClick={() => {
                       const proximo = new Set(fechados);
