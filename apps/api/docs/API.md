@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 448 rotas, 10 públicas, 4 do legado da concreteira.
+Total: 454 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -487,7 +487,7 @@ Total: 448 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Autenticação
 
-8 rotas.
+14 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -499,6 +499,12 @@ Total: 448 rotas, 10 públicas, 4 do legado da concreteira.
 | `POST /api/auth/oauth-login` |  | Pública |  | `email`*, `senha`*, `redirectUri`* |
 | `POST /api/auth/oauth-exchange` |  | Servidor MCP |  | `code`*, `redirectUri`* |
 | `POST /api/auth/oauth-refresh` |  | Servidor MCP |  | `refreshToken`* |
+| `POST /api/auth/passkey/registro/opcoes` |  | Todos |  |  |
+| `POST /api/auth/passkey/registro` |  | Todos |  | `desafioId`*, `nome`, `resposta`* |
+| `GET /api/auth/passkeys` |  | Todos |  |  |
+| `DELETE /api/auth/passkeys/{id}` |  | Todos |  |  |
+| `POST /api/auth/passkey/entrar/opcoes` |  | Pública |  |  |
+| `POST /api/auth/passkey/entrar` |  | Pública |  | `desafioId`*, `resposta`* |
 
 ## Empresa
 

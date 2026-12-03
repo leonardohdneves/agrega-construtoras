@@ -2,15 +2,17 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useSessao } from '../sessao';
 import { Logo } from '../componentes/Logo';
+import { chaveDeAcessoDisponivel } from '../componentes/chaveAcesso';
 
 export function Entrar() {
-  const { usuario, entrar } = useSessao();
+  const { usuario, entrar, entrarComChave } = useSessao();
   const navegar = useNavigate();
   const local = useLocation();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
+  const [comChave, setComChave] = useState(false);
 
   if (usuario) return <Navigate to="/" replace />;
 
@@ -26,6 +28,19 @@ export function Entrar() {
       setErro((err as Error).message);
     } finally {
       setEnviando(false);
+    }
+  }
+
+  async function aoEntrarComChave() {
+    setErro('');
+    setComChave(true);
+    try {
+      await entrarComChave();
+      navegar((local.state as { de?: string } | null)?.de ?? '/', { replace: true });
+    } catch (err) {
+      setErro((err as Error).message);
+    } finally {
+      setComChave(false);
     }
   }
 
@@ -54,6 +69,14 @@ export function Entrar() {
           <button className="btn btn-primario btn-bloco" type="submit" disabled={enviando || !email || !senha}>
             {enviando ? 'Entrando…' : 'Entrar'}
           </button>
+          {chaveDeAcessoDisponivel() && (
+            <>
+              <button className="btn btn-secundario btn-bloco" type="button" onClick={aoEntrarComChave} disabled={enviando || comChave}>
+                {comChave ? 'Aguardando o aparelho…' : 'Entrar com biometria ou chave de acesso'}
+              </button>
+              <span className="small muted">Use a digital, o rosto ou o PIN do celular. Cadastre em Minha conta, depois de entrar com a senha.</span>
+            </>
+          )}
           <span className="small muted">Esqueceu a senha? Peça ao dono da empresa para definir uma nova em Usuários.</span>
         </form>
       </div>

@@ -12,6 +12,7 @@ import { COOKIE_SESSAO, instalarSessao } from './sessao.ts';
 import { cabecalhosSeguranca, conferirOrigem, serializarPedido, versaoDoPacote } from './lib/endurecimento.ts';
 import { rotaLegadaDesligada } from './lib/legado.ts';
 import { rotasAuth } from './rotas/auth.ts';
+import { rotasPasskeys } from './rotas/passkeys.ts';
 import { rotasDemo } from './rotas/demo.ts';
 import { rotasProducao } from './rotas/producao.ts';
 import { rotasEstoque } from './rotas/estoque.ts';
@@ -128,6 +129,7 @@ export async function criarApp(banco: Banco, opcoes: { log?: boolean; documentar
   });
 
   await app.register(rotasAuth(banco), { prefix: '/api/auth' });
+  await app.register(rotasPasskeys(banco), { prefix: '/api/auth' });
   await app.register(rotasEmpresa(banco), { prefix: '/api/empresa' });
   await app.register(rotasUsuarios(banco), { prefix: '/api/usuarios' });
   await app.register(rotasAdmin(banco), { prefix: '/api/admin' });

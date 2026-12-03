@@ -1,7 +1,87 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, NOMES_PERFIL } from '../api';
+import { api, formatarData, NOMES_PERFIL } from '../api';
+import { cadastrarChaveDeAcesso, chaveDeAcessoDisponivel } from '../componentes/chaveAcesso';
 import { useSessao } from '../sessao';
+
+type ChaveAcesso = { id: string; nome: string; criadoEm: string; ultimoUso: string | null };
+
+/** Chaves de acesso da pessoa: entrar com biometria, PIN ou chave do aparelho, sem digitar a senha. */
+function ChavesDeAcesso() {
+  const [chaves, setChaves] = useState<ChaveAcesso[] | null>(null);
+  const [nome, setNome] = useState('');
+  const [erro, setErro] = useState('');
+  const [ok, setOk] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const carregar = useCallback(() => {
+    api<{ chaves: ChaveAcesso[] }>('/auth/passkeys').then((r) => setChaves(r.chaves)).catch((e) => setErro((e as Error).message));
+  }, []);
+  useEffect(carregar, [carregar]);
+
+  async function cadastrar() {
+    setErro('');
+    setOk('');
+    setOcupado(true);
+    try {
+      await cadastrarChaveDeAcesso(nome.trim());
+      setNome('');
+      setOk('Chave de acesso cadastrada. Na próxima vez, use "Entrar com biometria ou chave de acesso".');
+      carregar();
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function remover(c: ChaveAcesso) {
+    if (!window.confirm(`Remover a chave "${c.nome}"? Esse aparelho deixa de entrar com biometria; a senha continua valendo.`)) return;
+    setErro('');
+    setOk('');
+    try {
+      await api(`/auth/passkeys/${c.id}`, { metodo: 'DELETE' });
+      carregar();
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+  }
+
+  return (
+    <section className="card form" style={{ maxWidth: 520 }}>
+      <h2>Entrar com biometria</h2>
+      <p className="small muted" style={{ margin: 0 }}>Cadastre este aparelho para entrar com a digital, o rosto ou o PIN do celular, sem digitar e-mail e senha. A senha continua valendo.</p>
+      {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
+      {ok && <div className="alerta alerta-ok" role="status">{ok}</div>}
+      {chaves !== null && chaves.length === 0 && <p className="small muted">Nenhuma chave cadastrada.</p>}
+      {chaves !== null && chaves.length > 0 && (
+        <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
+          {chaves.map((c) => (
+            <li key={c.id} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}>
+              <span>
+                {c.nome}
+                <span className="small muted" style={{ display: 'block' }}>Cadastrada em {formatarData(c.criadoEm.slice(0, 10))}{c.ultimoUso ? ` · último uso em ${formatarData(c.ultimoUso.slice(0, 10))}` : ' · ainda não usada'}</span>
+              </span>
+              <button className="btn btn-link" type="button" onClick={() => remover(c)}>Remover</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {chaveDeAcessoDisponivel() ? (
+        <>
+          <div className="campo">
+            <label htmlFor="chave-nome">Nome do aparelho (opcional)</label>
+            <input id="chave-nome" maxLength={60} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Celular da obra" />
+          </div>
+          <div className="acoes">
+            <button className="btn btn-primario" type="button" onClick={cadastrar} disabled={ocupado}>{ocupado ? 'Aguardando o aparelho…' : 'Cadastrar este aparelho'}</button>
+          </div>
+        </>
+      ) : (
+        <p className="small muted">Este navegador não oferece chave de acesso. Abra o Agrega no celular, pelo Chrome ou Safari.</p>
+      )}
+    </section>
+  );
+}
 
 export function Conta() {
   const { usuario, sair, recarregar } = useSessao();
@@ -67,6 +147,7 @@ export function Conta() {
           </button>
         </div>
       </form>
+      <ChavesDeAcesso />
       <div>
         <button
           className="btn btn-secundario"

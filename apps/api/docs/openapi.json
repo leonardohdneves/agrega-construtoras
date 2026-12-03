@@ -502,6 +502,312 @@
         "x-fonte": "src/rotas/auth.ts:135"
       }
     },
+    "/api/auth/passkey/registro/opcoes": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "post_auth_passkey_registro_opcoes",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "admin_sistema",
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra",
+            "mestre_obra",
+            "comprador",
+            "financeiro",
+            "administrativo",
+            "vendedor",
+            "almoxarife"
+          ]
+        },
+        "x-fonte": "src/rotas/passkeys.ts:40"
+      }
+    },
+    "/api/auth/passkey/registro": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "desafioId": {
+                    "type": "string"
+                  },
+                  "nome": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "resposta": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "desafioId",
+                  "resposta"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "post_auth_passkey_registro",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "admin_sistema",
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra",
+            "mestre_obra",
+            "comprador",
+            "financeiro",
+            "administrativo",
+            "vendedor",
+            "almoxarife"
+          ]
+        },
+        "x-fonte": "src/rotas/passkeys.ts:59"
+      }
+    },
+    "/api/auth/passkeys": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "get_auth_passkeys",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "admin_sistema",
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra",
+            "mestre_obra",
+            "comprador",
+            "financeiro",
+            "administrativo",
+            "vendedor",
+            "almoxarife"
+          ]
+        },
+        "x-fonte": "src/rotas/passkeys.ts:83"
+      }
+    },
+    "/api/auth/passkeys/{id}": {
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "delete_auth_passkeys_id",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "admin_sistema",
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra",
+            "mestre_obra",
+            "comprador",
+            "financeiro",
+            "administrativo",
+            "vendedor",
+            "almoxarife"
+          ]
+        },
+        "x-fonte": "src/rotas/passkeys.ts:88"
+      }
+    },
+    "/api/auth/passkey/entrar/opcoes": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "post_auth_passkey_entrar_opcoes",
+        "security": [],
+        "x-acesso": {
+          "publica": true,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/passkeys.ts:97"
+      }
+    },
+    "/api/auth/passkey/entrar": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "desafioId": {
+                    "type": "string"
+                  },
+                  "resposta": {
+                    "type": "object",
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "desafioId",
+                  "resposta"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "post_auth_passkey_entrar",
+        "security": [],
+        "x-acesso": {
+          "publica": true,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/passkeys.ts:106"
+      }
+    },
     "/api/empresa": {
       "get": {
         "responses": {
