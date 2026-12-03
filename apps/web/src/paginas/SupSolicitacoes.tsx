@@ -2,7 +2,7 @@ import { combina, FiltroLista } from '../componentes/FiltroLista';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type MouseEvent } from 'react';
 import { AvisoLista } from '../componentes/AvisoLista';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, formatarData, hojeLocal, lerNumero, somarDias, type PlanoConta } from '../api';
+import { api, formatarData, formatarMoeda, hojeLocal, lerNumero, somarDias, type PlanoConta } from '../api';
 import { opcoesEap } from '../componentes/eapOpcoes';
 import { CabecalhoDocumento } from '../componentes/Documento';
 import { SeletorBusca } from '../componentes/SeletorBusca';
@@ -125,6 +125,7 @@ export function SupSolicitacoes({ tipo = 'insumo' }: { tipo?: TipoSolicitacao })
                   <td className="small">{s.solicitante ?? '—'}</td>
                   <td>
                     <Selo s={SELO_SOLICITACAO[s.status]} />
+                    {s.temExcesso && <div><span className="selo selo-aviso" title="Há item acima do saldo orçado, com justificativa">Acima do orçado</span></div>}
                     {s.diasAberta !== null && s.diasAberta > 0 && <div className="small muted">há {s.diasAberta} {s.diasAberta === 1 ? 'dia' : 'dias'}</div>}
                   </td>
                 </tr>
@@ -590,8 +591,61 @@ function opcoesDeServico(composicoes: ComposicaoPlanilha[], linhas: LinhaOrcamen
     .map((i) => ({ id: `s:${i.id}`, rotulo: `${i.codigo} · ${i.descricao}`, busca: `${i.codigo} ${i.descricao}`, obraItemId: i.id, eapNoId: null }));
   return [...doOrcamento, ...semNo];
 }
-type SaldoServico = { orcado: number; contratado: number; medido: number; saldoContratar: number; unidade: string | null };
-type NovoServico = { chave: string; natureza: 'servico' | 'insumo'; obraItemId: string; eapNoId: string | null; codigo: string | null; descricao: string; unidade: string; eapCodigo: string | null; quantidade: number };
+type Par = { quantidade: number; valor: number };
+type Referencia = {
+  natureza: 'servico' | 'insumo';
+  unidade: string | null;
+  precoUnitario: number | null;
+  orcado: Par;
+  contratado: Par;
+  medido: Par;
+  solicitado: Par;
+  saldo: Par;
+  ultimaCompra: { data: string; precoUnitario: number } | null;
+};
+type NovoServico = {
+  chave: string; natureza: 'servico' | 'insumo'; obraItemId: string; eapNoId: string | null; codigo: string | null; descricao: string; unidade: string; eapCodigo: string | null; quantidade: number;
+  /** Quantidade × preço da planilha da obra; vazio quando o item veio de uma solicitação salva. */
+  valor: number | null;
+  acimaSaldo: boolean;
+  justificativa: string;
+};
+
+/** Referência orçamentária do item no nó da EAP: o que foi orçado, o que já foi usado e o que sobra, e o efeito desta solicitação. */
+function QuadroReferencia({ r, quantidade, jaNoForm }: { r: Referencia; quantidade: number | null; jaNoForm: number }) {
+  const un = r.unidade ?? undefined;
+  const preco = r.precoUnitario;
+  const saldoQ = Math.round((r.saldo.quantidade - jaNoForm) * 1000) / 1000;
+  const saldoV = preco === null ? null : Math.round(saldoQ * preco * 100) / 100;
+  const pedido = quantidade ?? 0;
+  const estimado = preco === null ? null : Math.round(pedido * preco * 100) / 100;
+  const semOrcamento = r.orcado.quantidade <= 0;
+  const acima = quantidade !== null && pedido > saldoQ + 0.0005;
+  const celula = (rotulo: string, q: number, v: number | null, destaque = false) => (
+    <div style={{ minWidth: 0 }}>
+      <div className="small muted">{rotulo}</div>
+      <div className="mono" style={{ textAlign: 'right', fontWeight: destaque ? 700 : 400 }}>{qtd(q, un)}</div>
+      <div className="mono small muted" style={{ textAlign: 'right' }}>{v === null ? '—' : formatarMoeda(v)}</div>
+    </div>
+  );
+  const servico = r.natureza === 'servico';
+  return (
+    <div className={`alerta ${acima ? 'alerta-aviso' : semOrcamento ? 'alerta-info' : 'alerta-info'}`} role="status" style={{ marginTop: 8 }}>
+      <div style={{ fontWeight: 700, marginBottom: 6 }}>Referência orçamentária neste nó da EAP</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 10 }}>
+        {celula('Orçado', r.orcado.quantidade, r.orcado.valor)}
+        {servico && celula('Já contratado', r.contratado.quantidade, r.contratado.valor)}
+        {servico && celula('Já medido', r.medido.quantidade, r.medido.valor)}
+        {celula(servico ? 'Em outras solicitações' : 'Já solicitado', r.solicitado.quantidade, r.solicitado.valor)}
+        {celula(servico ? 'Saldo a contratar' : 'Saldo', saldoQ, saldoV, true)}
+        {quantidade !== null && celula('Esta solicitação', pedido, estimado)}
+      </div>
+      {preco !== null && <p className="small" style={{ margin: '8px 0 0' }}>Preço da planilha da obra: <b>{formatarMoeda(preco)}</b>{un ? ` por ${unidadeTexto(un)}` : ''}{r.ultimaCompra ? ` · última compra em ${formatarData(r.ultimaCompra.data)} a ${formatarMoeda(r.ultimaCompra.precoUnitario)}` : ''}.</p>}
+      {semOrcamento && <p className="small" style={{ margin: '6px 0 0' }}>Este item não tem orçamento neste nó da EAP. Para pedir, escreva a justificativa.</p>}
+      {!semOrcamento && acima && <p className="small" style={{ margin: '6px 0 0' }}><b>A quantidade passa do saldo orçado{estimado !== null && saldoV !== null ? ` em ${formatarMoeda(Math.round((estimado - Math.max(saldoV, 0)) * 100) / 100)}` : ''}.</b> Escreva a justificativa; o dono e o gestor serão avisados.</p>}
+    </div>
+  );
+}
 
 /** Nome completo da conta com as categorias acima dela, ex.: "3 · Despesas › 3.7 · Serviços Terceirizados". */
 function caminhoConta(p: PlanoConta, todas: PlanoConta[]): string {
@@ -629,15 +683,15 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
   const natureza: 'servico' | 'insumo' = tipoItem === 'servico' ? 'servico' : 'insumo';
   const insumosDoTipo = insumosObra.filter((i) => i.classe === tipoItem);
   const [linhas, setLinhas] = useState<LinhaOrcamento[]>([]);
-  const [saldo, setSaldo] = useState<SaldoServico | null>(null);
+  const [referencia, setReferencia] = useState<Referencia | null>(null);
   const [nos, setNos] = useState<NoEapLista[]>([]);
   const [nivel, setNivel] = useState<string>('');
   const [novos, setNovos] = useState<NovoServico[]>(() =>
     (inicial?.itens ?? [])
       .filter((i) => i.obraItemId)
-      .map((i) => ({ chave: i.id, natureza: i.natureza ?? 'servico', obraItemId: i.obraItemId as string, eapNoId: i.eapNoId, codigo: null, descricao: i.descricao, unidade: i.unidade, eapCodigo: i.eapCodigo, quantidade: i.quantidade })),
+      .map((i) => ({ chave: i.id, natureza: i.natureza ?? 'servico', obraItemId: i.obraItemId as string, eapNoId: i.eapNoId, codigo: null, descricao: i.descricao, unidade: i.unidade, eapCodigo: i.eapCodigo, quantidade: i.quantidade, valor: null, acimaSaldo: !!i.acimaSaldo, justificativa: i.justificativa ?? '' })),
   );
-  const [add, setAdd] = useState({ obraItemId: '', eapNoId: '', quantidade: '' });
+  const [add, setAdd] = useState({ obraItemId: '', eapNoId: '', quantidade: '', justificativa: '' });
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
@@ -654,22 +708,33 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       .catch((e) => setErro((e as Error).message));
   }, []);
 
-  // Saldo do serviço escolhido na obra: orçado, já contratado, já medido e o que ainda pode ser contratado.
+  // Referência orçamentária do item escolhido, no nó da EAP: aparece ao escolher o item e se atualiza ao escolher o nó.
   useEffect(() => {
-    setSaldo(null);
-    if (!f.obraId || !add.obraItemId || natureza !== 'servico') return;
+    setReferencia(null);
+    if (!f.obraId || !add.obraItemId || (nivel !== 'obra' && !add.eapNoId)) return;
     let vivo = true;
-    api<{ saldo: SaldoServico }>(`/sup/servicos/${add.obraItemId}/saldo?obraId=${f.obraId}`)
+    const q = new URLSearchParams({ obraId: f.obraId, obraItemId: add.obraItemId });
+    if (nivel !== 'obra') q.set('eapNoId', add.eapNoId);
+    if (inicial) q.set('solicitacaoId', inicial.id);
+    api<{ referencia: Referencia }>(`/sup/referencia-orcamentaria?${q}`)
       .then((r) => {
-        if (vivo) setSaldo(r.saldo);
+        if (vivo) setReferencia(r.referencia);
       })
       .catch(() => {
-        if (vivo) setSaldo(null);
+        if (vivo) setReferencia(null);
       });
     return () => {
       vivo = false;
     };
-  }, [f.obraId, add.obraItemId, natureza]);
+  }, [f.obraId, add.obraItemId, add.eapNoId, nivel, inicial]);
+
+  // Quantidade já incluída nesta solicitação para o mesmo item e nó: entra na conta do saldo.
+  const jaNoForm = novos.filter((n) => n.obraItemId === add.obraItemId && (n.eapNoId ?? '') === (nivel === 'obra' ? '' : add.eapNoId)).reduce((a, n) => a + n.quantidade, 0);
+  const qtdDigitada = lerNumero(add.quantidade);
+  const saldoRestante = referencia ? Math.round((referencia.saldo.quantidade - jaNoForm) * 1000) / 1000 : null;
+  const passaDoSaldo = referencia !== null && saldoRestante !== null && qtdDigitada !== null && qtdDigitada > 0 && qtdDigitada > saldoRestante + 0.0005;
+  const valorTotal = novos.reduce((a, n) => a + (n.valor ?? 0), 0);
+  const algumAcima = novos.some((n) => n.acimaSaldo);
 
   // Só carrega os dados da obra; a troca de obra (no onChange) é que limpa os serviços já escolhidos.
   useEffect(() => {
@@ -700,7 +765,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
   function trocarObra(obraId: string) {
     setF({ ...f, obraId });
     setNovos([]);
-    setAdd({ obraItemId: '', eapNoId: '', quantidade: '' });
+    setAdd({ obraItemId: '', eapNoId: '', quantidade: '', justificativa: '' });
     setTipoEscolhido('');
   }
 
@@ -712,6 +777,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
     if (nivel !== 'obra' && !add.eapNoId) return setErro(`Escolha o nó da EAP (${(ROTULO_NIVEL as Record<string, string>)[nivel] ?? nivel}).`);
     const q = lerNumero(add.quantidade);
     if (q === null || q <= 0) return setErro('Informe uma quantidade maior que zero.');
+    if (passaDoSaldo && add.justificativa.trim().length < 10) return setErro('A quantidade passa do saldo orçado neste nó. Escreva a justificativa (pelo menos 10 letras).');
     const no = nos.find((x) => x.id === add.eapNoId);
     setNovos([...novos, {
       chave: `s${Date.now()}${novos.length}`,
@@ -723,8 +789,11 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       unidade: servico.unidade,
       eapCodigo: no?.codigo ?? null,
       quantidade: q,
+      valor: referencia?.precoUnitario != null ? Math.round(q * referencia.precoUnitario * 100) / 100 : null,
+      acimaSaldo: passaDoSaldo,
+      justificativa: passaDoSaldo ? add.justificativa.trim() : '',
     }]);
-    setAdd({ obraItemId: '', eapNoId: '', quantidade: '' });
+    setAdd({ obraItemId: '', eapNoId: '', quantidade: '', justificativa: '' });
   }
 
   async function salvar(e: FormEvent) {
@@ -746,7 +815,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         planoContaId: f.planoContaId,
         escopo: f.escopo,
         modalidade: f.escopo === 'empreitada' ? f.modalidade : null,
-        itens: novos.map((n) => ({ natureza: n.natureza, obraItemId: n.obraItemId, eapNoId: n.eapNoId, quantidade: n.quantidade, observacao: null })),
+        itens: novos.map((n) => ({ natureza: n.natureza, obraItemId: n.obraItemId, eapNoId: n.eapNoId, quantidade: n.quantidade, observacao: null, justificativa: n.acimaSaldo ? n.justificativa : null })),
       };
       const r = inicial
         ? await api<{ solicitacao: Solicitacao }>(`/sup/solicitacoes/${inicial.id}`, { metodo: 'PUT', corpo })
@@ -786,7 +855,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         </div>
         <div className="campo">
           <label htmlFor="serv-escopo">Escopo do serviço</label>
-          <select id="serv-escopo" value={f.escopo} onChange={(e) => { setF({ ...f, escopo: e.target.value as EscopoServico | '' }); setAdd({ obraItemId: '', eapNoId: '', quantidade: '' }); setSaldo(null); }}>
+          <select id="serv-escopo" value={f.escopo} onChange={(e) => { setF({ ...f, escopo: e.target.value as EscopoServico | '' }); setAdd({ obraItemId: '', eapNoId: '', quantidade: '', justificativa: '' }); setReferencia(null); }}>
             <option value="">Escolha…</option>
             {ESCOPOS_SERVICO.map((e) => <option key={e.valor} value={e.valor}>{e.rotulo}</option>)}
           </select>
@@ -817,8 +886,8 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
                 value={tipoItem}
                 onChange={(e) => {
                   setTipoEscolhido(e.target.value as TipoItemServico);
-                  setAdd({ obraItemId: '', eapNoId: '', quantidade: '' });
-                  setSaldo(null);
+                  setAdd({ obraItemId: '', eapNoId: '', quantidade: '', justificativa: '' });
+                  setReferencia(null);
                 }}
               >
                 {tiposPermitidos.map((t) => <option key={t} value={t}>{ROTULO_TIPO_ITEM[t]}</option>)}
@@ -873,10 +942,12 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
               </span>
             </div>
           </div>
-          {saldo && (
-            <div className="alerta" role="status" style={{ marginTop: 8 }}>
-              <b>Referência da obra:</b> orçado {qtd(saldo.orcado, saldo.unidade ?? undefined)} · já contratado {qtd(saldo.contratado, saldo.unidade ?? undefined)} · já medido {qtd(saldo.medido, saldo.unidade ?? undefined)} ·{' '}
-              <b>saldo a contratar {qtd(saldo.saldoContratar, saldo.unidade ?? undefined)}</b>
+          {referencia && <QuadroReferencia r={referencia} quantidade={qtdDigitada !== null && qtdDigitada > 0 ? qtdDigitada : null} jaNoForm={jaNoForm} />}
+          {passaDoSaldo && (
+            <div className="campo" style={{ marginTop: 8 }}>
+              <label htmlFor="serv-just">Justificativa para passar do saldo orçado</label>
+              <textarea id="serv-just" rows={2} maxLength={500} value={add.justificativa} onChange={(e) => setAdd({ ...add, justificativa: e.target.value })} placeholder="Ex.: área ampliada pelo projeto revisado; serviço não previsto no orçamento…" />
+              <span className="ajuda">Obrigatória. Fica registrada na solicitação para o dono e o gestor.</span>
             </div>
           )}
           <div className="acoes">
@@ -888,22 +959,29 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       {novos.length > 0 && (
         <table className="tabela">
           <thead>
-            <tr><th>EAP</th><th>Item</th><th>Tipo</th><th>Un.</th><th className="num">Quantidade</th><th style={{ width: 90 }} /></tr>
+            <tr><th>EAP</th><th>Item</th><th>Tipo</th><th>Un.</th><th className="num">Quantidade</th><th className="num">Valor orçado</th><th style={{ width: 90 }} /></tr>
           </thead>
           <tbody>
             {novos.map((n) => (
               <tr key={n.chave}>
                 <td className="mono small">{n.eapCodigo ?? '—'}</td>
-                <td>{n.descricao}{n.codigo && <div className="small muted mono">{n.codigo}</div>}</td>
+                <td>{n.descricao}{n.codigo && <div className="small muted mono">{n.codigo}</div>}{n.acimaSaldo && <div className="small"><span className="selo selo-aviso">Acima do orçado</span> {n.justificativa}</div>}</td>
                 <td>{n.natureza === 'insumo' ? 'Insumo' : 'Serviço'}</td>
                 <td>{unidadeTexto(n.unidade)}</td>
                 <td className="num">{qtd(n.quantidade, n.unidade)}</td>
+                <td className="num mono">{n.valor === null ? '—' : formatarMoeda(n.valor)}</td>
                 <td><button className="btn btn-link" type="button" onClick={() => setNovos(novos.filter((x) => x.chave !== n.chave))}>Remover</button></td>
               </tr>
             ))}
           </tbody>
+          {valorTotal > 0 && (
+            <tfoot>
+              <tr><td colSpan={5} style={{ textAlign: 'right' }}><b>Valor estimado (preço da planilha da obra)</b></td><td className="num mono"><b>{formatarMoeda(valorTotal)}</b></td><td /></tr>
+            </tfoot>
+          )}
         </table>
       )}
+      {algumAcima && <div className="alerta alerta-aviso" role="status">Há item acima do saldo orçado. A solicitação será registrada com a justificativa e o dono e o gestor serão avisados.</div>}
 
       <div className="campo">
         <label htmlFor="serv-obs">Observação</label>
@@ -1070,6 +1148,11 @@ export function SolicitacaoDetalhe() {
         )
       ) : (
         <>
+          {servico && s.temExcesso && (
+            <div className="alerta alerta-aviso" role="status" style={{ marginBottom: 12 }}>
+              <b>Itens acima do saldo orçado.</b> {dono || gestor ? 'Confira as justificativas abaixo antes de aprovar o contrato.' : 'O dono e o gestor foram avisados e verão as justificativas.'}
+            </div>
+          )}
           <div className="card tabela-caixa solicitacao-itens">
             <h2>{servico ? 'Serviços e insumos' : 'Insumos'} <span className="small muted" style={{ fontWeight: 400 }}>· {s.itens.length} {s.itens.length === 1 ? 'item' : 'itens'}</span></h2>
             <table className="tabela">
@@ -1080,7 +1163,7 @@ export function SolicitacaoDetalhe() {
                 {s.itens.map((i) => (
                   <tr key={i.id}>
                     <td className="mono small">{i.codigo ?? '—'}</td>
-                    <td>{i.descricao}</td>
+                    <td>{i.descricao}{i.acimaSaldo && <div className="small"><span className="selo selo-aviso">Acima do orçado</span> {i.justificativa}</div>}</td>
                     {servico && <td>{i.natureza === 'insumo' ? 'Insumo' : 'Serviço'}</td>}
                     <td className="mono" style={{ textAlign: 'right' }}>
                       {linhaEdit?.id === i.id ? (

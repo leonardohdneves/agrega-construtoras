@@ -24,6 +24,11 @@ before(async () => {
   insumo = await um(`INSERT INTO obra_itens (obra_id, tipo, codigo, descricao, unidade, preco_centavos) VALUES ($1, 'insumo', 'I-1', 'Bloco', 'un', 200) RETURNING id`, [obra]);
   pedreiro = await um(`INSERT INTO obra_itens (obra_id, tipo, codigo, descricao, unidade, preco_centavos, grupo) VALUES ($1, 'insumo', 'M-1', 'Pedreiro', 'h', 3000, 'Mao_obra') RETURNING id`, [obra]);
   comp = await um(`INSERT INTO obra_itens (obra_id, tipo, codigo, descricao, unidade, preco_centavos) VALUES ($1, 'composicao', 'S-1', 'Alvenaria de bloco', 'm2', 5000) RETURNING id`, [obra]);
+  // Orçamento no nó da EAP: dentro do saldo a solicitação passa sem justificativa.
+  // O serviço é orçado numa linha de Tarefa sob a etapa; os insumos saem da composição (1 por unidade).
+  const linha = await um(`INSERT INTO eap_nos (obra_id, pai_id, nivel, codigo, descricao) VALUES ($1, $2, 'tarefa', '1.1', 'Alvenaria de vedação') RETURNING id`, [obra, tarefa]);
+  await ctx.banco.query('INSERT INTO orcamento_itens (obra_id, eap_no_id, obra_item_id, quantidade) VALUES ($1, $2, $3, 1000)', [obra, linha, comp]);
+  for (const ins of [insumo, pedreiro]) await ctx.banco.query('INSERT INTO obra_composicao_insumos (composicao_id, insumo_id, coeficiente) VALUES ($1, $2, 1)', [comp, ins]);
 });
 after(async () => {
   if (ctx) await ctx.fechar();
@@ -61,6 +66,7 @@ test('insumo de solicitação de serviço exige o nó da EAP', { skip: semBanco 
 
 test('o escopo define a classe do insumo: mão de obra, material e locação de equipamento', { skip: semBanco }, async () => {
   const equip = await um(`INSERT INTO obra_itens (obra_id, tipo, codigo, descricao, unidade, preco_centavos, grupo) VALUES ($1, 'insumo', 'E-1', 'Betoneira (locação)', 'h', 3000, 'Equipamento') RETURNING id`, [obra]);
+  await ctx.banco.query('INSERT INTO obra_composicao_insumos (composicao_id, insumo_id, coeficiente) VALUES ($1, $2, 1)', [comp, equip]);
   const pedir = (escopo: string, item: string) => criar(corpo(escopo, [{ natureza: 'insumo', obraItemId: item, eapNoId: tarefa, quantidade: 2 }]));
   // A classe sai do grupo do insumo; o que não tem grupo é material.
   const lista = (await ctx.pedir('dono', 'GET', `/api/eng/obras/${obra}/itens?tipo=insumo`)).corpo.itens as { id: string; classe: string }[];
@@ -81,6 +87,7 @@ test('o escopo define a classe do insumo: mão de obra, material e locação de 
 test('o grupo da empresa "Equipamentos e locação" também classifica o insumo como equipamento', { skip: semBanco }, async () => {
   const grupo = await um(`INSERT INTO insumo_grupos (empresa_id, nome) VALUES ($1, 'Equipamentos e locação') RETURNING id`, [ctx.empresas.a]);
   const andaime = await um(`INSERT INTO obra_itens (obra_id, tipo, codigo, descricao, unidade, preco_centavos, grupo_insumo_id) VALUES ($1, 'insumo', 'E-2', 'Andaime', 'dia', 500, $2) RETURNING id`, [obra, grupo]);
+  await ctx.banco.query('INSERT INTO obra_composicao_insumos (composicao_id, insumo_id, coeficiente) VALUES ($1, $2, 1)', [comp, andaime]);
   const r = await criar(corpo('eq', [{ natureza: 'insumo', obraItemId: andaime, eapNoId: tarefa, quantidade: 1 }]));
   assert.equal(r.status, 201, JSON.stringify(r.corpo));
 });
@@ -111,4 +118,26 @@ test('empreitada global gera contrato global com o total da cotação vencedora'
   const det2 = (await ctx.pedir('dono', 'GET', `/api/sup/contratos/${k.id}`)).corpo.contrato;
   assert.equal(det2.escopo, 'empreitada');
   assert.equal(det2.modalidade, 'global');
+});
+
+test('referência orçamentária: quantidade acima do saldo no nó exige justificativa e fica marcada para o dono e o gestor', { skip: semBanco }, async () => {
+  const ref = await ctx.pedir('comprador', 'GET', `/api/sup/referencia-orcamentaria?obraId=${obra}&obraItemId=${comp}&eapNoId=${tarefa}`);
+  assert.equal(ref.status, 200, JSON.stringify(ref.corpo));
+  assert.equal(ref.corpo.referencia.orcado.quantidade, 1000);
+  assert.equal(ref.corpo.referencia.orcado.valor, 50000, '1000 m2 a R$ 50,00');
+  const semNo = await ctx.pedir('comprador', 'GET', `/api/sup/referencia-orcamentaria?obraId=${obra}&obraItemId=${pedreiro}&eapNoId=${tarefa}`);
+  assert.equal(semNo.corpo.referencia.natureza, 'insumo');
+  assert.equal(semNo.corpo.referencia.orcado.quantidade, 1000, 'insumo orçado no nó = serviço × coeficiente');
+  assert.equal(semNo.corpo.referencia.orcado.valor, 30000, '1000 h a R$ 30,00');
+  const sem = await criar(corpo('empreitada', [{ obraItemId: comp, eapNoId: tarefa, quantidade: 5000 }], { modalidade: 'unitarios' }));
+  assert.equal(sem.status, 400, JSON.stringify(sem.corpo));
+  assert.match(sem.corpo.erro, /justificativa/);
+  const com = await criar(corpo('empreitada', [{ obraItemId: comp, eapNoId: tarefa, quantidade: 5000, justificativa: 'Área ampliada pelo projeto revisado' }], { modalidade: 'unitarios' }));
+  assert.equal(com.status, 201, JSON.stringify(com.corpo));
+  assert.equal(com.corpo.solicitacao.temExcesso, true);
+  assert.equal(com.corpo.solicitacao.itens[0].acimaSaldo, true);
+  assert.match(com.corpo.solicitacao.itens[0].justificativa, /projeto revisado/);
+  const dentro = await criar(corpo('mo', [{ obraItemId: pedreiro, eapNoId: tarefa, quantidade: 10 }]));
+  assert.equal(dentro.status, 201);
+  assert.equal(dentro.corpo.solicitacao.temExcesso, false);
 });

@@ -15,6 +15,9 @@ export type ItemSolicitacao = ItemEap & {
   id: string; necessidadeId: string | null; obraItemId: string | null; descricao: string; unidade: string; quantidade: number; observacao: string | null;
   /** Na solicitação de serviço: serviço (composição) ou fornecimento de insumo. */
   natureza?: 'servico' | 'insumo';
+  /** Quantidade acima do saldo orçado no nó da EAP, com a justificativa dada (dono e gestor ficam cientes). */
+  acimaSaldo?: boolean;
+  justificativa?: string | null;
 };
 export type TipoSolicitacao = 'insumo' | 'servico';
 /**
@@ -69,11 +72,11 @@ export const ESCOPOS_SERVICO: { valor: EscopoServico; rotulo: string }[] = [
 export type Solicitacao = {
   id: string; numero: number; data: string; necessidade: string | null; obraId: string | null; obra: ObraRef | null; centroCustoId: string | null; centroCusto: string | null; tipo: TipoSolicitacao; planoContaId: string | null; escopo: EscopoServico | null; modalidade?: ModalidadeEmpreitada | null;
   observacao: string | null; status: StatusSolicitacao; finalizadaEm: string | null; solicitante: string | null; cotacoes: { id: string; numero: number; status: StatusCotacao }[];
-  pedidos: { id: string; numero: number; status: StatusPedido }[]; itens: ItemSolicitacao[];
+  pedidos: { id: string; numero: number; status: StatusPedido }[]; itens: ItemSolicitacao[]; temExcesso?: boolean;
 };
 export type SolicitacaoResumo = {
   id: string; numero: number; data: string; necessidade: string | null; obra: ObraRef | null; status: StatusSolicitacao; finalizadaEm: string | null; observacao: string | null; tipo: TipoSolicitacao;
-  solicitante: string | null; itens: number; resumo: string | null; diasAberta: number | null; urgente: boolean;
+  solicitante: string | null; itens: number; resumo: string | null; diasAberta: number | null; urgente: boolean; temExcesso?: boolean;
 };
 
 /** `precoUnitario` está na unidade do pedido; `unidadeCotada`/`precoCotado` guardam o que o fornecedor cotou, quando foi outra unidade. */
