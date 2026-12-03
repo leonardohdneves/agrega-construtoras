@@ -3,7 +3,7 @@
 // Só funciona com ANTHROPIC_API_KEY definida. Quem chama deve mostrar os dados para conferência antes de salvar.
 import { blocoDocumento, chamarIaComFerramenta } from './ia-documento.ts';
 
-export type EntidadeCadastro = 'fornecedor' | 'credor' | 'cliente' | 'colaborador';
+export type EntidadeCadastro = 'fornecedor' | 'credor' | 'cliente' | 'colaborador' | 'empresa_grupo';
 export type DadosCadastro = Record<string, string | number | null>;
 
 const FUNCOES_COLAB = ['motorista', 'operador_bomba', 'motorista_operador', 'operador_usina', 'mecanico', 'laboratorista', 'administrativo', 'vendedor', 'gestor_patio', 'outro'];
@@ -20,6 +20,17 @@ const CAMPOS_EMPRESA: Record<string, unknown> = {
   uf: { type: 'string', description: 'Sigla do estado com 2 letras.' },
   chavePix: { type: 'string', description: 'Chave PIX, se estiver no documento.' },
   observacoes: { type: 'string', description: 'Outras informações úteis que não cabem nos outros campos.' },
+};
+
+// Empresa do próprio grupo (cartão de CNPJ ou contrato social). O regime tributário não é lido: não consta com segurança nesses documentos.
+const CAMPOS_EMPRESA_GRUPO: Record<string, unknown> = {
+  cnpj: { type: 'string', description: 'CNPJ, só com números ou como impresso.' },
+  razaoSocial: { type: 'string', description: 'Razão social (nome empresarial).' },
+  nomeFantasia: { type: 'string', description: 'Nome fantasia (título do estabelecimento), se houver.' },
+  inscricaoEstadual: { type: 'string', description: 'Inscrição estadual, se estiver no documento.' },
+  endereco: { type: 'string', description: 'Endereço completo em uma linha: rua, número, complemento, bairro, cidade/UF, CEP.' },
+  cidade: { type: 'string', description: 'Município.' },
+  uf: { type: 'string', description: 'Sigla do estado com 2 letras.' },
 };
 
 const CAMPOS_COLAB: Record<string, unknown> = {
@@ -41,10 +52,11 @@ const DESCRICAO: Record<EntidadeCadastro, string> = {
   credor: 'um credor (banco, financiamento, consórcio, imposto ou locador)',
   cliente: 'um cliente (quem compra da construtora)',
   colaborador: 'um colaborador (funcionário ou operador)',
+  empresa_grupo: 'uma empresa do grupo da construtora (a própria empresa, com CNPJ)',
 };
 
 function ferramenta(entidade: EntidadeCadastro) {
-  const propriedades = entidade === 'colaborador' ? CAMPOS_COLAB : CAMPOS_EMPRESA;
+  const propriedades = entidade === 'colaborador' ? CAMPOS_COLAB : entidade === 'empresa_grupo' ? CAMPOS_EMPRESA_GRUPO : CAMPOS_EMPRESA;
   return {
     name: 'registrar_cadastro',
     description: `Registra os dados de ${DESCRICAO[entidade]} lidos no documento.`,
@@ -75,6 +87,16 @@ export function cadastroDaIa(entidade: EntidadeCadastro, bruto: Record<string, u
     const cat = texto(bruto.cnhCategoria, 3)?.toUpperCase() ?? null;
     d.cnhCategoria = cat && /^(A|B|C|D|E|AB|AC|AD|AE)$/.test(cat) ? cat : null;
     d.cnhVencimento = data(bruto.cnhVencimento);
+  } else if (entidade === 'empresa_grupo') {
+    const cnpj = texto(bruto.cnpj, 20)?.replace(/\D/g, '') ?? '';
+    d.cnpj = cnpj.length === 14 ? cnpj : null;
+    d.razaoSocial = texto(bruto.razaoSocial);
+    d.nomeFantasia = texto(bruto.nomeFantasia);
+    d.inscricaoEstadual = texto(bruto.inscricaoEstadual, 30);
+    d.endereco = texto(bruto.endereco, 300);
+    d.cidade = texto(bruto.cidade, 120);
+    const uf = texto(bruto.uf, 30)?.toUpperCase() ?? null;
+    d.uf = uf && /^[A-Z]{2}$/.test(uf) ? uf : null;
   } else {
     const pessoa = bruto.tipoPessoa === 'PF' ? 'PF' : bruto.tipoPessoa === 'PJ' ? 'PJ' : null;
     d.tipoPessoa = pessoa;

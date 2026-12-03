@@ -108,7 +108,7 @@ export function rotasAdministrativo(banco: Banco) {
     .object({
       arquivo: z.string({ required_error: 'Envie a foto ou o PDF.' }).min(20, 'Arquivo vazio.'),
       tipo: z.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], { errorMap: () => ({ message: 'Envie um PDF ou uma foto (JPG, PNG ou WEBP).' }) }),
-      entidade: z.enum(['fornecedor', 'credor', 'cliente', 'colaborador']),
+      entidade: z.enum(['fornecedor', 'credor', 'cliente', 'colaborador', 'empresa_grupo']),
     });
     app.post('/cadastros/leitura', { config: LIMITE_IA, preHandler: gestao, bodyLimit: 16 * 1024 * 1024, schema: { body: corpoPostCadastrosLeitura } }, async (req) => {
       const d = corpoPostCadastrosLeitura
