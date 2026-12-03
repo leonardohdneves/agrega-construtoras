@@ -75,6 +75,13 @@ test('engenheiro de obra: solicitações, pedidos e estoque só das obras atribu
   assert.equal((await ctx.pedir('engenheiro_obra', 'POST', '/api/sup/pedidos/00000000-0000-0000-0000-000000000000/aprovar')).status, 403);
   assert.equal((await ctx.pedir('engenheiro_obra', 'POST', '/api/sup/estoques', { corpo: { nome: 'Novo' } })).status, 403);
   assert.equal((await ctx.pedir('engenheiro_obra', 'GET', '/api/sup/pedidos')).status, 200);
+
+  // Referência orçamentária na solicitação de serviço: vê na obra dele, não na alheia.
+  const servico = (obra: string) => um(`INSERT INTO obra_itens (obra_id, tipo, codigo, descricao, unidade, preco_centavos) VALUES ($1, 'composicao', 'S-REF', 'Pintura', 'm2', 1000) RETURNING id`, [obra]);
+  const refDele = await ctx.pedir('engenheiro_obra', 'GET', `/api/sup/referencia-orcamentaria?obraId=${dele}&obraItemId=${await servico(dele)}`);
+  assert.equal(refDele.status, 200, JSON.stringify(refDele.corpo));
+  assert.equal(refDele.corpo.referencia.natureza, 'servico');
+  assert.equal((await ctx.pedir('engenheiro_obra', 'GET', `/api/sup/referencia-orcamentaria?obraId=${alheia}&obraItemId=${await servico(alheia)}`)).status, 404);
 });
 
 test('mural: os rankings da concreteira ficam desligados', { skip: semBanco }, async () => {

@@ -1924,7 +1924,8 @@ export function rotasSuprimentos(banco: Banco) {
       if (!UUID.test(obraId) || !UUID.test(obraItemId)) throw new ErroHttp(400, 'Informe a obra e o item.');
       if (eapNoId && !UUID.test(eapNoId)) throw new ErroHttp(400, 'Nó da EAP inválido.');
       if (!(await banco.query('SELECT 1 FROM obras WHERE id = $1 AND empresa_id = $2', [obraId, empresaId])).rowCount) throw naoEncontrado('Obra');
-      const referencia = await referenciaOrcamentaria(banco, empresaId, obraId, obraItemId, eapNoId || null, UUID.test(solicitacaoId) ? solicitacaoId : null);
+      await exigirObraAtribuida(req, empresaId, obraId);
+      const referencia =await referenciaOrcamentaria(banco, empresaId, obraId, obraItemId, eapNoId || null, UUID.test(solicitacaoId) ? solicitacaoId : null);
       if (!referencia) throw naoEncontrado('Item');
       return { referencia };
     });
