@@ -20,13 +20,14 @@ const RETENCOES_NOMES: Record<keyof Retencoes, string> = { caucao: 'caução', i
 
 /** Partes do escopo de fornecimento (fora da empreitada): mão de obra, material e locação de equipamento. */
 function partesDoEscopo(escopo: Contrato['escopo']) {
-  if (!escopo || escopo === 'empreitada') return null;
+  if (!escopo || escopo === 'empreitada' || escopo === 'tecnico') return null;
   return { mo: escopo.includes('mo'), mat: escopo.includes('mat'), eq: escopo.includes('eq') };
 }
 
 /** Título do contrato conforme o escopo. */
 export function tituloContrato(k: Contrato): string {
   if (k.escopo === 'empreitada') return k.modalidade === 'global' ? 'Contrato de empreitada global' : 'Contrato de empreitada por preços unitários';
+  if (k.escopo === 'tecnico') return 'Contrato de prestação de serviços técnicos';
   if (k.escopo === 'mat') return 'Contrato de fornecimento de material';
   if (k.escopo === 'eq') return 'Contrato de locação de equipamentos';
   return 'Contrato de prestação de serviços';
@@ -71,6 +72,25 @@ function objetoEPreco(k: Contrato, valor: string): Clausula[] {
           `O valor estimado do contrato é de ${valor}, resultado das quantidades previstas multiplicadas pelos preços unitários do Anexo I.`,
           'Paga-se a quantidade efetivamente executada, medida e aprovada pela CONTRATANTE, multiplicada pelo preço unitário, que fica fixo durante a vigência. Os preços unitários remuneram materiais, mão de obra, encargos, ferramentas e transporte.',
           'Quantidade acima da prevista no Anexo I depende de autorização escrita da CONTRATANTE antes da execução.',
+          foraDoEscopo,
+        ],
+      },
+    ];
+  }
+  if (k.escopo === 'tecnico') {
+    return [
+      {
+        titulo: 'Objeto',
+        paragrafos: [
+          `A CONTRATADA presta à CONTRATANTE serviços técnicos especializados, como projetos, consultorias, laudos, vistorias, avaliações e pareceres, referentes a ${k.objeto}, ${obra}. Os serviços, os produtos a entregar, as quantidades e os preços estão no Anexo I, que faz parte deste contrato.`,
+          'A CONTRATADA executa os serviços com autonomia técnica, por profissional legalmente habilitado, e entrega os produtos descritos no Anexo I (projetos, relatórios, laudos, pareceres e documentos correlatos).',
+        ],
+      },
+      {
+        titulo: 'Preço e medição',
+        paragrafos: [
+          `O valor estimado do contrato é de ${valor}, resultado das quantidades previstas multiplicadas pelos preços do Anexo I, que ficam fixos durante a vigência.`,
+          'Paga-se o serviço efetivamente entregue ou executado no período, conferido e aprovado pela CONTRATANTE em cada medição. Serviços cobrados por hora ou visita dependem de registro do tempo ou da data da visita, aprovado pela CONTRATANTE.',
           foraDoEscopo,
         ],
       },
@@ -139,6 +159,31 @@ function clausulasDoEscopo(k: Contrato): Clausula[] {
     }
     return c;
   }
+  if (k.escopo === 'tecnico') {
+    c.push({
+      titulo: 'Responsabilidade técnica',
+      paragrafos: [
+        'Os serviços são executados e assinados por profissional legalmente habilitado e registrado no conselho da categoria (CREA, CAU ou equivalente). A CONTRATADA emite a Anotação, o Registro ou o Termo de Responsabilidade Técnica (ART, RRT ou TRT) exigido para cada serviço, em nome do responsável técnico, e entrega uma via à CONTRATANTE. O custo desse documento está incluído no preço, salvo previsão diferente no Anexo I.',
+        'A CONTRATADA responde pela correção técnica, pela veracidade das informações e pela conformidade dos produtos com as normas técnicas e a legislação aplicáveis.',
+      ],
+    });
+    c.push({
+      titulo: 'Entrega, revisão e aceite dos produtos',
+      paragrafos: [
+        'A CONTRATADA entrega os produtos nos prazos do Anexo I ou do cronograma da obra, em meio digital e, quando solicitado, impresso e assinado. A CONTRATANTE analisa a entrega e comunica, por escrito, o aceite ou os ajustes necessários.',
+        'Ajustes para corrigir erro, omissão ou desacordo com o Anexo I são feitos pela CONTRATADA sem custo. Alteração de escopo pedida depois da entrega é tratada por aditivo.',
+        'A CONTRATANTE fornece à CONTRATADA, em tempo hábil, os dados, projetos, acessos e autorizações necessários. O atraso nessa entrega prorroga o prazo da CONTRATADA pelo mesmo período.',
+      ],
+    });
+    c.push({
+      titulo: 'Propriedade e uso dos produtos',
+      paragrafos: [
+        'Pago o preço, a CONTRATANTE passa a ser titular dos produtos entregues e pode usá-los na obra, na sua aprovação e na sua manutenção. A CONTRATADA mantém os direitos morais de autoria e a titularidade do seu método e de seus modelos próprios.',
+        'A CONTRATANTE não pode atribuir a terceiros a autoria técnica dos produtos nem alterá-los sem a anuência do responsável técnico, que não responde por alterações feitas sem a sua participação.',
+      ],
+    });
+    return c;
+  }
   const p = partesDoEscopo(k.escopo);
   if (!p) return c;
   if (p.mo) {
@@ -176,6 +221,13 @@ function clausulasDoEscopo(k: Contrato): Clausula[] {
 
 /** Obrigações gerais da CONTRATADA; no fornecimento só de material saem EPI e limpeza de obra. */
 function obrigacoesContratada(k: Contrato): string[] {
+  if (k.escopo === 'tecnico') {
+    return [
+      'Executar os serviços com diligência e competência técnica, conforme o Anexo I, as normas técnicas e os prazos combinados, por profissionais habilitados.',
+      'Comparecer à obra quando o serviço exigir, cumprindo as normas de segurança do canteiro e usando os EPIs necessários.',
+      'Comunicar de imediato à CONTRATANTE qualquer fato que afete a segurança, o prazo ou o custo dos serviços.',
+    ];
+  }
   if (k.escopo === 'mat') {
     return ['Entregar os materiais conforme as especificações, as quantidades e os prazos combinados, e cumprir as normas de segurança do canteiro durante a entrega.'];
   }
@@ -381,11 +433,11 @@ export function ContratoJuridico({ k, aoAtualizar }: { k: Contrato; aoAtualizar:
 
       {(k.tipo === 'itens' || k.itens.length > 0) && (
         <section>
-          <h3>{k.tipo === 'global' ? 'Anexo I – Planilha de serviços (referência do preço global)' : k.escopo && k.escopo !== 'empreitada' ? 'Anexo I – Itens e preços' : 'Anexo I – Serviços e preços'}</h3>
+          <h3>{k.tipo === 'global' ? 'Anexo I – Planilha de serviços (referência do preço global)' : k.escopo === 'tecnico' ? 'Anexo I – Serviços técnicos e preços' : k.escopo && k.escopo !== 'empreitada' ? 'Anexo I – Itens e preços' : 'Anexo I – Serviços e preços'}</h3>
           <div className="tabela-caixa">
             <table className="tabela tabela-compacta">
               <thead>
-                <tr><th>{k.escopo && k.escopo !== 'empreitada' ? 'Item' : 'Serviço'}</th><th style={{ textAlign: 'right' }}>Quantidade</th><th style={{ textAlign: 'right' }}>Preço unitário</th><th style={{ textAlign: 'right' }}>Total</th></tr>
+                <tr><th>{k.escopo && k.escopo !== 'empreitada' && k.escopo !== 'tecnico' ? 'Item' : 'Serviço'}</th><th style={{ textAlign: 'right' }}>Quantidade</th><th style={{ textAlign: 'right' }}>Preço unitário</th><th style={{ textAlign: 'right' }}>Total</th></tr>
               </thead>
               <tbody>
                 {k.itens.map((i) => (

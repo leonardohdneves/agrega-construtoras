@@ -8,7 +8,7 @@ const uuid = (descricao: string) => z.string().uuid().describe(descricao);
 const dia = (descricao: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/).describe(descricao);
 
 const FORMAS_PAGAMENTO = ['pix', 'boleto', 'transferencia', 'cartao', 'dinheiro', 'cheque', 'debito_automatico', 'permuta'] as const;
-const ESCOPOS_SERVICO = ['empreitada', 'mo', 'eq', 'mat', 'mat_mo', 'mat_mo_eq', 'mo_eq', 'mat_eq'] as const;
+const ESCOPOS_SERVICO = ['empreitada', 'tecnico', 'mo', 'eq', 'mat', 'mat_mo', 'mat_mo_eq', 'mo_eq', 'mat_eq'] as const;
 
 // ---------------------------------------------------------------- esquemas compartilhados
 
@@ -65,7 +65,7 @@ const camposServico = {
   escopo: z
     .enum(ESCOPOS_SERVICO)
     .describe(
-      'Escopo: empreitada = serviços da obra (composições) com fornecimento de material, exige `modalidade`; mo = insumos de mão de obra; eq = locação de equipamento; mat = material; e as combinações mat_mo, mat_mo_eq, mo_eq, mat_eq (insumos das classes correspondentes).',
+      'Escopo: empreitada = serviços da obra (composições) com fornecimento de material, exige `modalidade`; tecnico = serviços técnicos (consultoria, projeto, laudo, vistoria, avaliação), também com serviços da obra e sem modalidade; mo = insumos de mão de obra; eq = locação de equipamento; mat = material; e as combinações mat_mo, mat_mo_eq, mo_eq, mat_eq (insumos das classes correspondentes).',
     ),
   modalidade: z
     .enum(['global', 'unitarios'])

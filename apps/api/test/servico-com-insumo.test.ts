@@ -141,3 +141,13 @@ test('referência orçamentária: quantidade acima do saldo no nó exige justifi
   assert.equal(dentro.status, 201);
   assert.equal(dentro.corpo.solicitacao.temExcesso, false);
 });
+
+test('serviços técnicos: abre os serviços da obra, não pede modalidade e recusa insumo', { skip: semBanco }, async () => {
+  const r = await criar(corpo('tecnico', [{ obraItemId: comp, eapNoId: tarefa, quantidade: 10, justificativa: 'Saldo do serviço já usado em outras solicitações' }]));
+  assert.equal(r.status, 201, JSON.stringify(r.corpo));
+  assert.equal(r.corpo.solicitacao.escopo, 'tecnico');
+  assert.equal(r.corpo.solicitacao.modalidade, null);
+  assert.equal(r.corpo.solicitacao.itens[0].natureza, 'servico');
+  const insumoNoTecnico = await criar(corpo('tecnico', [{ natureza: 'insumo', obraItemId: insumo, eapNoId: tarefa, quantidade: 1 }]));
+  assert.equal(insumoNoTecnico.status, 400);
+});
