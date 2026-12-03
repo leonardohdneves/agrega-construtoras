@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 447 rotas, 10 públicas, 4 do legado da concreteira.
+Total: 448 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -242,7 +242,7 @@ Total: 447 rotas, 10 públicas, 4 do legado da concreteira.
 
 ## Suprimentos
 
-91 rotas.
+92 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -274,6 +274,7 @@ Total: 447 rotas, 10 públicas, 4 do legado da concreteira.
 | `PUT /api/sup/cotacoes/{id}/fornecedores` |  | Dono, Gestor, Comprador, Administrativo |  | `fornecedorIds`* |
 | `PUT /api/sup/cotacoes/{id}/respostas/{cf}` |  | Dono, Gestor, Comprador, Administrativo |  | `prazoEntregaDias`, `condicaoPagamento`, `frete`, `desconto`, `validade`, `observacao`, `precos`* |
 | `GET /api/sup/servicos/{obraItemId}/saldo` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo | `obraId` |  |
+| `GET /api/sup/referencia-orcamentaria` |  | Dono, Gestor, Comprador, Administrativo | `obraId`, `obraItemId`, `eapNoId`, `solicitacaoId` |  |
 | `GET /api/sup/cotacoes/leitura-ia` | Só sugere preços e condições: nada é gravado aqui. O usuário confere na tela e salva pela resposta do fornecedor. | Dono, Gestor, Comprador, Administrativo |  |  |
 | `POST /api/sup/cotacoes/{id}/leitura-ia` |  | Dono, Gestor, Comprador, Administrativo |  | `arquivo`*, `tipo`* |
 | `PUT /api/sup/cotacoes/{id}/vencedores` |  | Dono, Gestor, Comprador, Administrativo |  | `menorPreco`, `fornecedorIds`, `fornecedorId`, `itens`, `justificativa` |
