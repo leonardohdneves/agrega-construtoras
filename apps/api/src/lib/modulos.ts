@@ -127,6 +127,8 @@ const SUPRIMENTOS_ENGENHEIRO: { rx: RegExp; metodos: string[] }[] = [
   { rx: /^\/api\/sup\/solicitacoes\/[^/]+\/?$/, metodos: ['GET', 'PUT'] },
   { rx: /^\/api\/sup\/solicitacoes\/[^/]+\/(finalizar|reabrir|cancelar)\/?$/, metodos: ['POST'] },
   { rx: /^\/api\/sup\/servicos\/[^/]+\/saldo\/?$/, metodos: ['GET'] },
+  // Referência orçamentária na solicitação de serviço (a rota confere se a obra é atribuída a ele).
+  { rx: /^\/api\/sup\/referencia-orcamentaria\/?$/, metodos: ['GET'] },
   { rx: /^\/api\/sup\/pedidos(\/[^/]+)?\/?$/, metodos: ['GET'] },
   { rx: /^\/api\/sup\/(estoque|estoques|etiquetas|saidas-material|colaboradores)\/?$/, metodos: ['GET'] },
   { rx: /^\/api\/sup\/etiquetas\/[^/]+\/?$/, metodos: ['GET'] },
