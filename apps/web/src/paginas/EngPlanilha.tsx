@@ -15,7 +15,7 @@ export const POSICAO: Record<NivelPlanilha, number> = { obra: 1, etapa: 2, subet
 
 type Servico = { linhaId: string; itemId: string; codigo: string; descricaoServico: string; unidade: string; quantidade: number; custoUnitario: number; precoUnitario: number };
 export type Linha = { id: string; paiId: string | null; nivel: NivelPlanilha; codigo: string; descricao: string; servico: Servico | null; precoTotal: number };
-type Planilha = { precoTotal: number; linhas: Linha[] };
+type Planilha = { precoTotal: number; custoDireto?: number; bdiPercentual?: number; bdiValor?: number; linhas: Linha[] };
 
 const qtd = (n: number) => n.toLocaleString('pt-BR', { maximumFractionDigits: 4 });
 const profundidade = (codigo: string) => codigo.split('.').length - 1;
@@ -146,7 +146,15 @@ export function PlanilhaOrcamentaria({ obra, itens, setErro, indireto = false }:
   return (
     <>
       <div className="card" style={{ display: 'flex', gap: 24, flexWrap: 'wrap' }}>
-        <div>{indireto ? 'Custo indireto total' : 'Preço de venda'}: <b>{formatarMoeda(p.precoTotal)}</b></div>
+        {indireto || p.custoDireto === undefined ? (
+          <div>{indireto ? 'Custo indireto total' : 'Preço de venda'}: <b>{formatarMoeda(p.precoTotal)}</b></div>
+        ) : (
+          <>
+            <div>Custo direto: <b>{formatarMoeda(p.custoDireto)}</b></div>
+            <div>BDI ({(p.bdiPercentual ?? 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%): <b>{formatarMoeda(p.bdiValor ?? 0)}</b></div>
+            <div>Preço de venda: <b>{formatarMoeda(p.precoTotal)}</b></div>
+          </>
+        )}
         {indireto ? (
           <div className="small muted" style={{ marginLeft: 'auto', alignSelf: 'center' }}>Sem BDI: o custo indireto entra na formação do preço (aba Lucratividade).</div>
         ) : (
