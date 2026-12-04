@@ -418,6 +418,93 @@ function FormResposta({ cotacao, f, aoSalvar, aoFechar }: { cotacao: Cotacao; f:
 }
 
 // ---------- Documento: pedido de cotação para o fornecedor ----------
+/**
+ * Quadro de referência orçamentária da cotação: para cada item ligado à obra, o que foi orçado, o saldo e o preço da planilha,
+ * ao lado do menor preço cotado. Serve de orientação na hora de escolher; não bloqueia nada.
+ */
+function QuadroReferencias({ c }: { c: Cotacao }) {
+  const linhas = c.itens.filter((i) => i.referencia);
+  if (linhas.length === 0) return null;
+  const linhasCalculadas = linhas.map((i) => {
+    const r = i.referencia!;
+    const menor = i.ofertas.find((o) => o.cotacaoFornecedorId === i.menorPrecoId) ?? null;
+    // Só compara quando a planilha e a cotação usam a mesma unidade; senão a diferença não faz sentido.
+    const mesmaUnidade = !r.unidade || r.unidade === i.unidade;
+    const dif = menor && r.precoUnitario && mesmaUnidade ? ((menor.precoUnitario - r.precoUnitario) / r.precoUnitario) * 100 : null;
+    const usado = Math.round((r.orcado.quantidade - r.saldo.quantidade) * 1000) / 1000;
+    const acimaSaldo = i.quantidade > r.saldo.quantidade + 0.0005;
+    return { i, r, menor, dif, usado, acimaSaldo, mesmaUnidade };
+  });
+  const totalReferencia = linhasCalculadas.reduce((s, l) => s + (l.r.precoUnitario && l.mesmaUnidade ? l.r.precoUnitario * l.i.quantidade : 0), 0);
+  const totalMenor = linhasCalculadas.reduce((s, l) => s + (l.menor && l.r.precoUnitario && l.mesmaUnidade ? l.menor.precoUnitario * l.i.quantidade : 0), 0);
+  const totalReferenciaComOferta = linhasCalculadas.reduce((s, l) => s + (l.menor && l.r.precoUnitario && l.mesmaUnidade ? l.r.precoUnitario * l.i.quantidade : 0), 0);
+  const pct = (n: number) => `${n > 0 ? '+' : ''}${n.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
+  return (
+    <div className="card tabela-caixa">
+      <h2>Referência orçamentária</h2>
+      <p className="small muted" style={{ marginTop: 0 }}>
+        Orientação para escolher: o que a planilha da obra orçou para cada item, o que já foi usado em outros pedidos e contratos, e o preço da planilha ao lado do menor preço cotado. O saldo não conta esta cotação.
+      </p>
+      <table className="tabela tabela-compacta">
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th style={{ textAlign: 'right' }}>Nesta cotação</th>
+            <th style={{ textAlign: 'right' }}>Orçado</th>
+            <th style={{ textAlign: 'right' }}>Já usado</th>
+            <th style={{ textAlign: 'right' }}>Saldo</th>
+            <th style={{ textAlign: 'right' }}>Preço da planilha</th>
+            <th style={{ textAlign: 'right' }}>Menor preço cotado</th>
+            <th style={{ textAlign: 'right' }}>Diferença</th>
+          </tr>
+        </thead>
+        <tbody>
+          {linhasCalculadas.map(({ i, r, menor, dif, usado, acimaSaldo, mesmaUnidade }) => (
+            <tr key={i.id}>
+              <td>
+                {i.descricao}
+                <div className="small muted">
+                  {i.eapCodigo ? `${i.eapCodigo} · ` : ''}
+                  {r.natureza === 'servico' ? 'serviço' : 'insumo'}
+                  {r.ultimaCompra ? ` · última compra em ${formatarData(r.ultimaCompra.data)} a ${precoUn(r.ultimaCompra.precoUnitario)}` : ''}
+                </div>
+                {!mesmaUnidade && <div className="small tom-aviso">Planilha em {r.unidade}, cotação em {i.unidade}: sem comparação de preço.</div>}
+              </td>
+              <td className="mono" style={{ textAlign: 'right' }}>{qtd(i.quantidade, i.unidade)}</td>
+              <td className="mono" style={{ textAlign: 'right' }}>
+                {r.orcado.quantidade > 0 ? qtd(r.orcado.quantidade, r.unidade ?? i.unidade) : <span className="tom-aviso">sem orçamento</span>}
+                {r.orcado.quantidade > 0 && <div className="small muted">{formatarMoeda(r.orcado.valor)}</div>}
+              </td>
+              <td className="mono" style={{ textAlign: 'right' }}>{qtd(usado, r.unidade ?? i.unidade)}</td>
+              <td className={`mono ${acimaSaldo ? 'tom-aviso' : ''}`} style={{ textAlign: 'right', fontWeight: 700 }}>
+                {qtd(r.saldo.quantidade, r.unidade ?? i.unidade)}
+                {acimaSaldo && <div className="small">cotação passa do saldo</div>}
+              </td>
+              <td className="mono" style={{ textAlign: 'right' }}>{r.precoUnitario === null ? '—' : precoUn(r.precoUnitario)}</td>
+              <td className="mono" style={{ textAlign: 'right' }}>{menor ? precoUn(menor.precoUnitario) : <span className="muted">sem preço</span>}</td>
+              <td className={`mono ${dif !== null && dif > 0 ? 'tom-aviso' : ''}`} style={{ textAlign: 'right' }}>
+                {dif === null ? '—' : pct(dif)}
+                {dif !== null && <div className="small">{dif > 0 ? 'acima da planilha' : dif < 0 ? 'abaixo da planilha' : 'igual'}</div>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+        {totalMenor > 0 && (
+          <tfoot>
+            <tr>
+              <td colSpan={5} className="forte">Itens com preço cotado: planilha × menor preço</td>
+              <td className="mono forte" style={{ textAlign: 'right' }}>{formatarMoeda(totalReferenciaComOferta)}</td>
+              <td className="mono forte" style={{ textAlign: 'right' }}>{formatarMoeda(totalMenor)}</td>
+              <td className={`mono forte ${totalMenor > totalReferenciaComOferta ? 'tom-aviso' : ''}`} style={{ textAlign: 'right' }}>{totalReferenciaComOferta > 0 ? pct(((totalMenor - totalReferenciaComOferta) / totalReferenciaComOferta) * 100) : '—'}</td>
+            </tr>
+          </tfoot>
+        )}
+      </table>
+      {totalReferencia === 0 && <p className="small muted" style={{ marginBottom: 0 }}>Os itens desta cotação não têm preço na planilha da obra.</p>}
+    </div>
+  );
+}
+
 function PedidoDeCotacao({ c, f, aoVoltar }: { c: Cotacao; f: FornecedorCotacao; aoVoltar: () => void }) {
   const { empresa, usuario } = useSessao();
   return (
@@ -789,6 +876,8 @@ export function CotacaoDetalhe() {
           c.justificativa && <p className="small"><b>Justificativa:</b> {c.justificativa}</p>
         )}
       </div>
+
+      <QuadroReferencias c={c} />
 
       {aberta && (
         <div className="card nao-imprimir">

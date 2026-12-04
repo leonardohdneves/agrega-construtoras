@@ -83,7 +83,16 @@ export type SolicitacaoResumo = {
 
 /** `precoUnitario` está na unidade do pedido; `unidadeCotada`/`precoCotado` guardam o que o fornecedor cotou, quando foi outra unidade. */
 export type OfertaCotacao = { cotacaoFornecedorId: string; precoUnitario: number; total: number; unidadeCotada?: string | null; precoCotado?: number | null };
+/** Referência orçamentária do item da cotação (GET /sup/cotacoes/:id): o que a planilha da obra orçou, o que já foi usado e o saldo. */
+export type ReferenciaItemCotacao = {
+  natureza: 'servico' | 'insumo'; unidade: string | null; precoUnitario: number | null;
+  orcado: { quantidade: number; valor: number }; contratado: { quantidade: number; valor: number }; medido: { quantidade: number; valor: number };
+  solicitado: { quantidade: number; valor: number }; saldo: { quantidade: number; valor: number };
+  ultimaCompra: { data: string; precoUnitario: number } | null;
+};
 export type ItemCotacao = ItemEap & {
+  /** Referência da planilha da obra para orientar o preço; vazia quando o item não está ligado à obra. */
+  referencia?: ReferenciaItemCotacao | null;
   /** Quilos por unidade de compra do insumo (chaves minúsculas), e se o orçamento do insumo é em Kg. */
   fatoresKg?: Record<string, number>; orcamentoKg?: boolean;
   id: string; solicitacaoItemId: string | null; necessidadeId: string | null; obraItemId: string | null; codigo: string | null; descricao: string; unidade: string; quantidade: number; ofertas: OfertaCotacao[]; menorPrecoId: string | null; vencedorId: string | null;

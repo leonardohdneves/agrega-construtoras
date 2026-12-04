@@ -579,7 +579,7 @@ async function detalharCotacao(c: Cliente, empresaId: string, id: string) {
   if (!UUID.test(id)) throw naoEncontrado('Cotação');
   const ct = (
     await c.query(
-      `SELECT ct.*, s.numero AS solicitacao_numero, u.nome AS criado_por FROM cotacoes ct
+      `SELECT ct.*, s.numero AS solicitacao_numero, s.obra_id AS solicitacao_obra_id, u.nome AS criado_por FROM cotacoes ct
          LEFT JOIN solicitacoes_compra s ON s.id = ct.solicitacao_id LEFT JOIN usuarios u ON u.id = ct.criado_por_id
         WHERE ct.id = $1 AND ct.empresa_id = $2`,
       [id, empresaId],
@@ -627,6 +627,12 @@ async function detalharCotacao(c: Cliente, empresaId: string, id: string) {
     const k = await kgPorUnidade(c, empresaId, i.obra_item_id as string | null);
     kgDoItem.set(i.id as string, { kg: Object.fromEntries(k.kg), orcamentoKg: k.orcamento === 'kg' });
   }
+  // Referência orçamentária de cada item para orientar a escolha: o saldo não conta a solicitação desta própria cotação.
+  const referencias = new Map<string, ReferenciaOrcamentaria | null>();
+  const obraDaCotacao = (ct.solicitacao_obra_id ?? null) as string | null;
+  for (const i of itens) {
+    referencias.set(i.id as string, obraDaCotacao && i.obra_item_id ? await referenciaOrcamentaria(c, empresaId, obraDaCotacao, i.obra_item_id as string, (i.eap_no_id ?? null) as string | null, (ct.solicitacao_id ?? null) as string | null, (i.indireto_no_id ?? null) as string | null) : null);
+  }
   const linhas = itens.map((i) => {
     const q = Number(i.quantidade);
     const ofertas = fornecedores
@@ -661,6 +667,7 @@ async function detalharCotacao(c: Cliente, empresaId: string, id: string) {
       totalVencedor: venc ? Math.round(venc.centavos * q) / 100 : null,
       economiaMaior: venc && maior ? Math.round((maior.centavos - venc.centavos) * q) / 100 : null,
       economiaMedia: venc && media !== null ? Math.round((media - venc.centavos) * q) / 100 : null,
+      referencia: referencias.get(i.id as string) ?? null,
       fatoresKg: kgDoItem.get(i.id as string)?.kg ?? {},
       orcamentoKg: kgDoItem.get(i.id as string)?.orcamentoKg ?? false,
     };

@@ -10900,7 +10900,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1138"
+        "x-fonte": "src/rotas/suprimentos.ts:1145"
       }
     },
     "/api/sup/estoque/transferencias": {
@@ -11001,7 +11001,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1186"
+        "x-fonte": "src/rotas/suprimentos.ts:1193"
       }
     },
     "/api/sup/obras/{obraId}/estoques": {
@@ -11052,7 +11052,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1220"
+        "x-fonte": "src/rotas/suprimentos.ts:1227"
       },
       "post": {
         "requestBody": {
@@ -11121,7 +11121,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1236"
+        "x-fonte": "src/rotas/suprimentos.ts:1243"
       }
     },
     "/api/sup/estoques/{id}": {
@@ -11192,7 +11192,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1258"
+        "x-fonte": "src/rotas/suprimentos.ts:1265"
       }
     },
     "/api/sup/estoques": {
@@ -11234,7 +11234,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1280"
+        "x-fonte": "src/rotas/suprimentos.ts:1287"
       },
       "post": {
         "requestBody": {
@@ -11298,7 +11298,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1299"
+        "x-fonte": "src/rotas/suprimentos.ts:1306"
       }
     },
     "/api/sup/etiquetas": {
@@ -11339,7 +11339,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1352"
+        "x-fonte": "src/rotas/suprimentos.ts:1359"
       }
     },
     "/api/sup/etiquetas/{id}": {
@@ -11390,7 +11390,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1367"
+        "x-fonte": "src/rotas/suprimentos.ts:1374"
       }
     },
     "/api/sup/colaboradores": {
@@ -11432,7 +11432,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1378"
+        "x-fonte": "src/rotas/suprimentos.ts:1385"
       }
     },
     "/api/sup/saidas-material": {
@@ -11473,7 +11473,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1453"
+        "x-fonte": "src/rotas/suprimentos.ts:1460"
       },
       "post": {
         "requestBody": {
@@ -11581,7 +11581,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1401"
+        "x-fonte": "src/rotas/suprimentos.ts:1408"
       }
     },
     "/api/sup/solicitacoes": {
@@ -11621,7 +11621,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1468"
+        "x-fonte": "src/rotas/suprimentos.ts:1475"
       },
       "post": {
         "requestBody": {
@@ -11890,7 +11890,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1519"
+        "x-fonte": "src/rotas/suprimentos.ts:1526"
       }
     },
     "/api/sup/solicitacoes/{id}": {
@@ -11940,7 +11940,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1512"
+        "x-fonte": "src/rotas/suprimentos.ts:1519"
       },
       "put": {
         "requestBody": {
@@ -12219,7 +12219,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1567"
+        "x-fonte": "src/rotas/suprimentos.ts:1574"
       }
     },
     "/api/sup/solicitacoes/{id}/finalizar": {
@@ -12269,7 +12269,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1599"
+        "x-fonte": "src/rotas/suprimentos.ts:1606"
       }
     },
     "/api/sup/solicitacoes/{id}/reabrir": {
@@ -12319,7 +12319,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1612"
+        "x-fonte": "src/rotas/suprimentos.ts:1619"
       }
     },
     "/api/sup/solicitacoes/{id}/reabrir-atendida": {
@@ -12366,7 +12366,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1628"
+        "x-fonte": "src/rotas/suprimentos.ts:1635"
       }
     },
     "/api/sup/solicitacoes/{id}/cancelar": {
@@ -12416,7 +12416,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1669"
+        "x-fonte": "src/rotas/suprimentos.ts:1676"
       }
     },
     "/api/sup/conferencia-unidades": {
@@ -12456,7 +12456,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1685"
+        "x-fonte": "src/rotas/suprimentos.ts:1692"
       }
     },
     "/api/sup/conferencia-unidades/{id}": {
@@ -12531,7 +12531,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1722"
+        "x-fonte": "src/rotas/suprimentos.ts:1729"
       }
     },
     "/api/sup/cotacoes": {
@@ -12570,7 +12570,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1745"
+        "x-fonte": "src/rotas/suprimentos.ts:1752"
       },
       "post": {
         "requestBody": {
@@ -12651,7 +12651,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1789"
+        "x-fonte": "src/rotas/suprimentos.ts:1796"
       }
     },
     "/api/sup/cotacoes/{id}": {
@@ -12700,7 +12700,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1778"
+        "x-fonte": "src/rotas/suprimentos.ts:1785"
       }
     },
     "/api/sup/cotacoes/{id}/fornecedores": {
@@ -12773,7 +12773,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1844"
+        "x-fonte": "src/rotas/suprimentos.ts:1851"
       }
     },
     "/api/sup/cotacoes/{id}/respostas/{cf}": {
@@ -12942,7 +12942,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1871"
+        "x-fonte": "src/rotas/suprimentos.ts:1878"
       }
     },
     "/api/sup/servicos/{obraItemId}/saldo": {
@@ -13000,7 +13000,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1909"
+        "x-fonte": "src/rotas/suprimentos.ts:1916"
       }
     },
     "/api/sup/referencia-orcamentaria": {
@@ -13040,7 +13040,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1942",
+        "x-fonte": "src/rotas/suprimentos.ts:1949",
         "parameters": [
           {
             "name": "obraId",
@@ -13122,7 +13122,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1957"
+        "x-fonte": "src/rotas/suprimentos.ts:1964"
       }
     },
     "/api/sup/cotacoes/{id}/leitura-ia": {
@@ -13201,7 +13201,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:1964"
+        "x-fonte": "src/rotas/suprimentos.ts:1971"
       }
     },
     "/api/sup/cotacoes/{id}/vencedores": {
@@ -13323,7 +13323,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2003"
+        "x-fonte": "src/rotas/suprimentos.ts:2010"
       }
     },
     "/api/sup/cotacoes/{id}/concluir": {
@@ -13373,7 +13373,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2044"
+        "x-fonte": "src/rotas/suprimentos.ts:2051"
       }
     },
     "/api/sup/cotacoes/{id}/reabrir": {
@@ -13420,7 +13420,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2112"
+        "x-fonte": "src/rotas/suprimentos.ts:2119"
       }
     },
     "/api/sup/cotacoes/{id}/cancelar": {
@@ -13469,7 +13469,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2155"
+        "x-fonte": "src/rotas/suprimentos.ts:2162"
       }
     },
     "/api/sup/pedidos": {
@@ -13510,7 +13510,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2173"
+        "x-fonte": "src/rotas/suprimentos.ts:2180"
       }
     },
     "/api/sup/pedidos/{id}": {
@@ -13561,7 +13561,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2227"
+        "x-fonte": "src/rotas/suprimentos.ts:2234"
       },
       "put": {
         "requestBody": {
@@ -13692,7 +13692,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2252"
+        "x-fonte": "src/rotas/suprimentos.ts:2259"
       }
     },
     "/api/sup/pedidos/{id}/enviar-aprovacao": {
@@ -13741,7 +13741,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2284"
+        "x-fonte": "src/rotas/suprimentos.ts:2291"
       }
     },
     "/api/sup/pedidos/{id}/aprovar": {
@@ -13790,7 +13790,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2313"
+        "x-fonte": "src/rotas/suprimentos.ts:2320"
       }
     },
     "/api/sup/pedidos/{id}/reprovar": {
@@ -13860,7 +13860,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2327"
+        "x-fonte": "src/rotas/suprimentos.ts:2334"
       }
     },
     "/api/sup/pedidos/{id}/enviado": {
@@ -13909,7 +13909,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2341"
+        "x-fonte": "src/rotas/suprimentos.ts:2348"
       }
     },
     "/api/sup/pedidos/{id}/cancelar": {
@@ -13976,7 +13976,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2354"
+        "x-fonte": "src/rotas/suprimentos.ts:2361"
       }
     },
     "/api/sup/pedidos/{id}/reabrir": {
@@ -14027,7 +14027,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2392"
+        "x-fonte": "src/rotas/suprimentos.ts:2399"
       }
     },
     "/api/sup/pedidos/{id}/encerrar": {
@@ -14097,7 +14097,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2421"
+        "x-fonte": "src/rotas/suprimentos.ts:2428"
       }
     },
     "/api/sup/pedidos/{id}/notas-candidatas": {
@@ -14146,7 +14146,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2435"
+        "x-fonte": "src/rotas/suprimentos.ts:2442"
       }
     },
     "/api/sup/pedidos/{id}/recebimento": {
@@ -14269,7 +14269,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2486"
+        "x-fonte": "src/rotas/suprimentos.ts:2493"
       }
     },
     "/api/sup/pedidos/{id}/recebimento/{nota}": {
@@ -14326,7 +14326,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2495"
+        "x-fonte": "src/rotas/suprimentos.ts:2502"
       }
     },
     "/api/sup/relatorios": {
@@ -14365,7 +14365,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2512"
+        "x-fonte": "src/rotas/suprimentos.ts:2519"
       }
     },
     "/api/sup/contratos": {
@@ -17929,7 +17929,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2677"
+        "x-fonte": "src/rotas/suprimentos.ts:2684"
       }
     },
     "/api/ger/compradores": {
@@ -17966,7 +17966,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2766"
+        "x-fonte": "src/rotas/suprimentos.ts:2773"
       }
     },
     "/api/ger/compradores/{id}": {
@@ -18070,7 +18070,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2793"
+        "x-fonte": "src/rotas/suprimentos.ts:2800"
       }
     },
     "/api/ger/config": {
@@ -18108,7 +18108,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2809"
+        "x-fonte": "src/rotas/suprimentos.ts:2816"
       },
       "put": {
         "requestBody": {
@@ -18199,7 +18199,7 @@
             "dono"
           ]
         },
-        "x-fonte": "src/rotas/suprimentos.ts:2816"
+        "x-fonte": "src/rotas/suprimentos.ts:2823"
       }
     },
     "/api/ger/regras-producao": {
