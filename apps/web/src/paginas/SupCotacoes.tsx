@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, ty
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, lerNumero, moedaCampo } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
-import { SeletorBusca, normalizaBusca } from '../componentes/SeletorBusca';
+import { SeletorBusca } from '../componentes/SeletorBusca';
+import { SeletorMultiplo } from '../componentes/SeletorMultiplo';
 import { arquivoParaBase64 } from '../componentes/LeituraIa';
 import {
   Assinatura,
@@ -501,7 +502,6 @@ export function CotacaoDetalhe() {
   const [convidar, setConvidar] = useState<string[] | null>(null);
   const [escolhas, setEscolhas] = useState<Record<string, { vencedorId: string | null; justificativa: string }>>({});
   const [justGeral, setJustGeral] = useState('');
-  const [buscaConvite, setBuscaConvite] = useState('');
   // Fornecedores que entram no menor preço (null = todos os da cotação).
   const [selMenor, setSelMenor] = useState<string[] | null>(null);
   const [fornecedorUnico, setFornecedorUnico] = useState('');
@@ -624,29 +624,21 @@ export function CotacaoDetalhe() {
         <div className="cartao-topo">
           <h2>Fornecedores</h2>
           {aberta && !convidar && (
-            <button className="btn btn-link nao-imprimir" type="button" onClick={() => { setBuscaConvite(''); setConvidar(c.fornecedores.map((f) => f.fornecedorId)); }}>Incluir ou tirar fornecedores</button>
+            <button className="btn btn-link nao-imprimir" type="button" onClick={() => { setConvidar(c.fornecedores.map((f) => f.fornecedorId)); }}>Incluir ou tirar fornecedores</button>
           )}
         </div>
         {convidar ? (
           <div className="form nao-imprimir">
-            <div className="campo">
-              <label htmlFor="busca-convite">Buscar fornecedor</label>
-              <input id="busca-convite" type="search" value={buscaConvite} onChange={(e) => setBuscaConvite(e.target.value)} placeholder="Nome ou nome fantasia" />
-            </div>
-            <p className="small muted" style={{ margin: 0 }}>{convidar.length} de 10 selecionados.</p>
-            <div className="lista-marcar">
-              {(() => {
-                const termo = normalizaBusca(buscaConvite.trim());
-                const visiveis = todos.filter((f) => normalizaBusca(nomeFornecedor(f)).includes(termo));
-                if (visiveis.length === 0) return <p className="small muted">Nenhum fornecedor encontrado.</p>;
-                return visiveis.map((f) => (
-                  <label key={f.id} className="marcar">
-                    <input type="checkbox" checked={convidar.includes(f.id)} onChange={(e) => setConvidar(e.target.checked ? [...convidar, f.id].slice(0, 10) : convidar.filter((x) => x !== f.id))} />
-                    <span>{nomeFornecedor(f)}</span>
-                  </label>
-                ));
-              })()}
-            </div>
+            <SeletorMultiplo
+              id="busca-convite"
+              label="Fornecedores convidados"
+              opcoes={todos.map((f) => ({ id: f.id, rotulo: nomeFornecedor(f), busca: nomeFornecedor(f) }))}
+              selecionados={convidar}
+              onChange={setConvidar}
+              max={10}
+              placeholder="Digite o nome do fornecedor"
+              vazio="Digite acima para buscar e clique para incluir."
+            />
             <div className="acoes">
               <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => { executar(() => api(`/sup/cotacoes/${c.id}/fornecedores`, { metodo: 'PUT', corpo: { fornecedorIds: convidar } }), 'Fornecedores atualizados.'); setConvidar(null); }}>
                 Salvar
