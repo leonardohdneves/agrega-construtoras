@@ -16,7 +16,9 @@ export function usuarioPublico(r: Record<string, any>, contratados?: readonly st
     ativo: r.ativo,
     ultimoAcesso: r.ultimo_acesso ?? null,
     criadoEm: r.criado_em,
-    administrador: r.perfil === 'dono' || r.perfil === 'gestor' || !!r.administrador,
+    // Leitor não administra: o acesso dele é só de consulta.
+    administrador: !r.somente_leitura && (r.perfil === 'dono' || r.perfil === 'gestor' || !!r.administrador),
+    somenteLeitura: !!r.somente_leitura,
     senhaProvisoria: !!r.senha_provisoria,
     // null = segue o padrão do perfil
     modulos: r.perfil === 'dono' ? null : (r.modulos ?? null),

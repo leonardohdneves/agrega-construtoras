@@ -6,9 +6,9 @@ import { useSessao } from '../sessao';
 type PerfilEmpresa = Exclude<Perfil, 'admin_sistema'>;
 const PERFIS: PerfilEmpresa[] = ['dono', 'gestor', 'orcamentista', 'engenheiro_obra', 'mestre_obra', 'comprador', 'financeiro', 'administrativo', 'vendedor', 'almoxarife'];
 
-type Acesso = { perfil: PerfilEmpresa; segundo: PerfilEmpresa | ''; administrador: boolean; padrao: boolean; modulos: Modulo[] };
+type Acesso = { perfil: PerfilEmpresa; segundo: PerfilEmpresa | ''; administrador: boolean; somenteLeitura: boolean; padrao: boolean; modulos: Modulo[] };
 type Novo = { nome: string; email: string; senha: string; telefoneWhatsapp: string } & Acesso;
-const VAZIO: Novo = { nome: '', email: '', senha: '', telefoneWhatsapp: '', perfil: 'engenheiro_obra', segundo: '', administrador: false, padrao: true, modulos: MODULOS_PADRAO.engenheiro_obra };
+const VAZIO: Novo = { nome: '', email: '', senha: '', telefoneWhatsapp: '', perfil: 'engenheiro_obra', segundo: '', administrador: false, somenteLeitura: false, padrao: true, modulos: MODULOS_PADRAO.engenheiro_obra };
 
 /** Quem não é dono cuida de todos, menos dos donos. */
 function podeGerenciar(eu: Usuario, alvo: Perfil) {
@@ -47,7 +47,7 @@ function EditorAcesso({ valor, aoMudar, eu }: { valor: Acesso; aoMudar: (a: Aces
             value={valor.perfil}
             onChange={(e) => {
               const p = e.target.value as PerfilEmpresa;
-              aoMudar({ ...valor, perfil: p, segundo: PERFIS_COMBINAVEIS.includes(p) && valor.segundo !== p ? valor.segundo : '', padrao: true, modulos: padraoDe(p), administrador: p === 'dono' ? true : valor.administrador });
+              aoMudar({ ...valor, perfil: p, segundo: PERFIS_COMBINAVEIS.includes(p) && valor.segundo !== p ? valor.segundo : '', padrao: true, modulos: padraoDe(p), administrador: p === 'dono' ? true : valor.administrador, somenteLeitura: p === 'dono' ? false : valor.somenteLeitura });
             }}
           >
             {perfis.map((p) => (
@@ -69,8 +69,12 @@ function EditorAcesso({ valor, aoMudar, eu }: { valor: Acesso; aoMudar: (a: Aces
         )}
       </div>
       <label className="marcar">
-        <input type="checkbox" checked={dono || valor.administrador} disabled={dono} onChange={(e) => aoMudar({ ...valor, administrador: e.target.checked })} />
+        <input type="checkbox" checked={dono || (valor.administrador && !valor.somenteLeitura)} disabled={dono || valor.somenteLeitura} onChange={(e) => aoMudar({ ...valor, administrador: e.target.checked })} />
         Administrador: cadastra usuários e define os acessos{dono ? ' (o dono é sempre administrador)' : ''}
+      </label>
+      <label className="marcar">
+        <input type="checkbox" checked={!dono && valor.somenteLeitura} disabled={dono} onChange={(e) => aoMudar({ ...valor, somenteLeitura: e.target.checked, administrador: e.target.checked ? false : valor.administrador })} />
+        Somente leitura: navega pelas telas dos módulos abaixo, mas não altera nada{dono ? ' (o dono não pode ser leitor)' : ''}
       </label>
       <fieldset className="card" style={{ margin: 0, padding: 14 }}>
         <legend className="small" style={{ fontWeight: 600 }}>Módulos que acessa</legend>
@@ -124,10 +128,10 @@ const padraoDe = (p: Perfil): Modulo[] => padraoServidor?.[p] ?? MODULOS_PADRAO[
 
 function deUsuario(u: Usuario): Acesso {
   const perfil = u.perfil as PerfilEmpresa;
-  return { perfil, segundo: (u.perfilSecundario ?? '') as PerfilEmpresa | '', administrador: u.administrador, padrao: u.modulos === null, modulos: u.modulos ?? padraoDe(perfil) };
+  return { perfil, segundo: (u.perfilSecundario ?? '') as PerfilEmpresa | '', administrador: u.administrador, somenteLeitura: !!u.somenteLeitura, padrao: u.modulos === null, modulos: u.modulos ?? padraoDe(perfil) };
 }
 
-const corpoAcesso = (a: Acesso) => ({ perfil: a.perfil, perfilSecundario: a.segundo || null, administrador: a.perfil === 'dono' || a.administrador, modulos: a.padrao || a.perfil === 'dono' ? null : a.modulos });
+const corpoAcesso = (a: Acesso) => ({ perfil: a.perfil, perfilSecundario: a.segundo || null, administrador: a.perfil === 'dono' || (a.administrador && !a.somenteLeitura), somenteLeitura: a.perfil !== 'dono' && a.somenteLeitura, modulos: a.padrao || a.perfil === 'dono' ? null : a.modulos });
 
 export function Usuarios() {
   const { usuario: eu } = useSessao();
@@ -304,6 +308,7 @@ export function Usuarios() {
                       {NOMES_PERFIL[u.perfil]}
                       {u.perfilSecundario && <div>{NOMES_PERFIL[u.perfilSecundario]}</div>}
                       {u.administrador && <div><span className="selo selo-neutro">administrador</span></div>}
+                      {u.somenteLeitura && <div><span className="selo selo-aviso">somente leitura</span></div>}
                     </td>
                     <td className="small">
                       {u.perfil === 'dono' ? 'Todos' : u.modulosEfetivos.map((m) => NOMES_MODULO[m]).join(', ')}
