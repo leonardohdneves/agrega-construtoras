@@ -1,5 +1,5 @@
 import { combina, FiltroLista } from '../componentes/FiltroLista';
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, lerNumero, moedaCampo } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
@@ -492,6 +492,11 @@ export function CotacaoDetalhe() {
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [resposta, setResposta] = useState<string | null>(null);
+  // O formulário de preços abre logo abaixo da tabela de fornecedores; a tela rola até ele.
+  const respostaRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (resposta) respostaRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [resposta]);
   const [documento, setDocumento] = useState<string | null>(null);
   const [convidar, setConvidar] = useState<string[] | null>(null);
   const [escolhas, setEscolhas] = useState<Record<string, { vencedorId: string | null; justificativa: string }>>({});
@@ -615,8 +620,6 @@ export function CotacaoDetalhe() {
         </div>
       </div>
 
-      {emResposta && <FormResposta cotacao={c} f={emResposta} aoFechar={() => setResposta(null)} aoSalvar={(n) => { aplicar(n); setResposta(null); setAviso(`Preços de ${emResposta.nome} salvos.`); }} />}
-
       <div className="card tabela-caixa">
         <div className="cartao-topo">
           <h2>Fornecedores</h2>
@@ -675,8 +678,10 @@ export function CotacaoDetalhe() {
                   </td>
                   <td className="mono" style={{ textAlign: 'right' }}>{f.itensCotados ? formatarMoeda(f.total) : '—'}</td>
                   <td className="nao-imprimir">
-                    {aberta && <button className="btn btn-link" type="button" onClick={() => setResposta(f.id)}>Lançar preços</button>}
-                    <button className="btn btn-link" type="button" onClick={() => setDocumento(f.id)}>Pedido de cotação</button>
+                    <div className="acoes" style={{ margin: 0, flexWrap: 'wrap' }}>
+                      {aberta && <button className="btn btn-primario" type="button" onClick={() => setResposta(f.id)}>Lançar preços</button>}
+                      <button className="btn btn-secundario" type="button" onClick={() => setDocumento(f.id)}>Pedido de cotação</button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -684,6 +689,12 @@ export function CotacaoDetalhe() {
           </table>
         )}
       </div>
+
+      {emResposta && (
+        <div ref={respostaRef}>
+          <FormResposta cotacao={c} f={emResposta} aoFechar={() => setResposta(null)} aoSalvar={(n) => { aplicar(n); setResposta(null); setAviso(`Preços de ${emResposta.nome} salvos.`); }} />
+        </div>
+      )}
 
       <div className="card tabela-caixa">
         <h2>Mapa de preços</h2>
