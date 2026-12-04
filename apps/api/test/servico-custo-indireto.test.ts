@@ -104,7 +104,13 @@ test('o vínculo segue para a cotação e para o contrato gerado',{ skip: semBan
   const det = (await ctx.pedir('dono', 'GET', `/api/sup/cotacoes/${cotacao}`)).corpo.cotacao;
   assert.equal(det.itens[0].indiretoNoId, tarefaIndireta);
   assert.equal(det.itens[0].eapCodigo, 'Ind. 1.1');
-  const cf = det.fornecedores[0].id as string;
+  // Quadro de referência: a cotação traz o orçado e o saldo da tarefa do indireto, sem contar a própria solicitação.
+  const ref = det.itens[0].referencia;
+  assert.equal(ref.natureza, 'servico');
+  assert.equal(ref.orcado.quantidade, 12);
+  assert.equal(ref.precoUnitario, 80);
+  assert.equal(ref.solicitado.quantidade, 5 + 20 + 1, 'só as outras solicitações; a desta cotação (3) fica de fora');
+  const cf =det.fornecedores[0].id as string;
   const resp = await ctx.pedir('dono', 'PUT', `/api/sup/cotacoes/${cotacao}/respostas/${cf}`, { corpo: { condicaoPagamento: '30 dias', frete: 0, desconto: 0, validade: null, observacao: '', precos: [{ itemId: det.itens[0].id, precoUnitario: 7500 }] } });
   assert.equal(resp.status, 200, JSON.stringify(resp.corpo));
   assert.equal((await ctx.pedir('dono', 'PUT', `/api/sup/cotacoes/${cotacao}/vencedores`, { corpo: { menorPreco: true } })).status, 200);
