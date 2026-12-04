@@ -3659,7 +3659,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/administrativo.ts:105"
+        "x-fonte": "src/rotas/administrativo.ts:106"
       },
       "post": {
         "requestBody": {
@@ -3736,7 +3736,56 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/administrativo.ts:113"
+        "x-fonte": "src/rotas/administrativo.ts:114"
+      }
+    },
+    "/api/adm/consulta-cnpj/{cnpj}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "cnpj",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Administrativo"
+        ],
+        "operationId": "get_adm_consulta_cnpj_cnpj",
+        "summary": "Dados do cadastro a partir do CNPJ (base pública da Receita); o formulário só preenche, quem salva é o usuário.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "administrativo",
+          "perfis": [
+            "dono",
+            "gestor",
+            "administrativo"
+          ]
+        },
+        "x-fonte": "src/rotas/administrativo.ts:129"
       }
     },
     "/api/adm/clientes": {
@@ -3779,7 +3828,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/administrativo.ts:128"
+        "x-fonte": "src/rotas/administrativo.ts:132"
       },
       "post": {
         "requestBody": {
@@ -3962,7 +4011,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/administrativo.ts:136"
+        "x-fonte": "src/rotas/administrativo.ts:140"
       }
     },
     "/api/adm/clientes/{id}": {
@@ -4154,7 +4203,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/administrativo.ts:154"
+        "x-fonte": "src/rotas/administrativo.ts:158"
       }
     },
     "/api/adm/fornecedores": {
@@ -4197,7 +4246,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/administrativo.ts:176",
+        "x-fonte": "src/rotas/administrativo.ts:180",
         "parameters": [
           {
             "name": "categoria",
@@ -4390,7 +4439,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/administrativo.ts:186"
+        "x-fonte": "src/rotas/administrativo.ts:190"
       }
     },
     "/api/adm/fornecedores/{id}": {
@@ -4582,7 +4631,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/administrativo.ts:204"
+        "x-fonte": "src/rotas/administrativo.ts:208"
       }
     },
     "/api/fin/contas": {

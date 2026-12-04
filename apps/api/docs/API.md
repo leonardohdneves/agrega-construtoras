@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 455 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 456 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -441,7 +441,7 @@ Total: 455 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Administrativo
 
-29 rotas.
+30 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -467,6 +467,7 @@ Total: 455 rotas, 12 públicas, 4 do legado da concreteira.
 | `PATCH /api/adm/colaboradores/{id}` |  | Dono, Gestor, Administrativo |  | `nome`, `telefone`, `cpf`, `funcao`, `cnhNumero`, `cnhCategoria`, `cnhVencimento`, `cursos`, `ativo`, `cargo`, `email`, `dataAdmissao`, `dataNascimento`, `observacoes`, `usuarioId` |
 | `GET /api/adm/cadastros/leitura` | A IA só sugere os campos; quem salva é o formulário, depois de conferido pelo usuário. | Dono, Gestor, Administrativo |  |  |
 | `POST /api/adm/cadastros/leitura` |  | Dono, Gestor, Administrativo |  | `arquivo`*, `tipo`*, `entidade`* |
+| `GET /api/adm/consulta-cnpj/{cnpj}` | Dados do cadastro a partir do CNPJ (base pública da Receita); o formulário só preenche, quem salva é o usuário. | Dono, Gestor, Administrativo |  |  |
 | `GET /api/adm/clientes` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Comprador, Financeiro, Administrativo, Comercial |  |  |
 | `POST /api/adm/clientes` |  | Dono, Gestor, Administrativo |  | `categoria`, `tipoPessoa`, `cnpjCpf`, `razaoSocial`*, `nomeFantasia`, `ramo`, `atuacao`, `telefone`, `email`, `endereco`, `cidade`, `uf`, `chavePix`, `observacoes`, `ativo` |
 | `PATCH /api/adm/clientes/{id}` |  | Dono, Gestor, Administrativo |  | `categoria`, `tipoPessoa`, `cnpjCpf`, `razaoSocial`, `nomeFantasia`, `ramo`, `atuacao`, `telefone`, `email`, `endereco`, `cidade`, `uf`, `chavePix`, `observacoes`, `ativo` |

@@ -6,6 +6,7 @@ import { api, formatarData, formatarMoeda, hojeLocal, lerNumero, somarDias, type
 import { opcoesEap } from '../componentes/eapOpcoes';
 import { CabecalhoDocumento } from '../componentes/Documento';
 import { SeletorBusca } from '../componentes/SeletorBusca';
+import { SeletorMultiplo } from '../componentes/SeletorMultiplo';
 import {
   Assinatura,
   nomeFornecedor,
@@ -1348,18 +1349,16 @@ export function SolicitacaoDetalhe() {
                   {fornecedores.some((f) => !fornecedorAtendeEscopo(f.atuacao, s.escopo)) ? ' Os demais estão ocultos; a atuação de cada um fica no cadastro de fornecedores.' : ''}
                 </span>
               )}
-              <div className="lista-marcar">
-                {fornecedores.filter((f) => fornecedorAtendeEscopo(f.atuacao, s.escopo)).map((f) => (
-                  <label key={f.id} className="marcar">
-                    <input
-                      type="checkbox"
-                      checked={cotar.fornecedorIds.includes(f.id)}
-                      onChange={(e) => setCotar({ ...cotar, fornecedorIds: e.target.checked ? [...cotar.fornecedorIds, f.id].slice(0, 10) : cotar.fornecedorIds.filter((x) => x !== f.id) })}
-                    />
-                    <span>{nomeFornecedor(f)}{f.ramo ? <span className="small muted"> · {f.ramo}</span> : null}</span>
-                  </label>
-                ))}
-              </div>
+              <SeletorMultiplo
+                id="cot-fornecedores"
+                label="Fornecedores"
+                opcoes={fornecedores.filter((f) => fornecedorAtendeEscopo(f.atuacao, s.escopo)).map((f) => ({ id: f.id, rotulo: nomeFornecedor(f), detalhe: f.ramo ?? undefined, busca: `${nomeFornecedor(f)} ${f.razaoSocial ?? ''} ${f.ramo ?? ''} ${f.cnpjCpf ?? ''}` }))}
+                selecionados={cotar.fornecedorIds}
+                onChange={(ids) => setCotar({ ...cotar, fornecedorIds: ids })}
+                max={10}
+                placeholder="Digite o nome, o ramo ou o CNPJ do fornecedor"
+                vazio="Digite acima para buscar e clique para incluir."
+              />
               <div className="campos">
                 <div className="campo">
                   <label htmlFor="cot-prazo">Prazo para resposta</label>

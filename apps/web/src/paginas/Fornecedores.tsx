@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ATUACOES_FORNECEDOR, api, formatarDocumento, type AtuacaoFornecedor, type Fornecedor } from '../api';
 import { LeituraIa, type DadosLidos } from '../componentes/LeituraIa';
 
@@ -93,6 +93,57 @@ export function Fornecedores({ categoria }: { categoria: 'fornecedor' | 'credor'
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // Consulta do CNPJ na Receita: ao completar os 14 dígitos, preenche os campos que ainda estão vazios.
+  const [consulta, setConsulta] = useState<{ estado: 'buscando' | 'ok' | 'erro'; texto: string } | null>(null);
+  const ultimoCnpj = useRef('');
+
+  // Ao abrir ou fechar o formulário, zera o estado da consulta; o CNPJ já cadastrado não é consultado de novo.
+  const formAberto = form !== null;
+  const formId = form?.id;
+  useEffect(() => {
+    setConsulta(null);
+    ultimoCnpj.current = formId ? (form?.cnpjCpf ?? '').replace(/\D/g, '') : '';
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [formAberto, formId]);
+
+  async function digitarDocumento(valor: string) {
+    setForm((f) => (f ? { ...f, cnpjCpf: valor } : f));
+    const digitos = valor.replace(/\D/g, '');
+    if (digitos.length !== 14 || form?.tipoPessoa !== 'PJ') {
+      if (digitos.length < 14) setConsulta(null);
+      return;
+    }
+    if (digitos === ultimoCnpj.current) return;
+    ultimoCnpj.current = digitos;
+    setConsulta({ estado: 'buscando', texto: 'Consultando o CNPJ na Receita…' });
+    try {
+      const { dados } = await api<{ dados: Record<string, string> }>(`/adm/consulta-cnpj/${digitos}`);
+      if (ultimoCnpj.current !== digitos) return;
+      const preencher = (atual: string, novo: string) => (atual.trim() ? atual : novo ?? '');
+      setForm((f) =>
+        f
+          ? {
+              ...f,
+              cnpjCpf: formatarDocumento(digitos),
+              razaoSocial: preencher(f.razaoSocial, dados.razaoSocial),
+              nomeFantasia: preencher(f.nomeFantasia, dados.nomeFantasia),
+              ramo: preencher(f.ramo, dados.ramo),
+              telefone: preencher(f.telefone, dados.telefone),
+              email: preencher(f.email, dados.email),
+              endereco: preencher(f.endereco, dados.endereco),
+              cidade: preencher(f.cidade, dados.cidade),
+              uf: preencher(f.uf, dados.uf),
+            }
+          : f,
+      );
+      const situacao = dados.situacao && dados.situacao.toUpperCase() !== 'ATIVA' ? ` Atenção: situação cadastral ${dados.situacao.toLowerCase()}.` : '';
+      setConsulta({ estado: 'ok', texto: `Dados preenchidos pela Receita. Confira antes de salvar.${situacao}` });
+    } catch (e) {
+      if (ultimoCnpj.current !== digitos) return;
+      ultimoCnpj.current = '';
+      setConsulta({ estado: 'erro', texto: (e as Error).message });
+    }
+  }
 
   const carregar = useCallback(async () => {
     try {
@@ -181,7 +232,10 @@ export function Fornecedores({ categoria }: { categoria: 'fornecedor' | 'credor'
             </div>
             <div className="campo">
               <label htmlFor="f-doc">{form.tipoPessoa === 'PJ' ? 'CNPJ' : 'CPF'}</label>
-              <input id="f-doc" className="mono" inputMode="numeric" value={form.cnpjCpf} onChange={(e) => setForm({ ...form, cnpjCpf: e.target.value })} />
+              <input id="f-doc" className="mono" inputMode="numeric" value={form.cnpjCpf} onChange={(e) => digitarDocumento(e.target.value)} aria-describedby="f-doc-aj" />
+              <span className={`ajuda${consulta?.estado === 'erro' ? ' tom-aviso' : ''}`} id="f-doc-aj" role="status">
+                {consulta?.texto ?? (form.tipoPessoa === 'PJ' ? 'Ao digitar o CNPJ completo, os demais dados são preenchidos.' : '')}
+              </span>
             </div>
             <div className="campo">
               <label htmlFor="f-razao">{form.tipoPessoa === 'PJ' ? 'Razão social' : 'Nome'}</label>

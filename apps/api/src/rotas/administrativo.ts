@@ -5,6 +5,7 @@ import type { Banco } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { auditar } from '../auditoria.ts';
 import { cnpjValido } from '../lib/cnpj.ts';
+import { consultarCnpj } from '../lib/consulta-cnpj.ts';
 import { cpfValido } from '../lib/frota.ts';
 import { ATUACOES } from '../lib/atuacao.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
@@ -123,6 +124,9 @@ export function rotasAdministrativo(banco: Banco) {
         throw e;
       }
     });
+
+    // Dados do cadastro a partir do CNPJ (base pública da Receita); o formulário só preenche, quem salva é o usuário.
+    app.get<{ Params: { cnpj: string } }>('/consulta-cnpj/:cnpj', { config: LIMITE_IA, preHandler: gestao }, async (req) => ({ dados: await consultarCnpj(req.params.cnpj) }));
 
     // ----- Clientes (quem compra o concreto) -----
     app.get('/clientes', { preHandler: gestao }, async (req) => {
