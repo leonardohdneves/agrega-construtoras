@@ -40,6 +40,8 @@ export function Fluxo() {
     <>
       <CabecalhoDocumento
         modulo="Gerencial"
+        folha
+        folhaNumero="Fluxo de caixa"
         titulo="Fluxo de caixa"
         descricao="O que vai entrar e sair nas próximas semanas, e o que entrou e saiu em cada mês."
         periodo={`realizado: ${textoPeriodo(periodo.de, periodo.ate)} · projeção: ${semanas === 26 ? '6 meses' : '12 semanas'}`}

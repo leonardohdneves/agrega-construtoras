@@ -1,6 +1,7 @@
 // Comercial · Relatório de contratos com clientes no período, por tipo e por cliente.
 import { useEffect, useState } from 'react';
 import { api, formatarMoeda } from '../api';
+import { CabecalhoDocumento, textoPeriodo } from '../componentes/Documento';
 
 type Linha = { nome: string; contratos: number; valor: number };
 type Resposta = { de: string; ate: string; total: { contratos: number; valor: number }; porTipo: Linha[]; porCliente: Linha[] };
@@ -61,13 +62,15 @@ export function ComRelatoriosContratos() {
 
   return (
     <>
-      <div className="cabecalho">
-        <div className="titulo">
-          <h1>Relatórios comerciais</h1>
-          <span className="muted">Contratos com clientes criados no período, por tipo de contrato e por cliente.</span>
-        </div>
-      </div>
-      <div className="acoes" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
+      <CabecalhoDocumento
+        modulo="Comercial"
+        folha
+        titulo="Relatórios comerciais"
+        descricao="Contratos com clientes criados no período, por tipo de contrato e por cliente."
+        periodo={textoPeriodo(de, ate)}
+        folhaNumero="Contratos"
+      />
+      <div className="acoes nao-imprimir" style={{ marginBottom: 12, flexWrap: 'wrap' }}>
         <div className="campo"><label htmlFor="rel-de">De (mês)</label><input id="rel-de" type="month" value={de} onChange={(e) => e.target.value && setDe(e.target.value)} /></div>
         <div className="campo"><label htmlFor="rel-ate">Até (mês)</label><input id="rel-ate" type="month" value={ate} onChange={(e) => e.target.value && setAte(e.target.value)} /></div>
       </div>

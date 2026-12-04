@@ -94,6 +94,8 @@ export function Dre() {
     <>
       <CabecalhoDocumento
         modulo="Gerencial · Financeiro"
+        folha
+        folhaNumero="DRE"
         titulo="DRE gerencial"
         descricao={
           visao === 'competencia'

@@ -1154,6 +1154,25 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
   .rel-doc .tabela tr.linha-grupo td { background: #eef3fa !important; }
   .rel-doc .tabela tfoot td { border-top: 1.2pt solid #1f2328; font-weight: 700; }
   .rel-doc tr, .rel-doc .assinaturas { break-inside: avoid; }
+  /* Relatórios no modelo do orçamento sintético (CabecalhoDocumento com "folha"): a orientação e o papel seguem a escolha de quem imprime. */
+  body.folha-padrao .doc-cabecalho { display: none !important; }
+  body.folha-padrao .folha-topo { display: block; border-top: 5px solid #1f2328; padding-top: 4mm; }
+  body.folha-padrao .folha-topo h1 { font: 800 16pt/1.2 var(--font-display); margin: 4mm 0 0; }
+  body.folha-padrao .card, body.folha-padrao section.relatorio { border: 0 !important; border-radius: 0 !important; padding: 0 !important; margin: 4mm 0 0 !important; box-shadow: none !important; background: none !important; overflow: visible !important; }
+  body.folha-padrao .card h2 { font-size: 11pt; margin: 0 0 1.5mm; padding-left: 2.5mm; border-left: 1.2mm solid #1f5fad; break-after: avoid; }
+  body.folha-padrao .tabela th, body.folha-padrao .tabela td { font-size: 8pt; padding: 1.2mm 1mm; }
+  body.folha-padrao .tabela th { white-space: normal; }
+  body.folha-padrao .tabela td.mono { white-space: nowrap; }
+  /* Indicadores do topo dos relatórios: mesmas caixas do resumo da folha. */
+  body.folha-padrao .grade, body.folha-padrao .indicadores { display: grid; grid-template-columns: repeat(auto-fit, minmax(42mm, 1fr)); gap: 2mm; margin: 3mm 0; }
+  body.folha-padrao .indicador { border: 0.6pt solid #dcdfe4 !important; border-radius: 2mm !important; padding: 2mm 3mm !important; margin: 0 !important; break-inside: avoid; }
+  body.folha-padrao .indicador .rotulo-ind { font-size: 7.5pt; color: #5b616b; }
+  body.folha-padrao .indicador .valor-ind { font: 700 10.5pt var(--font-body, inherit) !important; }
+  body.folha-padrao .indicador .sub-ind, body.folha-padrao .indicador small { font-size: 7.5pt; }
+  body.folha-padrao .tabela thead th { background: none !important; color: #1f2328 !important; border-bottom: 1.2pt solid #1f2328; text-transform: none !important; letter-spacing: 0 !important; }
+  body.folha-padrao .tabela tbody td { background: none !important; border-bottom: 0.5pt solid #e5e7eb; }
+  body.folha-padrao .tabela tfoot td { border-top: 1.2pt solid #1f2328; font-weight: 700; }
+  body.folha-padrao .tabela tr { break-inside: avoid; }
   /* No contrato e na medição os números do topo já estão no resumo impresso. */
   .rel-contrato > .grade { display: none !important; }
   /* No RDO o clima já está no resumo, e os campos viram texto. */

@@ -167,7 +167,10 @@ export function CabecalhoRelatorio({
   aoMudar,
   extra,
   periodo,
+  resumo,
 }: {
+  /** Caixas de resumo do topo da folha impressa. */
+  resumo?: [string, string][];
   modulo: string;
   titulo: string;
   sub: string;
@@ -185,6 +188,9 @@ export function CabecalhoRelatorio({
         titulo={`${titulo}${atual ? ` · ${atual.texto}` : ''}`}
         descricao={sub}
         periodo={periodo ? textoPeriodo(periodo.de, periodo.ate) : undefined}
+        folha
+        folhaNumero={atual?.texto}
+        folhaResumo={resumo}
       />
       {extra && <div className="nao-imprimir">{extra}</div>}
       <div className="abas nao-imprimir" role="tablist">

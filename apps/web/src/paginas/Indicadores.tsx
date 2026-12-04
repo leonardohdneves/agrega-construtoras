@@ -34,6 +34,7 @@ export function Indicadores() {
     <>
       <CabecalhoDocumento
         modulo="Gerencial"
+        folha
         titulo="Indicadores · conferência"
         descricao="Todos os indicadores usados no Agrega, com a fórmula, de onde vêm os dados e o valor de cada mês."
         periodo={textoPeriodo(periodo.de, periodo.ate)}
