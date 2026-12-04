@@ -110,6 +110,9 @@ async function detalharContrato(c: Cliente, empresaId: string, id: string, usuar
     return {
       id: i.id as string,
       codigo: i.codigo as string | null,
+      /** Vínculo com o orçamento: nó da EAP (custo direto) ou tarefa da planilha de custos indiretos. */
+      eapNoId: (i.eap_no_id ?? null) as string | null,
+      indiretoNoId: (i.indireto_no_id ?? null) as string | null,
       descricao: i.descricao as string,
       unidade: i.unidade as string,
       quantidade: q,

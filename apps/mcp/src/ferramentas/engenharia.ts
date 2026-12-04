@@ -263,6 +263,59 @@ export const ferramentasEngenharia = colecao(
     }),
     handler: async (args, api) => ({ success: true, data: await api.delete(`/eng/obras/${args.obraId}/planilha/${args.noId}`) }),
   }),
+  // ------------------------------------------------------------------ planilha de custos indiretos
+  ferramenta({
+    name: 'listar_planilha_indireta',
+    description:
+      'Devolve a planilha de custos indiretos da obra (administração local, canteiro, consultorias, projetos etc.), montada como a orçamentária mas em tabelas próprias e SEM BDI: o custo indireto entra na formação do preço (obter_composicao_preco). Devolve { precoTotal (custo indireto total, em reais), linhas: [{ id, paiId, nivel (obra | etapa | subetapa | tarefa), codigo (ex.: 1.2), descricao, servico, precoTotal }] }. Em linha de tarefa com serviço, servico traz { linhaId, itemId, codigo, descricaoServico, unidade, quantidade, custoUnitario, precoUnitario } (os dois valores são o custo, em reais, porque não há BDI); precoTotal de cada linha soma as de baixo. O id da linha é o noId de atualizar_linha_planilha_indireta e remover_linha_planilha_indireta e o indiretoNoId de criar_solicitacao_servico e de consultar_referencia_orcamentaria. Não confundir com a EAP do orçamento direto (listar_planilha_orcamentaria).',
+    inputSchema: z.object({ obraId: obraId() }),
+    handler: async (args, api) => ({ success: true, data: await api.get(`/eng/obras/${args.obraId}/planilha-indireta`) }),
+  }),
+  ferramenta({
+    name: 'adicionar_linha_planilha_indireta',
+    description:
+      'Inclui uma linha na planilha de custos indiretos da obra: etapa, subetapa ou tarefa. Funciona como adicionar_linha_planilha, mas na planilha de indiretos. Serviço (composição da obra) só entra em linha de tarefa e exige quantidade; o serviço precisa estar na obra (itemId de listar_itens_obra com tipo composicao). Sem paiId, a linha vai para dentro da última linha de nível acima; a linha de cima precisa ser de nível superior (obra > etapa > subetapa > tarefa). A descrição é obrigatória, exceto quando há serviço. Devolve { id } da linha criada; o código é numerado pela API.',
+    inputSchema: z.object({
+      obraId: obraId(),
+      nivel: z.enum(NIVEIS).describe('Nível da linha: obra, etapa, subetapa ou tarefa.'),
+      paiId: z.string().uuid().nullable().optional().describe('Id da linha de cima (vem de listar_planilha_indireta). Ausente: automático. null: linha na raiz.'),
+      descricao: z.string().max(200).optional().describe('Descrição da linha, de 2 a 200 caracteres. Pode ser omitida quando há serviço.'),
+      itemId: z.string().uuid().optional().describe('Id do serviço da obra lançado na tarefa (vem de listar_itens_obra, tipo composicao). Só em linha de nível tarefa.'),
+      quantidade: z.number().positive().optional().describe('Quantidade do serviço, na unidade dele (ex.: 12 meses). Obrigatória quando itemId é informado.'),
+    }),
+    handler: async ({ obraId, ...corpo }, api) => ({ success: true, data: await api.post(`/eng/obras/${obraId}/planilha-indireta`, corpo) }),
+  }),
+  ferramenta({
+    name: 'atualizar_linha_planilha_indireta',
+    description:
+      'Altera uma linha da planilha de custos indiretos. É parcial: envie só o que muda. Use para renomear, mudar a quantidade do serviço, trocar ou lançar o serviço da tarefa (itemId; sem quantidade mantém a atual) ou retirar o serviço (itemId null). Mesmas regras de atualizar_linha_planilha. O custo unitário não é alterado aqui: vem dos insumos do serviço (atualizar_item_obra). Devolve { ok: true }.',
+    inputSchema: z.object({
+      obraId: obraId(),
+      noId: id('Id da linha da planilha de indiretos (campo id de listar_planilha_indireta).'),
+      descricao: z.string().min(2).max(200).optional().describe('Nova descrição da linha.'),
+      nivel: z.enum(NIVEIS).optional().describe('Novo nível da linha: obra, etapa, subetapa ou tarefa.'),
+      itemId: z.string().uuid().nullable().optional().describe('Id do serviço da obra a lançar ou trocar na tarefa (de listar_itens_obra, tipo composicao). null retira o serviço da linha.'),
+      quantidade: z.number().positive().optional().describe('Nova quantidade do serviço, na unidade dele.'),
+    }),
+    handler: async ({ obraId, noId, ...corpo }, api) => ({ success: true, data: await api.put(`/eng/obras/${obraId}/planilha-indireta/${noId}`, corpo) }),
+  }),
+  ferramenta({
+    name: 'remover_linha_planilha_indireta',
+    description:
+      'Exclui uma linha da planilha de custos indiretos; o serviço lançado nela sai junto e as linhas seguintes são renumeradas. Não tem volta. Erro 409 se a linha tiver linhas abaixo dela ou se a tarefa já tiver sido usada em solicitação de serviço, cotação ou contrato (nesse caso não dá para excluir). Para só tirar o serviço e manter a linha, use atualizar_linha_planilha_indireta com itemId null. Devolve { ok: true }.',
+    inputSchema: z.object({
+      obraId: obraId(),
+      noId: id('Id da linha da planilha de indiretos a excluir (campo id de listar_planilha_indireta).'),
+    }),
+    handler: async (args, api) => ({ success: true, data: await api.delete(`/eng/obras/${args.obraId}/planilha-indireta/${args.noId}`) }),
+  }),
+  ferramenta({
+    name: 'relatorio_indireto_orcado_realizado',
+    description:
+      'Relatório de orçado × realizado do custo indireto da obra, por etapa, subetapa e tarefa da planilha de indiretos. Devolve { obra, totais, linhas }. Em cada linha: id, nivel, codigo, descricao, servico (em tarefa: { codigo, descricao, unidade, quantidade, quantidadeContratada, quantidadeMedida }), orcado (quantidade × custo, sem BDI), contratado (contratos não cancelados ligados à tarefa), medido (medições aprovadas), saldo (orcado − contratado; negativo = contratado acima do orçado), aMedir (contratado − medido), percentualContratado, percentualMedido (null sem orçado) e acimaOrcado. Etapas e subetapas somam as tarefas abaixo. Todos os valores são em reais. O realizado vem dos contratos e medições de serviços solicitados com a tarefa de indireto (criar_solicitacao_servico com indiretoNoId); despesas lançadas direto no financeiro não entram. Para o orçamento direto veja relatorio_orcamento.',
+    inputSchema: z.object({ obraId: obraId() }),
+    handler: async (args, api) => ({ success: true, data: await api.get(`/eng/obras/${args.obraId}/relatorio-indireto`) }),
+  }),
   ferramenta({
     name: 'obter_composicao_preco',
     description:

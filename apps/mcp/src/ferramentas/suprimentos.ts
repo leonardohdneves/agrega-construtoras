@@ -48,9 +48,17 @@ const itemSolicitacaoServico = z.object({
   obraItemId: uuid(
     'Id do item na planilha da obra (módulo Engenharia). Na empreitada, um serviço (composição); nos demais escopos, um insumo da classe do escopo (mão de obra, material ou equipamento).',
   ),
-  eapNoId: uuid('Id do nó da EAP da obra, no nível de apropriação da obra (etapa, subetapa ou tarefa). Omita apenas se a obra apropria no nível "obra".').optional(),
+  eapNoId: uuid('Id do nó da EAP do orçamento DIRETO da obra, no nível de apropriação da obra (etapa, subetapa ou tarefa). Omita apenas se a obra apropria no nível "obra". Não use junto com `indiretoNoId`.').optional(),
+  indiretoNoId: uuid(
+    'Custo INDIRETO: id da tarefa da planilha de custos indiretos da obra (campo `id` de `listar_planilha_indireta`), no lugar do nó da EAP. O saldo orçado vem da planilha de indiretos (sem BDI), separado do direto, e o vínculo segue para a cotação, o contrato e a medição (`relatorio_indireto_orcado_realizado`). Item é da EAP ou do indireto, nunca dos dois.',
+  ).optional(),
   quantidade: z.number().positive().describe('Quantidade, maior que zero, na unidade do item na planilha.'),
   observacao: z.string().max(200).describe('Observação do item (até 200 caracteres).').optional(),
+  justificativa: z
+    .string()
+    .max(500)
+    .describe('Obrigatória (mínimo de 10 letras) quando a quantidade passa do saldo orçado no nó da EAP ou na tarefa de indireto; confira antes com `consultar_referencia_orcamentaria`. Fica registrada para o dono e o gestor.')
+    .optional(),
 });
 
 const camposSolicitacao = {
@@ -228,9 +236,23 @@ export const ferramentasSuprimentos = colecao(
   ferramenta({
     name: 'buscar_solicitacao_compra',
     description:
-      'Detalha uma solicitação de compra: cabeçalho (número, tipo, obra, datas, status, solicitante, categoria e escopo quando é de serviço), `itens` (id, necessidadeId, obraItemId, eapNoId, código, descrição, unidade, quantidade) e as cotações e pedidos já gerados a partir dela (id, número, status). O id vem de `listar_solicitacoes_compra`.',
+      'Detalha uma solicitação de compra: cabeçalho (número, tipo, obra, datas, status, solicitante, categoria e escopo quando é de serviço), `itens` (id, necessidadeId, obraItemId, eapNoId, indiretoNoId, eapCodigo — o código da EAP ou "Ind. 1.2" quando o item é de custo indireto —, código, descrição, unidade, quantidade, acimaSaldo, justificativa) e as cotações e pedidos já gerados a partir dela (id, número, status). O id vem de `listar_solicitacoes_compra`.',
     inputSchema: z.object({ id: uuid('Id da solicitação (de `listar_solicitacoes_compra`).') }),
     handler: async (args, api) => ({ success: true, data: await api.get(`/sup/solicitacoes/${args.id}`) }),
+  }),
+
+  ferramenta({
+    name: 'consultar_referencia_orcamentaria',
+    description:
+      'Mostra o saldo orçado de um serviço ou insumo num nó, antes de solicitar: { referencia: { natureza (servico | insumo), unidade, precoUnitario (reais; serviço do direto leva o BDI da obra, custo indireto e insumo não), orcado, contratado, medido, solicitado e saldo, cada um com { quantidade, valor }, ultimaCompra } }. Informe `eapNoId` para o orçamento DIRETO (EAP) ou `indiretoNoId` para a planilha de CUSTOS INDIRETOS (de `listar_planilha_indireta`); o saldo de um não se mistura com o do outro. Etapa e subetapa somam as tarefas abaixo. Saldo negativo ou quantidade acima dele exige `justificativa` na solicitação de serviço. `solicitacaoId` ignora uma solicitação já gravada (ao editá-la).',
+    inputSchema: z.object({
+      obraId: uuid('Id da obra (de `listar_obras`).'),
+      obraItemId: uuid('Id do serviço (composição) ou insumo na planilha da obra (de `listar_itens_obra`).'),
+      eapNoId: uuid('Nó da EAP do orçamento direto. Omita para o custo indireto ou quando a obra apropria no nível "obra".').optional(),
+      indiretoNoId: uuid('Tarefa da planilha de custos indiretos (campo `id` de `listar_planilha_indireta`). Use no lugar de `eapNoId`.').optional(),
+      solicitacaoId: uuid('Solicitação já gravada a desconsiderar no saldo (de `listar_solicitacoes_compra`).').optional(),
+    }),
+    handler: async (args, api) => ({ success: true, data: await api.get('/sup/referencia-orcamentaria', args) }),
   }),
 
   ferramenta({
@@ -250,7 +272,7 @@ export const ferramentasSuprimentos = colecao(
   ferramenta({
     name: 'criar_solicitacao_servico',
     description:
-      'Cria uma solicitação de SERVIÇO para uma obra, com status "aberta". O escopo define os itens: na empreitada (com modalidade global ou por preços unitários), serviços (composições) da planilha da obra; nos demais escopos, insumos da planilha da classe do escopo (mão de obra, material, equipamento). Os itens são apropriados a um nó da EAP no nível de apropriação da obra. Exige a categoria do plano de contas e o escopo. Depois de finalizada e cotada, a conclusão da cotação gera contratos em rascunho, não pedidos. Devolve a solicitação completa.',
+      'Cria uma solicitação de SERVIÇO para uma obra, com status "aberta". O escopo define os itens: na empreitada (com modalidade global ou por preços unitários), serviços (composições) da planilha da obra; nos demais escopos, insumos da planilha da classe do escopo (mão de obra, material, equipamento). Cada item é apropriado a um nó da EAP no nível de apropriação da obra (`eapNoId`, custo direto) ou a uma tarefa da planilha de custos indiretos (`indiretoNoId`, de `listar_planilha_indireta`), com saldo próprio e sem BDI. Passar do saldo orçado exige `justificativa` no item. Exige a categoria do plano de contas e o escopo. Depois de finalizada e cotada, a conclusão da cotação gera contratos em rascunho, não pedidos. Devolve a solicitação completa.',
     inputSchema: z.object({
       ...camposSolicitacao,
       ...camposServico,
@@ -326,7 +348,7 @@ export const ferramentasSuprimentos = colecao(
   ferramenta({
     name: 'buscar_cotacao',
     description:
-      'Devolve o mapa de cotação completo: `fornecedores` (id = id do fornecedor DENTRO da cotação, usado como `cotacaoFornecedorId`; fornecedorId; prazo, condição, frete, desconto, subtotal e total em reais), `itens` (id, descrição, unidade, quantidade, `ofertas` com preço unitário e total de cada fornecedor, `menorPrecoId`, `vencedorId`, justificativa), `pedidos` gerados e `resumo` (total escolhido, economia, melhor fornecedor que cotou tudo). O id vem de `listar_cotacoes`.',
+      'Devolve o mapa de cotação completo: `fornecedores` (id = id do fornecedor DENTRO da cotação, usado como `cotacaoFornecedorId`; fornecedorId; prazo, condição, frete, desconto, subtotal e total em reais), `itens` (id, eapNoId, indiretoNoId e eapCodigo — "Ind. 1.2" quando o item é de custo indireto —, descrição, unidade, quantidade, `ofertas` com preço unitário e total de cada fornecedor, `menorPrecoId`, `vencedorId`, justificativa), `pedidos` gerados e `resumo` (total escolhido, economia, melhor fornecedor que cotou tudo). O id vem de `listar_cotacoes`.',
     inputSchema: z.object({ id: uuid('Id da cotação (de `listar_cotacoes`).') }),
     handler: async (args, api) => ({ success: true, data: await api.get(`/sup/cotacoes/${args.id}`) }),
   }),
@@ -592,7 +614,7 @@ ferramenta({
   ferramenta({
     name: 'buscar_contrato_fornecedor',
     description:
-      'Detalha um contrato com prestador: fornecedor, objeto, tipo, vigência, categoria e centro de custo, prazo e forma de pagamento, `retencoes` (% de caução, ISS, INSS, IR e PIS/COFINS/CSLL), `itens` (id, descrição, unidade, quantidade, preço unitário, total, medido, pendente, saldo), `medicoes`, `autorizacoes` de pagamento e `resumo` em reais (valor do contrato, medido, saldo, autorizado, pago, impostos retidos, caução retida e a liberar). Traz também `podeAprovar`. O id vem de `listar_contratos_fornecedor`.',
+      'Detalha um contrato com prestador: fornecedor, objeto, tipo, vigência, categoria e centro de custo, prazo e forma de pagamento, `retencoes` (% de caução, ISS, INSS, IR e PIS/COFINS/CSLL), `itens` (id, descrição, unidade, quantidade, preço unitário, total, medido, pendente, saldo, `eapNoId` ou `indiretoNoId` com o vínculo ao orçamento direto ou à tarefa de custo indireto), `medicoes`, `autorizacoes` de pagamento e `resumo` em reais (valor do contrato, medido, saldo, autorizado, pago, impostos retidos, caução retida e a liberar). Traz também `podeAprovar`. O id vem de `listar_contratos_fornecedor`.',
     inputSchema: z.object({ id: uuid('Id do contrato (de `listar_contratos_fornecedor`).') }),
     handler: async (args, api) => ({ success: true, data: await api.get(`/sup/contratos/${args.id}`) }),
   }),
