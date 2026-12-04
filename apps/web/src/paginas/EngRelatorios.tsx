@@ -188,7 +188,7 @@ export function EngRelatorios() {
   const local =obraRel ? [obraRel.endereco, [obraRel.cidade, obraRel.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ') : '';
 
   return (
-    <div className={`relatorio${tipo === 'sintetico' || tipo === 'analitico' ? ' relatorio-retrato' : ''}${tipo === 'sintetico' ? ' rel-doc' : ''}`}>
+    <div className={`relatorio${tipo === 'sintetico' || tipo === 'analitico' || ehAbc ? ' relatorio-retrato' : ''}${tipo === 'sintetico' ? ' rel-doc' : ''}`}>
       {tipo === 'sintetico' && relAtual && (
         <CabecalhoImpresso
           tipo="Orçamento"

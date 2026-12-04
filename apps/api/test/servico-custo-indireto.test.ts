@@ -125,6 +125,15 @@ test('relatório de orçado × realizado do indireto soma orçado, contratado e 
   assert.equal(alheio.status, 404);
 });
 
+test('a planilha do orçamento direto totaliza custo direto, BDI e preço de venda', { skip: semBanco }, async () => {
+  const r = await ctx.pedir('dono', 'GET', `/api/eng/obras/${obra}/planilha`);
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  assert.equal(r.corpo.custoDireto, 4000, '50 × R$ 80,00');
+  assert.equal(r.corpo.bdiPercentual, 20);
+  assert.equal(r.corpo.bdiValor, 800);
+  assert.equal(r.corpo.precoTotal, 4800);
+});
+
 test('tarefa de indireto já usada não pode ser excluída da planilha', { skip: semBanco }, async () => {
   const r = await ctx.pedir('dono', 'DELETE', `/api/eng/obras/${obra}/planilha-indireta/${tarefaIndireta}`);
   assert.equal(r.status, 409, JSON.stringify(r.corpo));

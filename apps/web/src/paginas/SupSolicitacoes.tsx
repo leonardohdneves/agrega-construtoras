@@ -717,6 +717,12 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       .map((i) => ({ chave: i.id, natureza: i.natureza ?? 'servico', obraItemId: i.obraItemId as string, eapNoId: i.eapNoId, indiretoNoId: i.indiretoNoId ?? null, codigo: null, descricao: i.descricao, unidade: i.unidade, eapCodigo: i.eapCodigo, quantidade: i.quantidade, valor: null, acimaSaldo: !!i.acimaSaldo, justificativa: i.justificativa ?? '' })),
   );
   const [add, setAdd] = useState({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' });
+  // Item da lista que está sendo editado: o formulário de cima carrega os dados dele e o botão grava por cima.
+  const [editandoChave, setEditandoChave] = useState<string | null>(null);
+  const limparAdd = () => {
+    setAdd({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' });
+    setEditandoChave(null);
+  };
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
@@ -756,7 +762,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
 
   // Quantidade já incluída nesta solicitação para o mesmo item e nó: entra na conta do saldo.
   const jaNoForm = novos
-    .filter((n) => n.obraItemId === add.obraItemId && (indireto ? n.indiretoNoId === add.indiretoNoId : !n.indiretoNoId && (n.eapNoId ?? '') === (nivel === 'obra' ? '' : add.eapNoId)))
+    .filter((n) => n.chave !== editandoChave && n.obraItemId === add.obraItemId && (indireto ? n.indiretoNoId === add.indiretoNoId : !n.indiretoNoId && (n.eapNoId ?? '') === (nivel === 'obra' ? '' : add.eapNoId)))
     .reduce((a, n) => a + n.quantidade, 0);
   const qtdDigitada = lerNumero(add.quantidade);
   const saldoRestante = referencia ? Math.round((referencia.saldo.quantidade - jaNoForm) * 1000) / 1000 : null;
@@ -798,7 +804,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
   function trocarObra(obraId: string) {
     setF({ ...f, obraId });
     setNovos([]);
-    setAdd({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' });
+    limparAdd();
     setTipoEscolhido('');
   }
 
@@ -815,8 +821,8 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
     if (passaDoSaldo && add.justificativa.trim().length < 10) return setErro('A quantidade passa do saldo orçado neste nó. Escreva a justificativa (pelo menos 10 letras).');
     const no = nos.find((x) => x.id === add.eapNoId);
     const noInd = indLinhas.find((x) => x.id === add.indiretoNoId);
-    setNovos([...novos, {
-      chave: `s${Date.now()}${novos.length}`,
+    const item: NovoServico = {
+      chave: editandoChave ?? `s${Date.now()}${novos.length}`,
       natureza,
       obraItemId: servico.id,
       eapNoId: indireto || nivel === 'obra' ? null : add.eapNoId,
@@ -829,8 +835,21 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       valor: referencia?.precoUnitario != null ? Math.round(q * referencia.precoUnitario * 100) / 100 : null,
       acimaSaldo: passaDoSaldo,
       justificativa: passaDoSaldo ? add.justificativa.trim() : '',
-    }]);
-    setAdd({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' });
+    };
+    // Em edição, o item troca de lugar na lista (mesma posição); fora dela, vai para o fim.
+    setNovos(editandoChave ? novos.map((n) => (n.chave === editandoChave ? item : n)) : [...novos, item]);
+    limparAdd();
+  }
+
+  /** Carrega o item da lista no formulário de cima para alterar serviço, nó ou quantidade. */
+  function editarNovo(n: NovoServico) {
+    setErro('');
+    if (n.natureza === 'insumo') setTipoEscolhido((insumosObra.find((i) => i.id === n.obraItemId)?.classe ?? '') as TipoItemServico | '');
+    else setTipoEscolhido('servico');
+    setOrigem(n.indiretoNoId ? 'indireto' : 'direto');
+    setAdd({ obraItemId: n.obraItemId, eapNoId: n.eapNoId ?? '', indiretoNoId: n.indiretoNoId ?? '', quantidade: String(n.quantidade).replace('.', ','), justificativa: n.justificativa });
+    setEditandoChave(n.chave);
+    document.getElementById('serv-qtd')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 
   async function salvar(e: FormEvent) {
@@ -892,7 +911,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         </div>
         <div className="campo">
           <label htmlFor="serv-escopo">Escopo do serviço</label>
-          <select id="serv-escopo" value={f.escopo} onChange={(e) => { setF({ ...f, escopo: e.target.value as EscopoServico | '' }); setAdd({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' }); setReferencia(null); }}>
+          <select id="serv-escopo" value={f.escopo} onChange={(e) => { setF({ ...f, escopo: e.target.value as EscopoServico | '' }); limparAdd(); setReferencia(null); }}>
             <option value="">Escolha…</option>
             {ESCOPOS_SERVICO.map((e) => <option key={e.valor} value={e.valor}>{e.rotulo}</option>)}
           </select>
@@ -923,7 +942,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
                 value={tipoItem}
                 onChange={(e) => {
                   setTipoEscolhido(e.target.value as TipoItemServico);
-                  setAdd({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' });
+                  limparAdd();
                   setReferencia(null);
                 }}
               >
@@ -940,7 +959,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
                 value={origem}
                 onChange={(e) => {
                   setOrigem(e.target.value as 'direto' | 'indireto');
-                  setAdd({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' });
+                  limparAdd();
                   setReferencia(null);
                 }}
               >
@@ -1020,7 +1039,8 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
             </div>
           )}
           <div className="acoes">
-            <button className="btn btn-secundario" type="button" onClick={incluirNovo}>{natureza === 'insumo' ? 'Incluir insumo' : 'Incluir serviço'}</button>
+            <button className="btn btn-secundario" type="button" onClick={incluirNovo}>{editandoChave ? 'Salvar alteração do item' : natureza === 'insumo' ? 'Incluir insumo' : 'Incluir serviço'}</button>
+            {editandoChave && <button className="btn btn-link" type="button" onClick={limparAdd}>Cancelar edição do item</button>}
           </div>
         </>
       )}
@@ -1028,18 +1048,21 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       {novos.length > 0 && (
         <table className="tabela">
           <thead>
-            <tr><th>EAP</th><th>Item</th><th>Tipo</th><th>Un.</th><th className="num">Quantidade</th><th className="num">Valor orçado</th><th style={{ width: 90 }} /></tr>
+            <tr><th>EAP</th><th>Item</th><th>Tipo</th><th>Un.</th><th className="num">Quantidade</th><th className="num">Valor orçado</th><th style={{ width: 130 }} /></tr>
           </thead>
           <tbody>
             {novos.map((n) => (
-              <tr key={n.chave}>
+              <tr key={n.chave} style={n.chave === editandoChave ? { background: 'var(--surface-sunken)' } : undefined}>
                 <td className="mono small">{n.eapCodigo ?? '—'}</td>
                 <td>{n.descricao}{n.codigo && <div className="small muted mono">{n.codigo}</div>}{n.acimaSaldo && <div className="small"><span className="selo selo-aviso">Acima do orçado</span> {n.justificativa}</div>}</td>
                 <td>{n.natureza === 'insumo' ? 'Insumo' : 'Serviço'}</td>
                 <td>{unidadeTexto(n.unidade)}</td>
                 <td className="num">{qtd(n.quantidade, n.unidade)}</td>
                 <td className="num mono">{n.valor === null ? '—' : formatarMoeda(n.valor)}</td>
-                <td><button className="btn btn-link" type="button" onClick={() => setNovos(novos.filter((x) => x.chave !== n.chave))}>Remover</button></td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  <button className="btn btn-link" type="button" onClick={() => editarNovo(n)}>Editar</button>{' '}
+                  <button className="btn btn-link" type="button" onClick={() => { if (n.chave === editandoChave) limparAdd(); setNovos(novos.filter((x) => x.chave !== n.chave)); }}>Remover</button>
+                </td>
               </tr>
             ))}
           </tbody>

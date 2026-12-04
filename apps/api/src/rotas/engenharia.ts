@@ -3401,6 +3401,9 @@ export function rotasEngenharia(banco: Banco) {
       const totais = totaisPlanilha(linhas.map((l) => ({ id: l.id, paiId: l.paiId, valor: l.servico ? r2(l.servico.quantidade * precoUnit(l)) : 0 })));
       return {
         precoTotal: rel.precoTotal,
+        custoDireto: rel.custoTotal,
+        bdiPercentual: bdi,
+        bdiValor: rel.bdiValor,
         linhas: linhas.map((l) => ({
           ...l,
           servico: l.servico && { ...l.servico, precoUnitario: precoUnit(l) },

@@ -28431,7 +28431,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3592"
+        "x-fonte": "src/rotas/engenharia.ts:3595"
       }
     },
     "/api/eng/obras/{id}/leitura-html": {
@@ -28504,7 +28504,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3428"
+        "x-fonte": "src/rotas/engenharia.ts:3431"
       }
     },
     "/api/eng/obras/{id}/leitura-ifc": {
@@ -28578,7 +28578,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3455"
+        "x-fonte": "src/rotas/engenharia.ts:3458"
       }
     },
     "/api/eng/ifc/geometria": {
@@ -28638,7 +28638,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3481"
+        "x-fonte": "src/rotas/engenharia.ts:3484"
       }
     },
     "/api/eng/obras/{id}/modelo-3d": {
@@ -28688,7 +28688,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3494"
+        "x-fonte": "src/rotas/engenharia.ts:3497"
       },
       "put": {
         "requestBody": {
@@ -28761,7 +28761,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3519"
+        "x-fonte": "src/rotas/engenharia.ts:3522"
       },
       "delete": {
         "parameters": [
@@ -28808,7 +28808,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3539"
+        "x-fonte": "src/rotas/engenharia.ts:3542"
       }
     },
     "/api/eng/obras/{id}/modelo-3d/arquivo": {
@@ -28858,7 +28858,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3508"
+        "x-fonte": "src/rotas/engenharia.ts:3511"
       }
     },
     "/api/eng/obras/{id}/leitura-projeto": {
@@ -28931,7 +28931,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3552"
+        "x-fonte": "src/rotas/engenharia.ts:3555"
       }
     },
     "/api/eng/obras/{id}/planilha/{noId}": {
@@ -29030,7 +29030,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3637"
+        "x-fonte": "src/rotas/engenharia.ts:3640"
       },
       "delete": {
         "parameters": [
@@ -29085,7 +29085,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3730"
+        "x-fonte": "src/rotas/engenharia.ts:3733"
       }
     },
     "/api/eng/obras/{id}/planilha/{noId}/mover": {
@@ -29165,7 +29165,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3715"
+        "x-fonte": "src/rotas/engenharia.ts:3718"
       }
     },
     "/api/eng/obras/{id}/planilha/colar": {
@@ -29244,7 +29244,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3755"
+        "x-fonte": "src/rotas/engenharia.ts:3758"
       }
     },
     "/api/eng/obras/{id}/planilha/excluir-lote": {
@@ -29318,7 +29318,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3794"
+        "x-fonte": "src/rotas/engenharia.ts:3797"
       }
     },
     "/api/eng/obras/{id}/planilha-indireta": {
@@ -29368,7 +29368,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3854"
+        "x-fonte": "src/rotas/engenharia.ts:3857"
       },
       "post": {
         "requestBody": {
@@ -29461,7 +29461,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3950"
+        "x-fonte": "src/rotas/engenharia.ts:3953"
       }
     },
     "/api/eng/obras/{id}/relatorio-indireto": {
@@ -29511,7 +29511,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3870"
+        "x-fonte": "src/rotas/engenharia.ts:3873"
       }
     },
     "/api/eng/obras/{id}/planilha-indireta/{noId}": {
@@ -29610,7 +29610,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4004"
+        "x-fonte": "src/rotas/engenharia.ts:4007"
       },
       "delete": {
         "parameters": [
@@ -29665,7 +29665,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4080"
+        "x-fonte": "src/rotas/engenharia.ts:4083"
       }
     },
     "/api/eng/obras/{id}/planilha-indireta/{noId}/mover": {
@@ -29745,7 +29745,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4065"
+        "x-fonte": "src/rotas/engenharia.ts:4068"
       }
     },
     "/api/eng/obras/{id}/planilha-indireta/colar": {
@@ -29824,7 +29824,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4095"
+        "x-fonte": "src/rotas/engenharia.ts:4098"
       }
     },
     "/api/eng/obras/{id}/planilha-indireta/excluir-lote": {
@@ -29898,7 +29898,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4128"
+        "x-fonte": "src/rotas/engenharia.ts:4131"
       }
     },
     "/api/eng/obras/{id}/composicao": {
@@ -29948,7 +29948,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4218"
+        "x-fonte": "src/rotas/engenharia.ts:4221"
       },
       "put": {
         "requestBody": {
@@ -30058,7 +30058,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4224"
+        "x-fonte": "src/rotas/engenharia.ts:4227"
       }
     },
     "/api/eng/obras/{id}/relatorio-abc": {
@@ -30116,7 +30116,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4247"
+        "x-fonte": "src/rotas/engenharia.ts:4250"
       }
     },
     "/api/eng/obras/{id}/relatorio-orcamento": {
@@ -30174,7 +30174,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4261"
+        "x-fonte": "src/rotas/engenharia.ts:4264"
       }
     },
     "/api/eng/obras/{id}/versoes": {
@@ -30224,7 +30224,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4312"
+        "x-fonte": "src/rotas/engenharia.ts:4315"
       },
       "post": {
         "requestBody": {
@@ -30297,7 +30297,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4331"
+        "x-fonte": "src/rotas/engenharia.ts:4334"
       }
     },
     "/api/eng/obras/{id}/versoes/{versaoId}": {
@@ -30354,7 +30354,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4355"
+        "x-fonte": "src/rotas/engenharia.ts:4358"
       }
     },
     "/api/eng/obras/{id}/comparacao": {
@@ -30420,7 +30420,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4366"
+        "x-fonte": "src/rotas/engenharia.ts:4369"
       }
     },
     "/api/eng/obras/{obraId}/rdos": {
