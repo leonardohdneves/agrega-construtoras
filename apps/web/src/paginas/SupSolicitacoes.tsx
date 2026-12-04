@@ -661,8 +661,8 @@ function QuadroReferencia({ r, quantidade, jaNoForm, indireto = false }: { r: Re
           </tbody>
         </table>
       </div>
-      {preco !== null && <p className="small" style={{ margin: '8px 0 0' }}>Preço da planilha da obra: <b>{formatarMoeda(preco)}</b>{un ? ` por ${unidadeTexto(un)}` : ''}{r.ultimaCompra ? ` · última compra em ${formatarData(r.ultimaCompra.data)} a ${formatarMoeda(r.ultimaCompra.precoUnitario)}` : ''}.</p>}
-      {semOrcamento && <p className="small" style={{ margin: '6px 0 0' }}>Este item não tem orçamento neste nó da EAP. Para pedir, escreva a justificativa.</p>}
+      {preco !== null && <p className="small" style={{ margin: '8px 0 0' }}>{indireto ? 'Preço unitário da planilha de indiretos' : 'Preço da planilha da obra'}:<b>{formatarMoeda(preco)}</b>{un ? ` por ${unidadeTexto(un)}` : ''}{r.ultimaCompra ? ` · última compra em ${formatarData(r.ultimaCompra.data)} a ${formatarMoeda(r.ultimaCompra.precoUnitario)}` : ''}.</p>}
+      {semOrcamento && <p className="small" style={{ margin: '6px 0 0' }}>Este item não tem orçamento {indireto ? 'nesta tarefa do custo indireto' : 'neste nó da EAP'}. Para pedir, escreva a justificativa.</p>}
       {!semOrcamento && acima && <p className="small" style={{ margin: '6px 0 0' }}><b>A quantidade passa do saldo orçado{estimado !== null && saldoV !== null ? ` em ${formatarMoeda(Math.round((estimado - Math.max(saldoV, 0)) * 100) / 100)}` : ''}.</b> Escreva a justificativa; o dono e o gestor serão avisados.</p>}
     </div>
   );
@@ -701,16 +701,17 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
   // O escopo define o que se pode incluir: a empreitada abre os serviços; os demais, os insumos da classe (mão de obra, material, equipamento).
   const tiposPermitidos = tiposDoEscopo(f.escopo);
   const tipoItem: TipoItemServico | '' = tiposPermitidos.includes(tipoEscolhido as TipoItemServico) ? (tipoEscolhido as TipoItemServico) : (tiposPermitidos[0] ?? '');
-  const natureza: 'servico' | 'insumo' = tipoItem === 'servico' ? 'servico' : 'insumo';
+  // Custo indireto: o item é sempre o serviço da tarefa da planilha de indiretos (com a unidade, o preço e o orçado dela).
+  const [origem, setOrigem] = useState<'direto' | 'indireto'>('direto');
+  const [indLinhas, setIndLinhas] = useState<LinhaIndireta[]>([]);
+  const indireto = origem === 'indireto' && indLinhas.length > 0;
+  const natureza: 'servico' | 'insumo' = indireto || tipoItem === 'servico' ? 'servico' : 'insumo';
   const insumosDoTipo = insumosObra.filter((i) => i.classe === tipoItem);
   const [linhas, setLinhas] = useState<LinhaOrcamento[]>([]);
   const [referencia, setReferencia] = useState<Referencia | null>(null);
   const [nos, setNos] = useState<NoEapLista[]>([]);
   const [nivel, setNivel] = useState<string>('');
   // Custo direto (EAP do orçamento) ou indireto (planilha de custos indiretos da obra).
-  const [indLinhas, setIndLinhas] = useState<LinhaIndireta[]>([]);
-  const [origem, setOrigem] = useState<'direto' | 'indireto'>('direto');
-  const indireto = origem === 'indireto' && indLinhas.length > 0;
   const [novos, setNovos] = useState<NovoServico[]>(() =>
     (inicial?.itens ?? [])
       .filter((i) => i.obraItemId)
@@ -934,7 +935,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       {f.obraId && composicoes === null && <p className="muted small">Carregando serviços…</p>}
       {f.obraId && f.escopo && composicoes !== null && (
         <>
-          {tiposPermitidos.length > 1 && (
+          {tiposPermitidos.length > 1 && !indireto && (
             <div className="campo">
               <label htmlFor="serv-tipo">O que incluir agora</label>
               <select
@@ -969,8 +970,8 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
               <span className="ajuda">{indireto ? 'A tarefa vem da planilha de custos indiretos da obra (administração local, canteiro, consultorias…), com saldo próprio.' : 'A tarefa vem da EAP do orçamento da obra.'}</span>
             </div>
           )}
-          {tipoItem === 'servico' && composicoes.length === 0 && <p className="small muted">Esta obra ainda não tem serviços cadastrados no orçamento.</p>}
-          {tipoItem !== 'servico' && insumosDoTipo.length === 0 && <p className="small muted">Esta obra ainda não tem insumos de {tipoItem === 'equipamento' ? 'equipamento (grupo "Equipamentos e locação")' : tipoItem === 'mao_obra' ? 'mão de obra' : 'material'} cadastrados na planilha.</p>}
+          {natureza === 'servico' && composicoes.length === 0 && <p className="small muted">Esta obra ainda não tem serviços cadastrados no orçamento.</p>}
+          {natureza === 'insumo' && insumosDoTipo.length === 0 && <p className="small muted">Esta obra ainda não tem insumos de {tipoItem === 'equipamento' ? 'equipamento (grupo "Equipamentos e locação")' : tipoItem === 'mao_obra' ? 'mão de obra' : 'material'} cadastrados na planilha.</p>}
           <div className="campos editor-linha">
             {natureza === 'insumo' ? (
               <SeletorBusca

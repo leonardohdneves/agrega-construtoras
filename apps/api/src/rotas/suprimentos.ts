@@ -420,7 +420,8 @@ async function resolverServicos(c: Cliente, obraId: string, itens: z.infer<typeo
       )
     ).rows[0];
     if (!item) throw new ErroHttp(400, `Item ${n + 1}: escolha ${natureza === 'insumo' ? 'um insumo cadastrado' : 'um serviço cadastrado'} nesta obra.`);
-    if (natureza === 'servico' && !pedeServicos)
+    // Na planilha de indiretos o item é o serviço da tarefa (unidade, preço e orçado dela), em qualquer escopo.
+    if (natureza === 'servico' && !pedeServicos && !i.indiretoNoId)
       throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): serviço só entra em solicitação de empreitada ou de serviços técnicos. Nos demais escopos, escolha insumos.`);
     if (natureza === 'insumo' && pedeServicos)
       throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): ${escopo === 'tecnico' ? 'nos serviços técnicos' : 'na empreitada'}, escolha os serviços da obra${escopo === 'tecnico' ? '' : ' (o material já faz parte da empreitada)'}.`);
