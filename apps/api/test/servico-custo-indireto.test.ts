@@ -80,7 +80,19 @@ test('passar do saldo do indireto exige justificativa; tarefa de outra obra e EA
   assert.equal((await criar([{ obraItemId: servico, indiretoNoId: noAlheio, quantidade: 1 }])).status, 400);
 });
 
-test('o vínculo segue para a cotação e para o contrato gerado', { skip: semBanco }, async () => {
+test('serviço da tarefa de indireto entra em escopo de equipamento, com a referência na unidade e no preço da planilha de indiretos', { skip: semBanco }, async () => {
+  const antes = await referencia({ indiretoNoId: tarefaIndireta });
+  const eq = await ctx.pedir('comprador', 'POST', '/api/sup/solicitacoes', { corpo: { tipo: 'servico', obraId: obra, planoContaId: planoConta, escopo: 'eq', itens: [{ natureza: 'servico', obraItemId: servico, indiretoNoId: tarefaIndireta, quantidade: 1, justificativa: 'Saldo já usado pelos testes anteriores' }] } });
+  assert.equal(eq.status, 201, JSON.stringify(eq.corpo));
+  assert.equal(eq.corpo.solicitacao.itens[0].indiretoNoId, tarefaIndireta);
+  assert.equal(antes.natureza, 'servico');
+  assert.equal(antes.precoUnitario, 80);
+  // Sem tarefa de indireto, serviço continua só na empreitada e nos serviços técnicos.
+  const direto = await ctx.pedir('comprador', 'POST', '/api/sup/solicitacoes', { corpo: { tipo: 'servico', obraId: obra, planoContaId: planoConta, escopo: 'eq', itens: [{ natureza: 'servico', obraItemId: servico, eapNoId: tarefaDireta, quantidade: 1 }] } });
+  assert.equal(direto.status, 400);
+});
+
+test('o vínculo segue para a cotação e para o contrato gerado',{ skip: semBanco }, async () => {
   const sol = await criar([{ obraItemId: servico, indiretoNoId: tarefaIndireta, quantidade: 3, justificativa: 'Reforço da equipe técnica' }]);
   assert.equal(sol.status, 201, JSON.stringify(sol.corpo));
   const id = sol.corpo.solicitacao.id as string;
