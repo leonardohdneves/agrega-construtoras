@@ -14,11 +14,11 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 454 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 455 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
-146 rotas.
+147 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -129,6 +129,7 @@ Total: 454 rotas, 12 públicas, 4 do legado da concreteira.
 | `POST /api/eng/obras/{id}/planilha/excluir-lote` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `ids`* |
 | `GET /api/eng/obras/{id}/planilha-indireta` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `POST /api/eng/obras/{id}/planilha-indireta` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `nivel`*, `paiId`, `descricao`, `itemId`, `quantidade` |
+| `GET /api/eng/obras/{id}/relatorio-indireto` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `PUT /api/eng/obras/{id}/planilha-indireta/{noId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `descricao`, `nivel`, `paiId`, `itemId`, `quantidade` |
 | `DELETE /api/eng/obras/{id}/planilha-indireta/{noId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
 | `POST /api/eng/obras/{id}/planilha-indireta/{noId}/mover` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `direcao`* |

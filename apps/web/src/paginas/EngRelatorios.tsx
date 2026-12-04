@@ -77,6 +77,17 @@ export type RelatorioCustos = {
   precoTotal: number;
   bdiValor: number;
 };
+/** Custo indireto: orçado (planilha de indiretos, sem BDI) × contratado e medido (GET /eng/obras/:id/relatorio-indireto). */
+export type RelatorioIndireto = {
+  obra: Relatorio['obra'];
+  totais: { orcado: number; contratado: number; medido: number; saldo: number; aMedir: number; percentualContratado: number | null; percentualMedido: number | null };
+  linhas: {
+    id: string; nivel: NivelPlanilha; codigo: string; descricao: string;
+    servico: { codigo: string; descricao: string; unidade: string; quantidade: number; quantidadeContratada: number; quantidadeMedida: number } | null;
+    orcado: number; contratado: number; medido: number; saldo: number; aMedir: number;
+    percentualContratado: number | null; percentualMedido: number | null; acimaOrcado: boolean;
+  }[];
+};
 export type AtividadeRede = { id: string; numero: number; ordem: number; descricaoResumida: string; eapCodigo: string | null; inicio: string; fim: string; duracaoDias: number; predecessoraId: string | null; critica: boolean; folgaDias: number; resumo?: boolean };
 
 /** Só as tarefas: sai o que é etapa ou subetapa (linha da EAP com filhos). Quem dependia dela passa a depender da predecessora dela. */
@@ -93,11 +104,12 @@ function somenteTarefas(atividades: AtividadeRede[]): AtividadeRede[] {
   };
   return atividades.filter((a) => !a.resumo).map((a) => ({ ...a, predecessoraId: achar(a.predecessoraId) }));
 }
-type Tipo = 'sintetico' | 'analitico' | 'custos' | 'rede' | 'abc-servicos' | 'abc-insumos' | 'comparacao' | 'equipes' | 'compras' | 'calendario';
+type Tipo = 'sintetico' | 'analitico' | 'custos' | 'indireto' | 'rede' | 'abc-servicos' | 'abc-insumos' | 'comparacao' | 'equipes' | 'compras' | 'calendario';
 const TIPOS: { id: Tipo; texto: string; titulo: string }[] = [
   { id: 'sintetico', texto: 'Orçamento sintético', titulo: 'Orçamento sintético' },
   { id: 'analitico', texto: 'Orçamento analítico', titulo: 'Orçamento analítico' },
   { id: 'custos', texto: 'Custos por classe', titulo: 'Custos por classe (preço de venda)' },
+  { id: 'indireto', texto: 'Indireto: orçado × realizado', titulo: 'Custo indireto: orçado × realizado' },
   { id: 'rede', texto: 'Diagrama de rede', titulo: 'Diagrama de rede: caminho crítico' },
   { id: 'abc-servicos', texto: 'Curva ABC de serviços', titulo: 'Curva ABC de serviços' },
   { id: 'abc-insumos', texto: 'Curva ABC de insumos', titulo: 'Curva ABC de insumos' },
@@ -118,6 +130,7 @@ export function EngRelatorios() {
   const [rel, setRel] = useState<Relatorio | null>(null);
   const [abc, setAbc] = useState<RelatorioAbc | null>(null);
   const [custos, setCustos] = useState<RelatorioCustos | null>(null);
+  const [indireto, setIndireto] = useState<RelatorioIndireto | null>(null);
   const [rede, setRede] = useState<AtividadeRede[] | null>(null);
   // O relatório de planejamento guarda o tipo a que pertence: ao trocar de aba, os dados antigos não chegam à tela nova.
   const [planEstado, setPlanEstado] = useState<{ tipo: Tipo; gran: Gran; dados: GanttRel | EquipesRel | ComprasRel | CalendarioRel } | null>(null);
@@ -141,6 +154,7 @@ export function EngRelatorios() {
     setAbc(null);
     setCustos(null);
     setRede(null);
+    setIndireto(null);
     setPlanEstado(null);
     setErro('');
     const pedido = ehPlanejamento(tipo)
@@ -153,6 +167,8 @@ export function EngRelatorios() {
         ? api<RelatorioAbc>(`/eng/obras/${obraId}/relatorio-abc?tipo=${tipo === 'abc-insumos' ? 'insumos' : 'servicos'}`).then((r) => { if (ativo) setAbc(r); })
         : tipo === 'custos'
           ? api<RelatorioCustos>(`/eng/obras/${obraId}/relatorio-custos`).then((r) => { if (ativo) setCustos(r); })
+        : tipo === 'indireto'
+          ? api<RelatorioIndireto>(`/eng/obras/${obraId}/relatorio-indireto`).then((r) => { if (ativo) setIndireto(r); })
         : tipo === 'rede'
           ? api<{ atividades: AtividadeRede[] }>(`/eng/obras/${obraId}/planejamento`).then((r) => { if (ativo) setRede(somenteTarefas(r.atividades)); })
         : api<Relatorio>(`/eng/obras/${obraId}/relatorio-orcamento?tipo=${tipo}`).then((r) => { if (ativo) setRel(r); });
@@ -166,7 +182,8 @@ export function EngRelatorios() {
   const abcAtual = abc && ehAbc && abc.tipo === (tipo === 'abc-insumos' ? 'insumos' : 'servicos') ? abc : null;
   const custosAtual = custos && tipo === 'custos' ? custos : null;
   const redeAtual = rede && tipo === 'rede' ? rede : null;
-  const obraRel = relAtual?.obra ?? abcAtual?.obra ?? custosAtual?.obra;
+  const indiretoAtual = indireto && tipo === 'indireto' ? indireto : null;
+  const obraRel = relAtual?.obra ?? abcAtual?.obra ?? custosAtual?.obra ?? indiretoAtual?.obra;
   const obraAtual = obras?.find((o) => o.id === obraId);
   const local =obraRel ? [obraRel.endereco, [obraRel.cidade, obraRel.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ') : '';
 
@@ -223,7 +240,7 @@ export function EngRelatorios() {
         </div>
       ) : null}
       <ProtecaoRelatorio chave={`${obraId}|${tipo}|${gran}`}>
-        {obraId && tipo !== 'comparacao' && !relAtual && !abcAtual && !plan && !erro && <p className="muted">Carregando…</p>}
+        {obraId && tipo !== 'comparacao' && !relAtual && !abcAtual && !plan && !indiretoAtual && !erro && <p className="muted">Carregando…</p>}
         {plan && tipo === 'equipes' && <EquipesView e={plan as EquipesRel} />}
         {plan && tipo === 'compras' && <ComprasView c={plan as ComprasRel} classe="material" />}
         {plan && tipo === 'calendario' && <CalendarioView c={plan as CalendarioRel} />}
@@ -231,6 +248,7 @@ export function EngRelatorios() {
         {relAtual && relAtual.linhas.length === 0 && <div className="card"><p className="muted" style={{ margin: 0 }}>A planilha desta obra está vazia. Monte-a em EAP e orçamento.</p></div>}
         {relAtual && relAtual.linhas.length > 0 && (relAtual.tipo === 'sintetico' ? <Sintetico rel={relAtual} /> : <Analitico rel={relAtual} />)}
         {redeAtual && (redeAtual.length === 0 ? <div className="card"><p className="muted" style={{ margin: 0 }}>Não há atividades no planejamento desta obra.</p></div> : <DiagramaRede atividades={redeAtual} />)}
+        {indiretoAtual && (indiretoAtual.linhas.length === 0 ? <div className="card"><p className="muted" style={{ margin: 0 }}>A planilha de custos indiretos desta obra está vazia. Monte-a em EAP e orçamento, na aba de custos indiretos.</p></div> : <IndiretoOrcadoRealizado rel={indiretoAtual} />)}
         {custosAtual && (custosAtual.linhas.length === 0 ? <div className="card"><p className="muted" style={{ margin: 0 }}>A planilha desta obra está vazia. Monte-a em EAP e orçamento.</p></div> : <CustosPorClasse rel={custosAtual} />)}
       </ProtecaoRelatorio>
     </div>
@@ -405,6 +423,73 @@ function CustosPorClasse({ rel }: { rel: RelatorioCustos }) {
             </tbody>
           </table>
         </div>
+      </div>
+    </>
+  );
+}
+
+/** Custo indireto: orçado × contratado × medido por etapa, subetapa e tarefa. Sem BDI. */
+function IndiretoOrcadoRealizado({ rel }: { rel: RelatorioIndireto }) {
+  const t = rel.totais;
+  const pctOuTraco = (v: number | null) => (v === null ? '—' : pct(v));
+  return (
+    <>
+      <div className="card" style={{ marginBottom: 12 }}>
+        <table className="tabela relatorio-orcamento">
+          <thead>
+            <tr><th>Orçado</th><th className="num">Contratado</th><th className="num">Medido (aprovado)</th><th className="num">Orçado sem contrato</th><th className="num">Contratado a medir</th></tr>
+          </thead>
+          <tbody>
+            <tr style={{ fontWeight: 700 }}>
+              <td>{formatarMoeda(t.orcado)}</td>
+              <td className="num">{formatarMoeda(t.contratado)} <span className="small muted">({pctOuTraco(t.percentualContratado)})</span></td>
+              <td className="num">{formatarMoeda(t.medido)} <span className="small muted">({pctOuTraco(t.percentualMedido)})</span></td>
+              <td className="num">{formatarMoeda(t.saldo)}</td>
+              <td className="num">{formatarMoeda(t.aMedir)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="small muted" style={{ marginBottom: 0 }}>
+          Sem BDI: o custo indireto entra na formação do preço. O realizado vem dos contratos e das medições aprovadas de serviços solicitados com a tarefa de custo indireto.
+          Contrato acima do orçado aparece em vermelho e com o aviso "Acima".
+        </p>
+      </div>
+      <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
+        <table className="tabela relatorio-orcamento">
+          <thead>
+            <tr>
+              <th>Item</th><th>Descrição</th><th className="num">Qtd. orçada</th><th className="num">Qtd. contratada</th>
+              <th className="num">Orçado</th><th className="num">Contratado</th><th className="num">Medido</th><th className="num">Saldo a contratar</th><th className="num">% medido</th><th>Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rel.linhas.map((l) => (
+              <tr key={l.id} style={l.servico ? undefined : estiloGrupo(l.nivel)}>
+                <td className="mono">{l.codigo}</td>
+                <td>{l.descricao}{l.servico && <div className="small muted">{l.servico.codigo} · {l.servico.descricao} ({l.servico.unidade})</div>}</td>
+                <td className="num">{l.servico ? num(l.servico.quantidade) : ''}</td>
+                <td className="num">{l.servico ? num(l.servico.quantidadeContratada) : ''}</td>
+                <td className="num">{formatarMoeda(l.orcado)}</td>
+                <td className="num">{formatarMoeda(l.contratado)}</td>
+                <td className="num">{formatarMoeda(l.medido)}</td>
+                <td className="num" style={l.saldo < 0 ? { color: '#c0392b', fontWeight: 700 } : undefined}>{formatarMoeda(l.saldo)}</td>
+                <td className="num">{pctOuTraco(l.percentualMedido)}</td>
+                <td>{l.acimaOrcado ? <b style={{ color: '#c0392b' }}>Acima</b> : l.contratado > 0 ? 'Contratado' : l.servico ? 'Sem contrato' : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={4} className="num"><b>Total do custo indireto</b></td>
+              <td className="num"><b>{formatarMoeda(t.orcado)}</b></td>
+              <td className="num"><b>{formatarMoeda(t.contratado)}</b></td>
+              <td className="num"><b>{formatarMoeda(t.medido)}</b></td>
+              <td className="num"><b>{formatarMoeda(t.saldo)}</b></td>
+              <td className="num"><b>{pctOuTraco(t.percentualMedido)}</b></td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
       </div>
     </>
   );

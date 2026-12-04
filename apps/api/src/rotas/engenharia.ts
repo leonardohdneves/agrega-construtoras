@@ -3862,6 +3862,91 @@ export function rotasEngenharia(banco: Banco) {
       };
     });
 
+    /**
+     * Orçado × realizado do custo indireto: cada tarefa da planilha de indiretos com o orçado (quantidade × custo, sem BDI),
+     * o contratado (contratos não cancelados) e o medido (medições aprovadas), somados em etapas e subetapas.
+     * O realizado vem dos itens de contrato ligados à tarefa (solicitação de serviço com custo indireto).
+     */
+    app.get<{ Params: { id: string } }>('/obras/:id/relatorio-indireto', async (req) => {
+      const empresaId = empresaDo(req);
+      const obra = await obraDaEmpresa(banco, empresaId, req.params.id);
+      const linhas = await linhasIndiretas(banco, obra.id);
+      const contratos = await banco.query(
+        `SELECT ci.indireto_no_id AS no, sum(ci.quantidade) AS q, sum(ci.quantidade * ci.preco_unitario_centavos) AS v
+           FROM contratos_itens ci JOIN contratos k ON k.id = ci.contrato_id
+          WHERE k.obra_id = $1 AND k.empresa_id = $2 AND k.status <> 'cancelado' AND ci.indireto_no_id IS NOT NULL
+          GROUP BY ci.indireto_no_id`,
+        [obra.id, empresaId],
+      );
+      const medicoes = await banco.query(
+        `SELECT ci.indireto_no_id AS no, sum(mi.quantidade) AS q, sum(mi.valor_centavos) AS v
+           FROM medicoes_itens mi JOIN medicoes m ON m.id = mi.medicao_id
+                JOIN contratos_itens ci ON ci.id = mi.contrato_item_id JOIN contratos k ON k.id = ci.contrato_id
+          WHERE k.obra_id = $1 AND k.empresa_id = $2 AND m.status = 'aprovada' AND ci.indireto_no_id IS NOT NULL
+          GROUP BY ci.indireto_no_id`,
+        [obra.id, empresaId],
+      );
+      const soma = (rows: { no: string; q: string; v: string }[]) => new Map(rows.map((x) => [x.no, { quantidade: Number(x.q), valor: Number(x.v) / 100 }]));
+      const contratado = soma(contratos.rows);
+      const medido = soma(medicoes.rows);
+      const base = linhas.map((l) => ({
+        orcado: l.servico ? r2(l.servico.quantidade * l.servico.custoUnitario) : 0,
+        contratado: contratado.get(l.id)?.valor ?? 0,
+        medido: medido.get(l.id)?.valor ?? 0,
+      }));
+      const totalDe = (campo: 'orcado' | 'contratado' | 'medido') => totaisPlanilha(linhas.map((l, i) => ({ id: l.id, paiId: l.paiId, valor: base[i]![campo] })));
+      const orcadoT = totalDe('orcado');
+      const contratadoT = totalDe('contratado');
+      const medidoT = totalDe('medido');
+      const saida = linhas.map((l) => {
+        const o = orcadoT.get(l.id) ?? 0;
+        const c = contratadoT.get(l.id) ?? 0;
+        const m = medidoT.get(l.id) ?? 0;
+        return {
+          id: l.id,
+          nivel: l.nivel,
+          codigo: l.codigo,
+          descricao: l.descricao,
+          servico: l.servico && {
+            codigo: l.servico.codigo,
+            descricao: l.servico.descricaoServico,
+            unidade: l.servico.unidade,
+            quantidade: l.servico.quantidade,
+            quantidadeContratada: contratado.get(l.id)?.quantidade ?? 0,
+            quantidadeMedida: medido.get(l.id)?.quantidade ?? 0,
+          },
+          orcado: o,
+          contratado: c,
+          medido: m,
+          /** Orçado que ainda não foi contratado (negativo = contratado acima do orçado). */
+          saldo: r2(o - c),
+          /** Contratado que ainda não foi medido. */
+          aMedir: r2(c - m),
+          percentualContratado: o > 0 ? r2((c / o) * 100) : null,
+          percentualMedido: o > 0 ? r2((m / o) * 100) : null,
+          acimaOrcado: c > o + 0.005,
+        };
+      });
+      const raizes = linhas.map((l, i) => (l.paiId === null ? i : -1)).filter((i) => i >= 0);
+      const somaRaizes = (campo: 'orcado' | 'contratado' | 'medido') => r2(raizes.reduce((t, i) => t + (saida[i]![campo] ?? 0), 0));
+      const orcado = somaRaizes('orcado');
+      const contratadoTotal = somaRaizes('contratado');
+      const medidoTotal = somaRaizes('medido');
+      return {
+        obra: { id: obra.id, codigo: obra.codigo, nome: obra.nome, endereco: obra.endereco, cidade: obra.cidade, uf: obra.uf, responsavel: obra.responsavel },
+        totais: {
+          orcado,
+          contratado: contratadoTotal,
+          medido: medidoTotal,
+          saldo: r2(orcado - contratadoTotal),
+          aMedir: r2(contratadoTotal - medidoTotal),
+          percentualContratado: orcado > 0 ? r2((contratadoTotal / orcado) * 100) : null,
+          percentualMedido: orcado > 0 ? r2((medidoTotal / orcado) * 100) : null,
+        },
+        linhas: saida,
+      };
+    });
+
     app.post<{ Params: { id: string } }>('/obras/:id/planilha-indireta', { schema: { body: esquemaLinhaPlanilha } }, async (req, reply) => {
       const d = esquemaLinhaPlanilha.parse(req.body);
       const empresaId = empresaDo(req);

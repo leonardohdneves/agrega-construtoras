@@ -106,6 +106,25 @@ test('o vínculo segue para a cotação e para o contrato gerado', { skip: semBa
   assert.equal((await referencia({ eapNoId: tarefaDireta })).contratado.quantidade, 0);
 });
 
+test('relatório de orçado × realizado do indireto soma orçado, contratado e medido por tarefa e etapa', { skip: semBanco }, async () => {
+  const r = await ctx.pedir('dono', 'GET', `/api/eng/obras/${obra}/relatorio-indireto`);
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  const linhas = r.corpo.linhas as { codigo: string; orcado: number; contratado: number; medido: number; saldo: number; acimaOrcado: boolean }[];
+  const tarefa = linhas.find((l) => l.codigo === '1.1')!;
+  assert.equal(tarefa.orcado, 960, '12 meses × R$ 80,00, sem BDI');
+  assert.equal(tarefa.contratado, 22500, '3 meses × R$ 7.500,00 contratados pela cotação');
+  assert.equal(tarefa.medido, 0, 'nada medido ainda');
+  assert.equal(tarefa.saldo, -21540, 'contratado acima do orçado deixa o saldo negativo');
+  assert.equal(tarefa.acimaOrcado, true);
+  const etapa = linhas.find((l) => l.codigo === '1')!;
+  assert.equal(etapa.orcado, 960, 'a etapa soma as tarefas abaixo dela');
+  assert.equal(etapa.contratado, 22500);
+  assert.deepEqual({ ...r.corpo.totais }, { orcado: 960, contratado: 22500, medido: 0, saldo: -21540, aMedir: 22500, percentualContratado: 2343.75, percentualMedido: 0 });
+  // Outra empresa não enxerga a obra.
+  const alheio = await ctx.pedir('dono', 'GET', `/api/eng/obras/${obra}/relatorio-indireto`, { empresa: 'b' });
+  assert.equal(alheio.status, 404);
+});
+
 test('tarefa de indireto já usada não pode ser excluída da planilha', { skip: semBanco }, async () => {
   const r = await ctx.pedir('dono', 'DELETE', `/api/eng/obras/${obra}/planilha-indireta/${tarefaIndireta}`);
   assert.equal(r.status, 409, JSON.stringify(r.corpo));
