@@ -100,6 +100,12 @@ test('o vínculo segue para a cotação e para o contrato gerado', { skip: semBa
   assert.equal(fim.status, 200, JSON.stringify(fim.corpo));
   const ci = (await ctx.banco.query('SELECT eap_no_id, indireto_no_id FROM contratos_itens ci JOIN contratos k ON k.id = ci.contrato_id WHERE k.solicitacao_id = $1', [id])).rows;
   assert.deepEqual(ci, [{ eap_no_id: null, indireto_no_id: tarefaIndireta }]);
+  // O detalhe do contrato expõe o vínculo (usado pelo MCP).
+  const contratoId = (await ctx.banco.query('SELECT id FROM contratos WHERE solicitacao_id = $1', [id])).rows[0].id as string;
+  const detalhe = await ctx.pedir('dono', 'GET', `/api/sup/contratos/${contratoId}`);
+  assert.equal(detalhe.status, 200, JSON.stringify(detalhe.corpo));
+  assert.equal(detalhe.corpo.contrato.itens[0].indiretoNoId, tarefaIndireta);
+  assert.equal(detalhe.corpo.contrato.itens[0].eapNoId, null);
   // Contratado agora aparece na referência do indireto, e não na do direto.
   const ind = await referencia({ indiretoNoId: tarefaIndireta });
   assert.equal(ind.contratado.quantidade, 3);
