@@ -482,8 +482,8 @@ Total: 455 rotas, 12 públicas, 4 do legado da concreteira.
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
 | `GET /api/usuarios` |  | Dono, Gestor |  |  |
-| `POST /api/usuarios` |  | Dono, Gestor |  | `nome`*, `email`*, `perfil`*, `perfilSecundario`, `senha`*, `telefoneWhatsapp`, `administrador`, `modulos` |
-| `PATCH /api/usuarios/{id}` |  | Dono, Gestor |  | `nome`, `perfil`, `perfilSecundario`, `ativo`, `telefoneWhatsapp`, `senha`, `administrador`, `modulos` |
+| `POST /api/usuarios` |  | Dono, Gestor |  | `nome`*, `email`*, `perfil`*, `perfilSecundario`, `senha`*, `telefoneWhatsapp`, `administrador`, `somenteLeitura`, `modulos` |
+| `PATCH /api/usuarios/{id}` |  | Dono, Gestor |  | `nome`, `perfil`, `perfilSecundario`, `ativo`, `telefoneWhatsapp`, `senha`, `administrador`, `somenteLeitura`, `modulos` |
 | `GET /api/rel/configuracoes` |  | Dono, Gestor |  |  |
 
 ## Autenticação

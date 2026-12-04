@@ -366,6 +366,7 @@ export function Layout() {
       </header>
 
       <main className="conteudo">
+        {usuario.somenteLeitura && <div className="alerta alerta-info" role="status">Seu acesso é somente leitura: você pode consultar as telas, mas não alterar nada.</div>}
         <Outlet />
       </main>
 

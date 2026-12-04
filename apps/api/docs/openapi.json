@@ -1657,7 +1657,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:61"
+        "x-fonte": "src/rotas/usuarios.ts:62"
       },
       "post": {
         "requestBody": {
@@ -1717,6 +1717,10 @@
                     "nullable": true
                   },
                   "administrador": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "somenteLeitura": {
                     "type": "boolean",
                     "default": false
                   },
@@ -1783,7 +1787,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:72"
+        "x-fonte": "src/rotas/usuarios.ts:73"
       }
     },
     "/api/usuarios/{id}": {
@@ -1844,6 +1848,9 @@
                     "maxLength": 200
                   },
                   "administrador": {
+                    "type": "boolean"
+                  },
+                  "somenteLeitura": {
                     "type": "boolean"
                   },
                   "modulos": {
@@ -1913,7 +1920,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:97"
+        "x-fonte": "src/rotas/usuarios.ts:99"
       }
     },
     "/api/admin/material/{arquivo}": {

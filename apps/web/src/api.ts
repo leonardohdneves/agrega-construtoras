@@ -71,6 +71,8 @@ export type Usuario = {
   ativo: boolean;
   ultimoAcesso: string | null;
   administrador: boolean;
+  /** Leitor: navega pelas telas, mas o servidor recusa qualquer alteração. */
+  somenteLeitura?: boolean;
   /** null = segue o padrão do perfil */
   modulos: Modulo[] | null;
   modulosEfetivos: Modulo[];
