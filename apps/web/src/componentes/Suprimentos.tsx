@@ -8,7 +8,7 @@ export type StatusCotacao = 'aberta' | 'concluida' | 'cancelada';
 export type StatusPedido = 'rascunho' | 'aguardando_aprovacao' | 'aprovado' | 'reprovado' | 'enviado' | 'parcial' | 'recebido' | 'encerrado' | 'cancelado';
 
 /** Insumo da obra (necessidade) apropriado a um nó da EAP. Os campos de EAP vêm do planejamento/orçamento da obra. */
-export type ItemEap = { eapNoId: string | null; eapCodigo: string | null; eapDescricao: string | null };
+export type ItemEap = { eapNoId: string | null; eapCodigo: string | null; eapDescricao: string | null; /** Tarefa da planilha de custos indiretos (no lugar do nó da EAP). */ indiretoNoId?: string | null };
 export type ObraRef = { id: string; codigo: string; nome: string };
 export type ItemSolicitacao = ItemEap & {
   codigo?: string | null;

@@ -575,6 +575,14 @@ function FormSolicitacao({ inicial, aoSalvar, aoCancelar, aoSujar }: { inicial?:
 type ComposicaoPlanilha = { id: string; codigo: string; descricao: string; unidade: string; classe?: 'material' | 'mao_obra' | 'equipamento' | null };
 type LinhaOrcamento = { id: string; obraItemId: string; eapNoId: string | null; codigo: string; descricao: string; unidade: string; eapCodigo: string | null; eapCaminho: string | null };
 type OpcaoServico = { id: string; rotulo: string; busca: string; detalhe?: string; obraItemId: string; eapNoId: string | null };
+/** Linha da planilha de custos indiretos da obra (GET /eng/obras/:id/planilha-indireta). */
+type LinhaIndireta = { id: string; paiId: string | null; nivel: string; codigo: string; descricao: string; servico: { itemId: string; codigo: string; descricaoServico: string; unidade: string } | null };
+/** Uma opção por tarefa de indireto que tem serviço: o serviço e a tarefa vão juntos. */
+function opcoesDeIndireto(linhas: LinhaIndireta[]): (OpcaoServico & { indiretoNoId: string })[] {
+  return linhas
+    .filter((l) => l.servico)
+    .map((l) => ({ id: `i:${l.id}`, rotulo: `Ind. ${l.codigo} · ${l.servico!.codigo} · ${l.servico!.descricaoServico}`, busca: `${l.codigo} ${l.descricao} ${l.servico!.codigo} ${l.servico!.descricaoServico}`, detalhe: l.descricao, obraItemId: l.servico!.itemId, eapNoId: null, indiretoNoId: l.id }));
+}
 /** Uma opção por nó da EAP em que o serviço está no orçamento (com o código do nó); serviço fora do orçamento por nó segue sem nó. */
 function opcoesDeServico(composicoes: ComposicaoPlanilha[], linhas: LinhaOrcamento[]): OpcaoServico[] {
   const noOrcamento = new Set(linhas.map((l) => l.obraItemId));
@@ -604,7 +612,7 @@ type Referencia = {
   ultimaCompra: { data: string; precoUnitario: number } | null;
 };
 type NovoServico = {
-  chave: string; natureza: 'servico' | 'insumo'; obraItemId: string; eapNoId: string | null; codigo: string | null; descricao: string; unidade: string; eapCodigo: string | null; quantidade: number;
+  chave: string; natureza: 'servico' | 'insumo'; obraItemId: string; eapNoId: string | null; indiretoNoId: string | null; codigo: string | null; descricao: string; unidade: string; eapCodigo: string | null; quantidade: number;
   /** Quantidade × preço da planilha da obra; vazio quando o item veio de uma solicitação salva. */
   valor: number | null;
   acimaSaldo: boolean;
@@ -612,7 +620,7 @@ type NovoServico = {
 };
 
 /** Referência orçamentária do item no nó da EAP: o que foi orçado, o que já foi usado e o que sobra, e o efeito desta solicitação. */
-function QuadroReferencia({ r, quantidade, jaNoForm }: { r: Referencia; quantidade: number | null; jaNoForm: number }) {
+function QuadroReferencia({ r, quantidade, jaNoForm, indireto = false }: { r: Referencia; quantidade: number | null; jaNoForm: number; indireto?: boolean }) {
   const un = r.unidade ?? undefined;
   const preco = r.precoUnitario;
   const saldoQ = Math.round((r.saldo.quantidade - jaNoForm) * 1000) / 1000;
@@ -632,7 +640,7 @@ function QuadroReferencia({ r, quantidade, jaNoForm }: { r: Referencia; quantida
   ];
   return (
     <div className={`alerta ${acima ? 'alerta-aviso' : 'alerta-info'}`} role="status" style={{ marginTop: 8 }}>
-      <div style={{ fontWeight: 700, marginBottom: 4 }}>Referência orçamentária neste nó da EAP</div>
+      <div style={{ fontWeight: 700, marginBottom: 4 }}>{indireto ? 'Referência orçamentária desta tarefa do custo indireto' : 'Referência orçamentária neste nó da EAP'}</div>
       <div className="tabela-wrap">
         <table className="tabela tabela-compacta" style={{ background: 'transparent' }}>
           <thead>
@@ -699,12 +707,16 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
   const [referencia, setReferencia] = useState<Referencia | null>(null);
   const [nos, setNos] = useState<NoEapLista[]>([]);
   const [nivel, setNivel] = useState<string>('');
+  // Custo direto (EAP do orçamento) ou indireto (planilha de custos indiretos da obra).
+  const [indLinhas, setIndLinhas] = useState<LinhaIndireta[]>([]);
+  const [origem, setOrigem] = useState<'direto' | 'indireto'>('direto');
+  const indireto = origem === 'indireto' && indLinhas.length > 0;
   const [novos, setNovos] = useState<NovoServico[]>(() =>
     (inicial?.itens ?? [])
       .filter((i) => i.obraItemId)
-      .map((i) => ({ chave: i.id, natureza: i.natureza ?? 'servico', obraItemId: i.obraItemId as string, eapNoId: i.eapNoId, codigo: null, descricao: i.descricao, unidade: i.unidade, eapCodigo: i.eapCodigo, quantidade: i.quantidade, valor: null, acimaSaldo: !!i.acimaSaldo, justificativa: i.justificativa ?? '' })),
+      .map((i) => ({ chave: i.id, natureza: i.natureza ?? 'servico', obraItemId: i.obraItemId as string, eapNoId: i.eapNoId, indiretoNoId: i.indiretoNoId ?? null, codigo: null, descricao: i.descricao, unidade: i.unidade, eapCodigo: i.eapCodigo, quantidade: i.quantidade, valor: null, acimaSaldo: !!i.acimaSaldo, justificativa: i.justificativa ?? '' })),
   );
-  const [add, setAdd] = useState({ obraItemId: '', eapNoId: '', quantidade: '', justificativa: '' });
+  const [add, setAdd] = useState({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' });
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
@@ -724,10 +736,11 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
   // Referência orçamentária do item escolhido, no nó da EAP: aparece ao escolher o item e se atualiza ao escolher o nó.
   useEffect(() => {
     setReferencia(null);
-    if (!f.obraId || !add.obraItemId || (nivel !== 'obra' && !add.eapNoId)) return;
+    if (!f.obraId || !add.obraItemId || (indireto ? !add.indiretoNoId : nivel !== 'obra' && !add.eapNoId)) return;
     let vivo = true;
     const q = new URLSearchParams({ obraId: f.obraId, obraItemId: add.obraItemId });
-    if (nivel !== 'obra') q.set('eapNoId', add.eapNoId);
+    if (indireto) q.set('indiretoNoId', add.indiretoNoId);
+    else if (nivel !== 'obra') q.set('eapNoId', add.eapNoId);
     if (inicial) q.set('solicitacaoId', inicial.id);
     api<{ referencia: Referencia }>(`/sup/referencia-orcamentaria?${q}`)
       .then((r) => {
@@ -739,10 +752,12 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
     return () => {
       vivo = false;
     };
-  }, [f.obraId, add.obraItemId, add.eapNoId, nivel, inicial]);
+  }, [f.obraId, add.obraItemId, add.eapNoId, add.indiretoNoId, indireto, nivel, inicial]);
 
   // Quantidade já incluída nesta solicitação para o mesmo item e nó: entra na conta do saldo.
-  const jaNoForm = novos.filter((n) => n.obraItemId === add.obraItemId && (n.eapNoId ?? '') === (nivel === 'obra' ? '' : add.eapNoId)).reduce((a, n) => a + n.quantidade, 0);
+  const jaNoForm = novos
+    .filter((n) => n.obraItemId === add.obraItemId && (indireto ? n.indiretoNoId === add.indiretoNoId : !n.indiretoNoId && (n.eapNoId ?? '') === (nivel === 'obra' ? '' : add.eapNoId)))
+    .reduce((a, n) => a + n.quantidade, 0);
   const qtdDigitada = lerNumero(add.quantidade);
   const saldoRestante = referencia ? Math.round((referencia.saldo.quantidade - jaNoForm) * 1000) / 1000 : null;
   const passaDoSaldo = referencia !== null && saldoRestante !== null && qtdDigitada !== null && qtdDigitada > 0 && qtdDigitada > saldoRestante + 0.0005;
@@ -756,6 +771,8 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       setInsumosObra([]);
       setNos([]);
       setNivel('');
+      setIndLinhas([]);
+      setOrigem('direto');
       return;
     }
     setComposicoes(null);
@@ -764,8 +781,11 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
       api<{ itens: ComposicaoPlanilha[]; linhas: LinhaOrcamento[] }>(`/eng/obras/${f.obraId}/itens?tipo=composicao`),
       api<{ nos: NoEapLista[] }>(`/eng/obras/${f.obraId}/eap`),
       api<{ itens: ComposicaoPlanilha[] }>(`/eng/obras/${f.obraId}/itens?tipo=insumo`),
+      // Sem acesso ou sem planilha de indiretos: o formulário segue só com o custo direto.
+      api<{ linhas: LinhaIndireta[] }>(`/eng/obras/${f.obraId}/planilha-indireta`).catch(() => ({ linhas: [] as LinhaIndireta[] })),
     ])
-      .then(([o, i, e, ins]) => {
+      .then(([o, i, e, ins, ind]) => {
+        setIndLinhas(ind.linhas);
         setNivel(o.obra.nivelApropriacao);
         setInsumosObra(ins.itens);
         setComposicoes(i.itens);
@@ -778,7 +798,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
   function trocarObra(obraId: string) {
     setF({ ...f, obraId });
     setNovos([]);
-    setAdd({ obraItemId: '', eapNoId: '', quantidade: '', justificativa: '' });
+    setAdd({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' });
     setTipoEscolhido('');
   }
 
@@ -787,26 +807,30 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
     const ehInsumo = natureza === 'insumo';
     const servico = (ehInsumo ? insumosDoTipo : composicoes)?.find((x) => x.id === add.obraItemId);
     if (!servico) return setErro(ehInsumo ? 'Escolha o insumo cadastrado na obra.' : 'Escolha o serviço cadastrado na obra.');
-    if (nivel !== 'obra' && !add.eapNoId) return setErro(`Escolha o nó da EAP (${(ROTULO_NIVEL as Record<string, string>)[nivel] ?? nivel}).`);
+    if (indireto) {
+      if (!add.indiretoNoId) return setErro('Escolha a tarefa do custo indireto.');
+    } else if (nivel !== 'obra' && !add.eapNoId) return setErro(`Escolha o nó da EAP (${(ROTULO_NIVEL as Record<string, string>)[nivel] ?? nivel}).`);
     const q = lerNumero(add.quantidade);
     if (q === null || q <= 0) return setErro('Informe uma quantidade maior que zero.');
     if (passaDoSaldo && add.justificativa.trim().length < 10) return setErro('A quantidade passa do saldo orçado neste nó. Escreva a justificativa (pelo menos 10 letras).');
     const no = nos.find((x) => x.id === add.eapNoId);
+    const noInd = indLinhas.find((x) => x.id === add.indiretoNoId);
     setNovos([...novos, {
       chave: `s${Date.now()}${novos.length}`,
       natureza,
       obraItemId: servico.id,
-      eapNoId: nivel === 'obra' ? null : add.eapNoId,
+      eapNoId: indireto || nivel === 'obra' ? null : add.eapNoId,
+      indiretoNoId: indireto ? add.indiretoNoId : null,
       codigo: servico.codigo,
       descricao: servico.descricao,
       unidade: servico.unidade,
-      eapCodigo: no?.codigo ?? null,
+      eapCodigo: indireto ? (noInd ? `Ind. ${noInd.codigo}` : null) : no?.codigo ?? null,
       quantidade: q,
       valor: referencia?.precoUnitario != null ? Math.round(q * referencia.precoUnitario * 100) / 100 : null,
       acimaSaldo: passaDoSaldo,
       justificativa: passaDoSaldo ? add.justificativa.trim() : '',
     }]);
-    setAdd({ obraItemId: '', eapNoId: '', quantidade: '', justificativa: '' });
+    setAdd({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' });
   }
 
   async function salvar(e: FormEvent) {
@@ -828,7 +852,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         planoContaId: f.planoContaId,
         escopo: f.escopo,
         modalidade: f.escopo === 'empreitada' ? f.modalidade : null,
-        itens: novos.map((n) => ({ natureza: n.natureza, obraItemId: n.obraItemId, eapNoId: n.eapNoId, quantidade: n.quantidade, observacao: null, justificativa: n.acimaSaldo ? n.justificativa : null })),
+        itens: novos.map((n) => ({ natureza: n.natureza, obraItemId: n.obraItemId, eapNoId: n.eapNoId, indiretoNoId: n.indiretoNoId, quantidade: n.quantidade, observacao: null, justificativa: n.acimaSaldo ? n.justificativa : null })),
       };
       const r = inicial
         ? await api<{ solicitacao: Solicitacao }>(`/sup/solicitacoes/${inicial.id}`, { metodo: 'PUT', corpo })
@@ -868,7 +892,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
         </div>
         <div className="campo">
           <label htmlFor="serv-escopo">Escopo do serviço</label>
-          <select id="serv-escopo" value={f.escopo} onChange={(e) => { setF({ ...f, escopo: e.target.value as EscopoServico | '' }); setAdd({ obraItemId: '', eapNoId: '', quantidade: '', justificativa: '' }); setReferencia(null); }}>
+          <select id="serv-escopo" value={f.escopo} onChange={(e) => { setF({ ...f, escopo: e.target.value as EscopoServico | '' }); setAdd({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' }); setReferencia(null); }}>
             <option value="">Escolha…</option>
             {ESCOPOS_SERVICO.map((e) => <option key={e.valor} value={e.valor}>{e.rotulo}</option>)}
           </select>
@@ -899,13 +923,31 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
                 value={tipoItem}
                 onChange={(e) => {
                   setTipoEscolhido(e.target.value as TipoItemServico);
-                  setAdd({ obraItemId: '', eapNoId: '', quantidade: '', justificativa: '' });
+                  setAdd({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' });
                   setReferencia(null);
                 }}
               >
                 {tiposPermitidos.map((t) => <option key={t} value={t}>{ROTULO_TIPO_ITEM[t]}</option>)}
               </select>
               <span className="ajuda">O escopo escolhido permite mais de um tipo de item.</span>
+            </div>
+          )}
+          {indLinhas.length > 0 && (
+            <div className="campo">
+              <label htmlFor="serv-origem">Custo</label>
+              <select
+                id="serv-origem"
+                value={origem}
+                onChange={(e) => {
+                  setOrigem(e.target.value as 'direto' | 'indireto');
+                  setAdd({ obraItemId: '', eapNoId: '', indiretoNoId: '', quantidade: '', justificativa: '' });
+                  setReferencia(null);
+                }}
+              >
+                <option value="direto">Direto (EAP do orçamento)</option>
+                <option value="indireto">Indireto (planilha de custos indiretos)</option>
+              </select>
+              <span className="ajuda">{indireto ? 'A tarefa vem da planilha de custos indiretos da obra (administração local, canteiro, consultorias…), com saldo próprio.' : 'A tarefa vem da EAP do orçamento da obra.'}</span>
             </div>
           )}
           {tipoItem === 'servico' && composicoes.length === 0 && <p className="small muted">Esta obra ainda não tem serviços cadastrados no orçamento.</p>}
@@ -925,17 +967,31 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
             <SeletorBusca
               id="serv-item"
               label="Serviço"
-              opcoes={opcoesDeServico(composicoes, linhas).map((o) => ({ id: o.id, rotulo: o.rotulo, busca: o.busca, detalhe: o.detalhe }))}
-              valor={opcoesDeServico(composicoes, linhas).find((o) => o.obraItemId === add.obraItemId && (o.eapNoId ?? '') === add.eapNoId)?.id ?? ''}
+              opcoes={(indireto ? opcoesDeIndireto(indLinhas) : opcoesDeServico(composicoes, linhas)).map((o) => ({ id: o.id, rotulo: o.rotulo, busca: o.busca, detalhe: o.detalhe }))}
+              valor={indireto ? opcoesDeIndireto(indLinhas).find((o) => o.obraItemId === add.obraItemId && o.indiretoNoId === add.indiretoNoId)?.id ?? '' : opcoesDeServico(composicoes, linhas).find((o) => o.obraItemId === add.obraItemId && (o.eapNoId ?? '') === add.eapNoId)?.id ?? ''}
               onChange={(v) => {
+                if (indireto) {
+                  const o = opcoesDeIndireto(indLinhas).find((x) => x.id === v);
+                  setAdd({ ...add, obraItemId: o?.obraItemId ?? '', eapNoId: '', indiretoNoId: o?.indiretoNoId ?? '' });
+                  return;
+                }
                 const o = opcoesDeServico(composicoes, linhas).find((x) => x.id === v);
-                setAdd({ ...add, obraItemId: o?.obraItemId ?? '', eapNoId: o?.eapNoId ?? '' });
+                setAdd({ ...add, obraItemId: o?.obraItemId ?? '', eapNoId: o?.eapNoId ?? '', indiretoNoId: '' });
               }}
               vazio="Escolha o serviço"
               listaCompleta
             />
             )}
-            {nivel !== 'obra' && add.obraItemId && (natureza === 'insumo' || !add.eapNoId) && (
+            {indireto && natureza === 'insumo' && add.obraItemId && (
+              <div className="campo">
+                <label htmlFor="serv-no-ind">Tarefa do custo indireto</label>
+                <select id="serv-no-ind" value={add.indiretoNoId} onChange={(e) => setAdd({ ...add, indiretoNoId: e.target.value })}>
+                  <option value="">Escolha…</option>
+                  {indLinhas.filter((l) => l.nivel === 'tarefa').map((l) => <option key={l.id} value={l.id}>{l.codigo} {l.descricao}</option>)}
+                </select>
+              </div>
+            )}
+            {!indireto && nivel !== 'obra' && add.obraItemId && (natureza === 'insumo' || !add.eapNoId) && (
               <div className="campo">
                 <label htmlFor="serv-no">Nó da EAP ({(ROTULO_NIVEL as Record<string, string>)[nivel] ?? nivel})</label>
                 <select id="serv-no" value={add.eapNoId} onChange={(e) => setAdd({ ...add, eapNoId: e.target.value })}>
@@ -955,7 +1011,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
               </span>
             </div>
           </div>
-          {referencia && <QuadroReferencia r={referencia} quantidade={qtdDigitada !== null && qtdDigitada > 0 ? qtdDigitada : null} jaNoForm={jaNoForm} />}
+          {referencia && <QuadroReferencia r={referencia} quantidade={qtdDigitada !== null && qtdDigitada > 0 ? qtdDigitada : null} jaNoForm={jaNoForm} indireto={indireto} />}
           {passaDoSaldo && (
             <div className="campo" style={{ marginTop: 8 }}>
               <label htmlFor="serv-just">Justificativa para passar do saldo orçado</label>

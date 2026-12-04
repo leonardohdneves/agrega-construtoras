@@ -150,6 +150,7 @@ type ItemResolvido = {
   necessidadeId: string | null;
   obraItemId: string;
   eapNoId: string | null;
+  indiretoNoId?: string | null;
   codigo: string;
   descricao: string;
   unidade: string;
@@ -239,6 +240,8 @@ const esquemaItemServico = z.object({
   natureza: z.enum(['servico', 'insumo']).optional(),
   obraItemId: z.string().regex(UUID, 'Escolha o serviço ou o insumo da obra.'),
   eapNoId: uuidOpc,
+  /** Tarefa (nó) da planilha de custos indiretos da obra: no lugar do nó da EAP, quando o custo é indireto. */
+  indiretoNoId: uuidOpc,
   quantidade: positivo('A quantidade precisa ser maior que zero.'),
   observacao: texto(200),
   /** Obrigatória quando a quantidade passa do saldo orçado no nó da EAP. */
@@ -316,23 +319,32 @@ export async function referenciaOrcamentaria(
   obraItemId: string,
   eapNoId: string | null,
   excetoSolicitacaoId: string | null,
+  /** Tarefa da planilha de custos indiretos: no lugar do nó da EAP, o orçado vem da planilha de indiretos. */
+  indiretoNoId: string | null = null,
 ): Promise<ReferenciaOrcamentaria | null> {
   const item = (await c.query('SELECT tipo, unidade, custo_obra_item(id) AS custo, (SELECT bdi_percentual FROM obras WHERE id = $2) AS bdi FROM obra_itens WHERE id = $1 AND obra_id = $2', [obraItemId, obraId])).rows[0];
   if (!item) return null;
   const servico = item.tipo === 'composicao';
+  const ind = indiretoNoId !== null;
   // O serviço vale pelo preço de venda da planilha (custo da composição com o BDI da obra); o insumo, pelo preço de custo.
+  // O custo indireto não leva BDI (ele entra na formação do preço): vale pelo custo.
   // Preço unitário em centavos inteiros, como na planilha (o total é quantidade × preço unitário arredondado).
-  const preco = Math.round(Number(item.custo ?? 0) * (servico ? 1 + Number(item.bdi ?? 0) / 100 : 1));
-  const p = [obraId, obraItemId, empresaId, eapNoId, excetoSolicitacaoId];
+  const preco = Math.round(Number(item.custo ?? 0) * (servico && !ind ? 1 + Number(item.bdi ?? 0) / 100 : 1));
+  const p = [obraId, obraItemId, empresaId, ind ? indiretoNoId : eapNoId, excetoSolicitacaoId];
   // O orçamento fica nas linhas de Tarefa; o nó escolhido (etapa, subetapa ou tarefa) soma tudo que está abaixo dele.
-  const sub = `WITH RECURSIVE sub AS (SELECT id FROM eap_nos WHERE id = $4 AND obra_id = $1 UNION ALL SELECT n.id FROM eap_nos n JOIN sub ON n.pai_id = sub.id)`;
+  const sub = ind
+    ? `WITH RECURSIVE sub AS (SELECT id FROM indireto_nos WHERE id = $4 AND obra_id = $1 UNION ALL SELECT n.id FROM indireto_nos n JOIN sub ON n.pai_id = sub.id)`
+    : `WITH RECURSIVE sub AS (SELECT id FROM eap_nos WHERE id = $4 AND obra_id = $1 UNION ALL SELECT n.id FROM eap_nos n JOIN sub ON n.pai_id = sub.id)`;
+  // Custo indireto: o orçado está na planilha de indiretos (indireto_itens, na coluna no_id); o direto, no orçamento (eap_no_id).
+  const tabela = ind ? 'indireto_itens' : 'orcamento_itens';
+  const colNo = ind ? 'no_id' : 'eap_no_id';
   const orcado = Number(
     (
       await c.query(
         servico
-          ? `${sub} SELECT coalesce(sum(quantidade), 0) AS q FROM orcamento_itens WHERE obra_id = $1 AND obra_item_id = $2 AND $3::uuid IS NOT NULL AND ($4::uuid IS NULL OR eap_no_id IN (SELECT id FROM sub))`
-          : `${sub} SELECT coalesce(sum(oq.quantidade * ci.coeficiente), 0) AS q FROM orcamento_itens oq JOIN obra_composicao_insumos ci ON ci.composicao_id = oq.obra_item_id
-               WHERE oq.obra_id = $1 AND ci.insumo_id = $2 AND $3::uuid IS NOT NULL AND ($4::uuid IS NULL OR oq.eap_no_id IN (SELECT id FROM sub))`,
+          ? `${sub} SELECT coalesce(sum(quantidade), 0) AS q FROM ${tabela} WHERE obra_id = $1 AND obra_item_id = $2 AND $3::uuid IS NOT NULL AND ($4::uuid IS NULL OR ${colNo} IN (SELECT id FROM sub))`
+          : `${sub} SELECT coalesce(sum(oq.quantidade * ci.coeficiente), 0) AS q FROM ${tabela} oq JOIN obra_composicao_insumos ci ON ci.composicao_id = oq.obra_item_id
+               WHERE oq.obra_id = $1 AND ci.insumo_id = $2 AND $3::uuid IS NOT NULL AND ($4::uuid IS NULL OR oq.${colNo} IN (SELECT id FROM sub))`,
         [p[0], p[1], p[2], p[3]],
       )
     ).rows[0].q,
@@ -342,18 +354,18 @@ export async function referenciaOrcamentaria(
   if (servico) {
     const k = (
       await c.query(
-        `SELECT coalesce(sum(ci.quantidade), 0) AS q, coalesce(sum(ci.quantidade * ci.preco_unitario_centavos), 0) AS v
+        `${ind ? sub : ''} SELECT coalesce(sum(ci.quantidade), 0) AS q, coalesce(sum(ci.quantidade * ci.preco_unitario_centavos), 0) AS v
            FROM contratos_itens ci JOIN contratos k ON k.id = ci.contrato_id
-          WHERE k.obra_id = $1 AND ci.obra_item_id = $2 AND k.empresa_id = $3 AND k.status <> 'cancelado' AND ($4::uuid IS NULL OR ci.eap_no_id = $4)`,
+          WHERE k.obra_id = $1 AND ci.obra_item_id = $2 AND k.empresa_id = $3 AND k.status <> 'cancelado' AND ${ind ? 'ci.indireto_no_id IN (SELECT id FROM sub)' : '($4::uuid IS NULL OR ci.eap_no_id = $4) AND ci.indireto_no_id IS NULL'}`,
         p.slice(0, 4),
       )
     ).rows[0];
     contratado = { quantidade: Number(k.q), valor: emReais(k.v) };
     const m = (
       await c.query(
-        `SELECT coalesce(sum(mi.quantidade), 0) AS q, coalesce(sum(mi.valor_centavos), 0) AS v
+        `${ind ? sub : ''} SELECT coalesce(sum(mi.quantidade), 0) AS q, coalesce(sum(mi.valor_centavos), 0) AS v
            FROM medicoes_itens mi JOIN medicoes m ON m.id = mi.medicao_id JOIN contratos_itens ci ON ci.id = mi.contrato_item_id JOIN contratos k ON k.id = ci.contrato_id
-          WHERE k.obra_id = $1 AND ci.obra_item_id = $2 AND k.empresa_id = $3 AND m.status = 'aprovada' AND ($4::uuid IS NULL OR ci.eap_no_id = $4)`,
+          WHERE k.obra_id = $1 AND ci.obra_item_id = $2 AND k.empresa_id = $3 AND m.status = 'aprovada' AND ${ind ? 'ci.indireto_no_id IN (SELECT id FROM sub)' : '($4::uuid IS NULL OR ci.eap_no_id = $4) AND ci.indireto_no_id IS NULL'}`,
         p.slice(0, 4),
       )
     ).rows[0];
@@ -361,9 +373,9 @@ export async function referenciaOrcamentaria(
   }
   const s = (
     await c.query(
-      `SELECT coalesce(sum(si.quantidade), 0) AS q
+      `${ind ? sub : ''} SELECT coalesce(sum(si.quantidade), 0) AS q
          FROM solicitacoes_itens si JOIN solicitacoes_compra sc ON sc.id = si.solicitacao_id
-        WHERE sc.obra_id = $1 AND si.obra_item_id = $2 AND sc.empresa_id = $3 AND ($4::uuid IS NULL OR si.eap_no_id = $4)
+        WHERE sc.obra_id = $1 AND si.obra_item_id = $2 AND sc.empresa_id = $3 AND ${ind ? 'si.indireto_no_id IN (SELECT id FROM sub)' : '($4::uuid IS NULL OR si.eap_no_id = $4) AND si.indireto_no_id IS NULL'}
           AND sc.status IN ('aberta', 'finalizada', 'em_cotacao') AND ($5::uuid IS NULL OR sc.id <> $5)`,
       p,
     )
@@ -417,7 +429,11 @@ async function resolverServicos(c: Cliente, obraId: string, itens: z.infer<typeo
       if (!(INSUMOS_DO_ESCOPO[escopo] as string[]).includes(classe))
         throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): insumo de ${ROTULO_CLASSE_INSUMO[classe]} não cabe no escopo escolhido para esta solicitação.`);
     }
-    if (nivel === 'obra') {
+    if (i.indiretoNoId) {
+      // Custo indireto: a tarefa vem da planilha de indiretos da obra, e não da EAP do orçamento.
+      if (i.eapNoId) throw new ErroHttp(400, `Item ${n + 1}: escolha o nó da EAP ou a tarefa do custo indireto, não os dois.`);
+      if (!(await c.query('SELECT 1 FROM indireto_nos WHERE id = $1 AND obra_id = $2', [i.indiretoNoId, obraId])).rowCount) throw new ErroHttp(400, `Item ${n + 1}: tarefa do custo indireto não encontrada nesta obra.`);
+    } else if (nivel === 'obra') {
       if (i.eapNoId) throw new ErroHttp(400, `Item ${n + 1}: esta obra apropria no nível da obra, sem nó da EAP.`);
     } else {
       if (!i.eapNoId) throw new ErroHttp(400, `Item ${n + 1}: escolha o nó da EAP (${nivel}).`);
@@ -425,14 +441,15 @@ async function resolverServicos(c: Cliente, obraId: string, itens: z.infer<typeo
       if (!no) throw new ErroHttp(400, `Item ${n + 1}: nó da EAP não encontrado nesta obra.`);
       if (no.nivel !== nivel) throw new ErroHttp(400, `Item ${n + 1}: a apropriação usa o nível ${nivel}; este nó é ${no.nivel}.`);
     }
-    const eapNoId = nivel === 'obra' ? null : i.eapNoId;
+    const indiretoNoId = i.indiretoNoId ?? null;
+    const eapNoId = indiretoNoId || nivel === 'obra' ? null : i.eapNoId;
     // Passou do saldo orçado no nó: exige justificativa; o dono e o gestor veem o aviso na solicitação.
-    const ref = await referenciaOrcamentaria(c, empresaId, obraId, item.id as string, eapNoId, solicitacaoId);
+    const ref = await referenciaOrcamentaria(c, empresaId, obraId, item.id as string, eapNoId, solicitacaoId, indiretoNoId);
     const acimaSaldo = !!ref && i.quantidade > ref.saldo.quantidade + 0.0005;
     const justificativa = (i.justificativa ?? '').trim();
     if (acimaSaldo && justificativa.length < 10)
       throw new ErroHttp(400, `Item ${n + 1} (${item.descricao}): a quantidade passa do saldo orçado${ref && ref.saldo.quantidade > 0 ? ` (${ref.saldo.quantidade} ${item.unidade})` : ' (este item não tem saldo orçado neste nó)'}. Escreva a justificativa.`);
-    saida.push({ necessidadeId: null, obraItemId: item.id as string, eapNoId, codigo: item.codigo as string, descricao: item.descricao as string, unidade: item.unidade as string, quantidade: i.quantidade, observacao: i.observacao, acimaSaldo, justificativa: acimaSaldo ? justificativa : null });
+    saida.push({ necessidadeId: null, obraItemId: item.id as string, eapNoId, indiretoNoId, codigo: item.codigo as string, descricao: item.descricao as string, unidade: item.unidade as string, quantidade: i.quantidade, observacao: i.observacao, acimaSaldo, justificativa: acimaSaldo ? justificativa : null });
   }
   return saida;
 }
@@ -453,9 +470,9 @@ async function detalharSolicitacao(c: Cliente, empresaId: string, id: string) {
   if (!s) throw naoEncontrado('Solicitação');
   const itens = (
     await c.query(
-      `SELECT si.*, en.codigo AS eap_codigo, en.descricao AS eap_descricao, oi.codigo AS item_codigo, oi.tipo AS item_tipo
-         FROM solicitacoes_itens si LEFT JOIN eap_nos en ON en.id = si.eap_no_id LEFT JOIN obra_itens oi ON oi.id = si.obra_item_id
-        WHERE si.solicitacao_id = $1 ORDER BY en.codigo, si.descricao`,
+      `SELECT si.*, coalesce(en.codigo, 'Ind. ' || ind.codigo) AS eap_codigo, coalesce(en.descricao, ind.descricao) AS eap_descricao, oi.codigo AS item_codigo, oi.tipo AS item_tipo
+         FROM solicitacoes_itens si LEFT JOIN eap_nos en ON en.id = si.eap_no_id LEFT JOIN indireto_nos ind ON ind.id = si.indireto_no_id LEFT JOIN obra_itens oi ON oi.id = si.obra_item_id
+        WHERE si.solicitacao_id = $1 ORDER BY en.codigo, ind.codigo, si.descricao`,
       [id],
     )
   ).rows;
@@ -484,6 +501,7 @@ async function detalharSolicitacao(c: Cliente, empresaId: string, id: string) {
       obraItemId: i.obra_item_id as string | null,
       natureza: (i.item_tipo === 'insumo' ? 'insumo' : 'servico') as 'servico' | 'insumo',
       eapNoId: i.eap_no_id as string | null,
+      indiretoNoId: (i.indireto_no_id ?? null) as string | null,
       eapCodigo: i.eap_codigo as string | null,
       eapDescricao: i.eap_descricao as string | null,
       codigo: (i.item_codigo as string | null) ?? null,
@@ -503,9 +521,9 @@ async function gravarItensSolicitacao(c: Cliente, empresaId: string, solicitacao
   await c.query('DELETE FROM solicitacoes_itens WHERE solicitacao_id = $1', [solicitacaoId]);
   for (const i of itens)
     await c.query(
-      `INSERT INTO solicitacoes_itens (empresa_id, solicitacao_id, descricao, unidade, quantidade, observacao, obra_item_id, eap_no_id, necessidade_id, acima_saldo, justificativa_excesso)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-      [empresaId, solicitacaoId, i.descricao, i.unidade, i.quantidade, i.observacao, i.obraItemId, i.eapNoId, i.necessidadeId, i.acimaSaldo ?? false, i.justificativa ?? null],
+      `INSERT INTO solicitacoes_itens (empresa_id, solicitacao_id, descricao, unidade, quantidade, observacao, obra_item_id, eap_no_id, necessidade_id, acima_saldo, justificativa_excesso, indireto_no_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [empresaId, solicitacaoId, i.descricao, i.unidade, i.quantidade, i.observacao, i.obraItemId, i.eapNoId, i.necessidadeId, i.acimaSaldo ?? false, i.justificativa ?? null, i.indiretoNoId ?? null],
     );
   const necessidades = itens.map((i) => i.necessidadeId).filter((x): x is string => !!x);
   if (necessidades.length) await c.query("UPDATE obra_necessidades SET status = 'solicitada', atualizado_em = now() WHERE id = ANY($1::uuid[])", [necessidades]);
@@ -577,9 +595,9 @@ async function detalharCotacao(c: Cliente, empresaId: string, id: string) {
   ).rows;
   const itens = (
     await c.query(
-      `SELECT ci.*, en.codigo AS eap_codigo, en.descricao AS eap_descricao, oi.codigo
-         FROM cotacoes_itens ci LEFT JOIN eap_nos en ON en.id = ci.eap_no_id LEFT JOIN obra_itens oi ON oi.id = ci.obra_item_id
-        WHERE ci.cotacao_id = $1 ORDER BY en.codigo, ci.descricao`,
+      `SELECT ci.*, coalesce(en.codigo, 'Ind. ' || ind.codigo) AS eap_codigo, coalesce(en.descricao, ind.descricao) AS eap_descricao, oi.codigo
+         FROM cotacoes_itens ci LEFT JOIN eap_nos en ON en.id = ci.eap_no_id LEFT JOIN indireto_nos ind ON ind.id = ci.indireto_no_id LEFT JOIN obra_itens oi ON oi.id = ci.obra_item_id
+        WHERE ci.cotacao_id = $1 ORDER BY en.codigo, ind.codigo, ci.descricao`,
       [id],
     )
   ).rows;
@@ -628,6 +646,7 @@ async function detalharCotacao(c: Cliente, empresaId: string, id: string) {
       necessidadeId: i.necessidade_id as string | null,
       obraItemId: i.obra_item_id as string | null,
       eapNoId: i.eap_no_id as string | null,
+      indiretoNoId: (i.indireto_no_id ?? null) as string | null,
       eapCodigo: i.eap_codigo as string | null,
       codigo: i.codigo as string | null,
       descricao: i.descricao as string,
@@ -981,9 +1000,9 @@ async function gerarContratosDoServico(
       ordem += 1;
       const oferta = i.ofertas.find((o) => o.cotacaoFornecedorId === f.id);
       await c.query(
-        `INSERT INTO contratos_itens (empresa_id, contrato_id, ordem, descricao, unidade, quantidade, preco_unitario_centavos, obra_item_id, eap_no_id)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-        [empresaId, ct.id, ordem, i.descricao, i.unidade, i.quantidade, centPreco(oferta!.precoUnitario), i.obraItemId, i.eapNoId],
+        `INSERT INTO contratos_itens (empresa_id, contrato_id, ordem, descricao, unidade, quantidade, preco_unitario_centavos, obra_item_id, eap_no_id, indireto_no_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [empresaId, ct.id, ordem, i.descricao, i.unidade, i.quantidade, centPreco(oferta!.precoUnitario), i.obraItemId, i.eapNoId, i.indiretoNoId ?? null],
       );
     }
     await auditar(c, { empresaId, usuarioId, acao: 'criar', entidade: 'contratos', entidadeId: ct.id, depois: { numero, origem: 'solicitacao de serviço', cotacao: mapa.numero } });
@@ -1783,6 +1802,7 @@ export function rotasSuprimentos(banco: Banco) {
           necessidadeId: x.necessidade_id as string | null,
           obraItemId: x.obra_item_id as string | null,
           eapNoId: x.eap_no_id as string | null,
+          indiretoNoId: (x.indireto_no_id ?? null) as string | null,
           descricao: x.descricao as string,
           unidade: x.unidade as string,
           quantidade: Number(x.quantidade),
@@ -1796,9 +1816,9 @@ export function rotasSuprimentos(banco: Banco) {
         ).rows[0];
         for (const i of itens)
           await c.query(
-            `INSERT INTO cotacoes_itens (empresa_id, cotacao_id, solicitacao_item_id, descricao, unidade, quantidade, obra_item_id, eap_no_id, necessidade_id)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-            [empresaId, ct.id, i.solicitacaoItemId, i.descricao, i.unidade, i.quantidade, i.obraItemId, i.eapNoId, i.necessidadeId],
+            `INSERT INTO cotacoes_itens (empresa_id, cotacao_id, solicitacao_item_id, descricao, unidade, quantidade, obra_item_id, eap_no_id, necessidade_id, indireto_no_id)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            [empresaId, ct.id, i.solicitacaoItemId, i.descricao, i.unidade, i.quantidade, i.obraItemId, i.eapNoId, i.necessidadeId, i.indiretoNoId],
           );
         for (const f of [...new Set(d.fornecedorIds)]) {
           await validarFornecedor(c, empresaId, f);
@@ -1918,14 +1938,15 @@ export function rotasSuprimentos(banco: Banco) {
     });
 
     // ----- Referência orçamentária de um serviço ou insumo, no nó da EAP escolhido -----
-    app.get<{ Querystring: { obraId?: string; obraItemId?: string; eapNoId?: string; solicitacaoId?: string } }>('/referencia-orcamentaria', async (req) => {
+    app.get<{ Querystring: { obraId?: string; obraItemId?: string; eapNoId?: string; indiretoNoId?: string; solicitacaoId?: string } }>('/referencia-orcamentaria', async (req) => {
       const empresaId = empresaDo(req);
-      const { obraId = '', obraItemId = '', eapNoId = '', solicitacaoId = '' } = req.query;
+      const { obraId = '', obraItemId = '', eapNoId = '', indiretoNoId = '', solicitacaoId = '' } = req.query;
       if (!UUID.test(obraId) || !UUID.test(obraItemId)) throw new ErroHttp(400, 'Informe a obra e o item.');
       if (eapNoId && !UUID.test(eapNoId)) throw new ErroHttp(400, 'Nó da EAP inválido.');
+      if (indiretoNoId && !UUID.test(indiretoNoId)) throw new ErroHttp(400, 'Tarefa do custo indireto inválida.');
       if (!(await banco.query('SELECT 1 FROM obras WHERE id = $1 AND empresa_id = $2', [obraId, empresaId])).rowCount) throw naoEncontrado('Obra');
       await exigirObraAtribuida(req, empresaId, obraId);
-      const referencia =await referenciaOrcamentaria(banco, empresaId, obraId, obraItemId, eapNoId || null, UUID.test(solicitacaoId) ? solicitacaoId : null);
+      const referencia = await referenciaOrcamentaria(banco, empresaId, obraId, obraItemId, eapNoId || null, UUID.test(solicitacaoId) ? solicitacaoId : null, indiretoNoId || null);
       if (!referencia) throw naoEncontrado('Item');
       return { referencia };
     });
