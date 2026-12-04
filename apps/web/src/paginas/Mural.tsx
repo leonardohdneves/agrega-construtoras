@@ -305,7 +305,7 @@ export function MuralAvisos() {
       )}
 
       <section className="relatorio-mural">
-        <CabecalhoDocumento modulo="Mural de avisos" titulo="Relatório de avisos" descricao="Todos os avisos publicados no período, inclusive os que já saíram do mural." periodo={`${formatarData(per.de)} a ${formatarData(per.ate)}`} />
+        <CabecalhoDocumento folha modulo="Mural de avisos" titulo="Relatório de avisos" descricao="Todos os avisos publicados no período, inclusive os que já saíram do mural." periodo={`${formatarData(per.de)} a ${formatarData(per.ate)}`} />
         <div className="filtros nao-imprimir">
           <input type="date" aria-label="De" value={per.de} onChange={(e) => e.target.value && setPer({ ...per, de: e.target.value })} />
           <span className="muted">até</span>

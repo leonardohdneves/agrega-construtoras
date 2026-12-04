@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSessao } from '../sessao';
 import { formatarCnpj, type Impressao } from '../api';
 import { Simbolo } from './Logo';
+import { CabecalhoImpresso } from './FolhaImpressa';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 
@@ -106,6 +107,10 @@ export function CabecalhoDocumento({
   logoDireita,
   minimalista,
   linhaTopo,
+  folha,
+  folhaResumo,
+  folhaTipo,
+  folhaNumero,
 }: {
   modulo: string;
   titulo: string;
@@ -120,9 +125,21 @@ export function CabecalhoDocumento({
   minimalista?: boolean;
   /** Com o cabeçalho minimalista: o nome do módulo fica numa linha fina no topo, alinhado à direita, sobre a linha. */
   linhaTopo?: boolean;
+  /** Impressão no modelo do orçamento sintético: faixa escura, empresa, tipo e data no canto, caixas de resumo e tabelas limpas. */
+  folha?: boolean;
+  /** Caixas de resumo do topo da folha impressa: [rótulo, valor]. */
+  folhaResumo?: [string, string][];
+  /** Canto direito da folha: por padrão o módulo e a palavra "Relatório". */
+  folhaTipo?: string;
+  folhaNumero?: string;
 }) {
   const { usuario, empresa } = useSessao();
   const [painel, setPainel] = useState(false);
+  useEffect(() => {
+    if (!folha) return;
+    document.body.classList.add('folha-padrao');
+    return () => document.body.classList.remove('folha-padrao');
+  }, [folha]);
   const [pagina, setPagina] = usePaginaImpressao();
   const agora = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   // Rodapé de cada folha impressa: marca, empresa, CNPJ e quem emitiu em que dia.
@@ -130,6 +147,17 @@ export function CabecalhoDocumento({
     .filter(Boolean)
     .join(' · ');
   return (
+    <>
+    {folha && (
+      <CabecalhoImpresso
+        tipo={folhaTipo ?? modulo}
+        numero={folhaNumero ?? 'Relatório'}
+        data={new Date().toLocaleDateString('pt-BR')}
+        titulo={titulo}
+        sub={[descricao, periodo ? `Período: ${periodo}` : '', ...filtros].filter(Boolean).join(' · ')}
+        resumo={folhaResumo}
+      />
+    )}
     <header className={`doc-cabecalho${logoDireita ? ' doc-cabecalho-logo-direita' : ''}${minimalista ? ' doc-cabecalho-minimo' : ''}`}>
       {!minimalista && (
         <div className="doc-faixa">
@@ -197,5 +225,6 @@ export function CabecalhoDocumento({
         </div>
       )}
     </header>
+    </>
   );
 }

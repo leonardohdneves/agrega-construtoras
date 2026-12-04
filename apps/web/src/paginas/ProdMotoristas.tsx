@@ -178,6 +178,7 @@ export function ProducaoMotoristas() {
     <>
       <CabecalhoDocumento
         modulo="Produção"
+        folha
         titulo={pessoa ? `Produção de ${pessoa.nome}` : 'Produção dos motoristas'}
         descricao={
           pessoa

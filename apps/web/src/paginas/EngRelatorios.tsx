@@ -185,6 +185,14 @@ export function EngRelatorios() {
   const indiretoAtual = indireto && tipo === 'indireto' ? indireto : null;
   const obraRel = relAtual?.obra ?? abcAtual?.obra ?? custosAtual?.obra ?? indiretoAtual?.obra;
   const obraAtual = obras?.find((o) => o.id === obraId);
+  // Caixas de resumo do topo da folha impressa.
+  const resumoImpresso: [string, string][] | undefined = abcAtual
+    ? [['Total', formatarMoeda(abcAtual.total)], ...(['A', 'B', 'C'] as const).map((k): [string, string] => [`Classe ${k}`, `${pct(abcAtual.classes[k].percentual)} · ${abcAtual.classes[k].itens} ${abcAtual.classes[k].itens === 1 ? 'item' : 'itens'}`])]
+    : custosAtual
+      ? [['Preço de venda', formatarMoeda(custosAtual.precoTotal)], ['BDI', pct(custosAtual.obra.bdiPercentual)], ['Valor do BDI', formatarMoeda(custosAtual.bdiValor)]]
+      : relAtual && relAtual.tipo === 'analitico'
+          ? [['Custo direto', formatarMoeda(relAtual.custoTotal)], ['BDI', pct(relAtual.obra.bdiPercentual)], ['Preço total', formatarMoeda(relAtual.precoTotal)]]
+          : undefined;
   const local =obraRel ? [obraRel.endereco, [obraRel.cidade, obraRel.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ') : '';
 
   return (
@@ -205,6 +213,9 @@ export function EngRelatorios() {
         titulo={TIPOS.find((t) => t.id === tipo)!.titulo}
         descricao={obraRel ? `Obra ${obraRel.codigo} · ${obraRel.nome}` : obraAtual ? `Obra ${obraAtual.codigo} · ${obraAtual.nome}` : undefined}
         filtros={obraRel ? [local, obraRel.responsavel ? `Responsável técnico: ${obraRel.responsavel}` : ''] : []}
+        folha={tipo !== 'sintetico'}
+        folhaNumero={TIPOS.find((t) => t.id === tipo)!.texto}
+        folhaResumo={resumoImpresso}
       />
 
       <div className="card nao-imprimir" style={{ display: 'flex', gap: 12, alignItems: 'end', flexWrap: 'wrap' }}>
@@ -240,7 +251,7 @@ export function EngRelatorios() {
         </div>
       ) : null}
       <ProtecaoRelatorio chave={`${obraId}|${tipo}|${gran}`}>
-        {obraId && tipo !== 'comparacao' && !relAtual && !abcAtual && !plan && !indiretoAtual && !erro && <p className="muted">Carregando…</p>}
+        {obraId && tipo !== 'comparacao' && !relAtual && !abcAtual && !plan && !indiretoAtual && !custosAtual && !redeAtual && !erro && <p className="muted">Carregando…</p>}
         {plan && tipo === 'equipes' && <EquipesView e={plan as EquipesRel} />}
         {plan && tipo === 'compras' && <ComprasView c={plan as ComprasRel} classe="material" />}
         {plan && tipo === 'calendario' && <CalendarioView c={plan as CalendarioRel} />}
@@ -656,7 +667,7 @@ function CurvaAbc({ rel }: { rel: RelatorioAbc }) {
   const insumos = rel.tipo === 'insumos';
   return (
     <>
-      <div className="card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
+      <div className="card nao-imprimir" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 12 }}>
         {(['A', 'B', 'C'] as const).map((k) => (
           <div key={k}>
             <div className="small muted">
