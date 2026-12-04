@@ -4000,6 +4000,7 @@ export function rotasEngenharia(banco: Banco) {
         const no = (await c.query('SELECT id FROM indireto_nos WHERE id = $1 AND obra_id = $2', [req.params.noId, obra.id])).rows[0];
         if (!no) throw naoEncontrado('Linha da planilha');
         if ((await c.query('SELECT 1 FROM indireto_nos WHERE pai_id = $1 LIMIT 1', [no.id])).rowCount) throw new ErroHttp(409, 'Esta linha tem linhas abaixo dela. Exclua-as antes.');
+        if ((await c.query('SELECT 1 FROM solicitacoes_itens WHERE indireto_no_id = $1 UNION ALL SELECT 1 FROM cotacoes_itens WHERE indireto_no_id = $1 UNION ALL SELECT 1 FROM contratos_itens WHERE indireto_no_id = $1 LIMIT 1', [no.id])).rowCount) throw new ErroHttp(409, 'Esta tarefa de custo indireto já foi usada em solicitação ou contrato. Não dá para excluir.');
         await c.query('DELETE FROM indireto_nos WHERE id = $1', [no.id]);
         await gravarCodigosIndiretos(c, obra.id, renumerar(await nosIndiretos(c, obra.id)));
       });
