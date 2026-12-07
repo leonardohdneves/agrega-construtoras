@@ -949,6 +949,8 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
 .kanban-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .kanban-acoes select { padding: 4px 6px; font-size: 13px; }
 .kanban-atrasada { color: #c62828; font-weight: 600; }
+.kanban-resumo { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.kanban-mais { align-self: flex-start; padding: 2px 0; min-height: 24px; }
 
 /* OS na EAP: o botão tem a cor da prioridade; o status muda o preenchimento. Cores mantidas na impressão. */
 .os-botao, .os-cor { --cor: #888; --fundo: #f1f1f1; --texto: #fff; }
