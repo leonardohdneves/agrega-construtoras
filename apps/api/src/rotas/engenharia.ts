@@ -21,6 +21,7 @@ import { geometriaDoIfc } from '../lib/ifc-geometria.ts';
 import { ehModelo3d } from '../lib/modelo3d.ts';
 import { FERRAMENTA_COMPOSICOES, LIMITE_ARQUIVO_COMPOSICOES, blocoDoArquivo, ehCsvPadrao, instrucaoComposicoes, lerComposicoesIa, lerCsvPadraoComposicoes, type ItemLido } from '../lib/composicoes-leitura.ts';
 import { caminhoDaRota, empresaDo, exigir } from '../sessao.ts';
+import { predecessorasPorTarefa } from '../lib/predecessoras-os.ts';
 import { LIMITE_IA } from '../lib/limites.ts';
 import { analisarCanteiro } from '../lib/analise-canteiro.ts';
 import { analisarFluxoIa, sugerirDestinosIa } from '../lib/ia-canteiro.ts';
@@ -36,16 +37,13 @@ import {
   NOMES_COLUNA,
   PRIORIDADES,
   STATUS_OS,
-  cadeiaDePredecessoras,
-  codigoOs,
+    codigoOs,
   colunaDoCard,
   osAberta,
   osAtrasada,
   predecessorasPendentes,
-  situacaoDaTarefa,
-  transicaoPermitida,
-  type AtividadePlano,
-  type PredecessoraTarefa,
+    transicaoPermitida,
+    type PredecessoraTarefa,
 } from '../lib/canteiro-kanban.ts';
 import { ETAPAS_CICLO, EQUIPAMENTOS_VERTICAIS, conflitoAgenda, resumirCiclo, totalConcreto, type EtapaCiclo } from '../lib/canteiro-vertical.ts';
 import {
@@ -2244,45 +2242,6 @@ export function rotasEngenharia(banco: Banco) {
       ...esquemaDadosOs,
     });
 
-    /**
-     * Predecessoras de cada tarefa da EAP, pelo planejamento (a atividade da tarefa e a cadeia de predecessoras dela),
-     * com a situação da OS de cada predecessora. Chave: id do nó da EAP.
-     */
-    async function predecessorasPorTarefa(c: Cliente, obraId: string): Promise<Map<string, PredecessoraTarefa[]>> {
-      const ativs = (await c.query('SELECT id, numero, descricao, eap_no_id, predecessora_id FROM obra_atividades WHERE obra_id = $1', [obraId])).rows;
-      const atividades = new Map<string, AtividadePlano>(
-        ativs.map((a) => [a.id as string, { id: a.id as string, numero: Number(a.numero), descricao: a.descricao as string, eapNoId: (a.eap_no_id as string | null) ?? null, predecessoraId: (a.predecessora_id as string | null) ?? null }]),
-      );
-      const situacoes = new Map<string, { naCentral: boolean; os: { numero: number; status: string } | null }>();
-      const centrais = await c.query(
-        `SELECT cs.eap_no_id,
-                (SELECT json_build_object('numero', o.numero, 'status', o.status) FROM canteiro_frentes f JOIN canteiro_os o ON o.frente_id = f.id
-                  WHERE f.eap_no_id = cs.eap_no_id AND f.central = cs.tipo AND o.status <> 'cancelada' ORDER BY o.criado_em DESC LIMIT 1) AS os
-           FROM canteiro_servicos cs WHERE cs.obra_id = $1 ORDER BY (cs.tipo = 'obra')`,
-        [obraId],
-      );
-      for (const x of centrais.rows) situacoes.set(x.eap_no_id as string, { naCentral: true, os: x.os ? { numero: Number(x.os.numero), status: x.os.status as string } : null });
-      const mapa = new Map<string, PredecessoraTarefa[]>();
-      for (const a of atividades.values()) {
-        if (!a.eapNoId) continue;
-        const lista = mapa.get(a.eapNoId) ?? [];
-        cadeiaDePredecessoras(a.id, atividades).forEach((p, i) => {
-          if (lista.some((x) => x.atividade === p.numero)) return;
-          const s = p.eapNoId ? situacoes.get(p.eapNoId) : undefined;
-          lista.push({
-            atividade: p.numero,
-            descricao: p.descricao,
-            eapNoId: p.eapNoId,
-            nivel: i + 1,
-            situacao: situacaoDaTarefa(!!s?.naCentral, s?.os ?? null),
-            codigoOs: s?.os ? codigoOs(s.os.numero) : null,
-          });
-        });
-        mapa.set(a.eapNoId, lista);
-      }
-      return mapa;
-    }
-
     /** Kanban da central: colunas com as frentes na ordem do planejamento. Cada frente mostra a OS mais recente. */
     app.get<{ Params: { id: string; tipo: string } }>('/obras/:id/canteiro/centrais/:tipo/kanban', async (req) => {
       const obra = await obraDaEmpresa(banco, empresaDo(req), req.params.id);
@@ -2292,7 +2251,7 @@ export function rotasEngenharia(banco: Banco) {
       const r = await banco.query(
         `SELECT f.id, f.eap_no_id, f.prioridade, f.ordem, n.codigo, n.descricao,
                 (SELECT json_build_object('id', o.id, 'numero', o.numero, 'status', o.status, 'equipe', o.equipe, 'quantidade', o.quantidade, 'unidade', o.unidade,
-                                          'prazo', to_char(o.prazo, 'YYYY-MM-DD'), 'contratoItemId', o.contrato_item_id, 'medida', EXISTS (SELECT 1 FROM medicoes m WHERE m.id = o.medicao_id AND m.status <> 'cancelada'),
+                                          'prazo', to_char(o.prazo, 'YYYY-MM-DD'), 'contratoItemId', o.contrato_item_id, 'problema', o.problema, 'conclusaoInformada', o.conclusao_informada_em IS NOT NULL, 'visualizada', o.visualizada_em IS NOT NULL, 'medida', EXISTS (SELECT 1 FROM medicoes m WHERE m.id = o.medicao_id AND m.status <> 'cancelada'),
                                           'contratoNumero', (SELECT k.numero FROM contratos_itens ci JOIN contratos k ON k.id = ci.contrato_id WHERE ci.id = o.contrato_item_id))
                    FROM canteiro_os o WHERE o.frente_id = f.id ORDER BY o.criado_em DESC LIMIT 1) AS os,
                 -- Sugestões para a OS: quantidade do orçamento (só com uma unidade) e a equipe do serviço.
@@ -2328,6 +2287,9 @@ export function rotasEngenharia(banco: Banco) {
               contratoItemId: (f.os.contratoItemId as string | null) ?? null,
               contratoNumero: f.os.contratoNumero === null ? null : Number(f.os.contratoNumero),
               aMedir: !!f.os.contratoItemId && f.os.status === 'concluida' && !f.os.medida,
+              problema: (f.os.problema as string | null) ?? null,
+              conclusaoInformada: !!f.os.conclusaoInformada,
+              visualizada: !!f.os.visualizada,
             }
           : null,
         predecessoras: predecessoras.get(f.eap_no_id as string) ?? [],
@@ -2436,7 +2398,7 @@ export function rotasEngenharia(banco: Banco) {
         if (terceiro) await c.query('UPDATE canteiro_os SET justificativa_excesso = $2 WHERE id = $1', [o.id, terceiro.excede ? d.justificativa!.trim() : null]);
         await c.query(
           `UPDATE canteiro_os SET status = coalesce($2, status), equipe = coalesce($3, equipe), unidade = coalesce($4, unidade),
-                  quantidade = CASE WHEN $5 THEN $6::numeric ELSE quantidade END, prazo = CASE WHEN $7 THEN $8::date ELSE prazo END, atualizado_em = now()
+                  quantidade = CASE WHEN $5 THEN $6::numeric ELSE quantidade END, prazo = CASE WHEN $7 THEN $8::date ELSE prazo END, problema = CASE WHEN $5 OR $7 THEN NULL ELSE problema END, atualizado_em = now()
             WHERE id = $1`,
           [o.id, d.status ?? null, d.equipe ?? null, d.unidade ?? null, d.quantidade !== undefined, d.quantidade ?? null, d.prazo !== undefined, d.prazo ?? null],
         );
@@ -2604,7 +2566,7 @@ export function rotasEngenharia(banco: Banco) {
     async function osDaObra(c: Cliente, obraId: string) {
       const r = await c.query(
         `SELECT o.id, o.numero, o.status, o.equipe, o.quantidade, o.unidade, to_char(o.prazo, 'YYYY-MM-DD') AS prazo, to_char(o.criado_em AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS emissao,
-                o.contrato_item_id, (SELECT m.id FROM medicoes m WHERE m.id = o.medicao_id AND m.status <> 'cancelada') AS medicao_id, o.justificativa_excesso, f.central, f.eap_no_id, f.prioridade, n.codigo, n.descricao, k.numero AS contrato_numero, k.id AS contrato_id
+                o.contrato_item_id, o.problema, o.conclusao_informada_em, o.visualizada_em, (SELECT m.id FROM medicoes m WHERE m.id = o.medicao_id AND m.status <> 'cancelada') AS medicao_id, o.justificativa_excesso, f.central, f.eap_no_id, f.prioridade, n.codigo, n.descricao, k.numero AS contrato_numero, k.id AS contrato_id
            FROM canteiro_os o JOIN canteiro_frentes f ON f.id = o.frente_id JOIN eap_nos n ON n.id = f.eap_no_id
            LEFT JOIN contratos_itens ci ON ci.id = o.contrato_item_id LEFT JOIN contratos k ON k.id = ci.contrato_id
           WHERE o.obra_id = $1 ORDER BY o.numero`,
@@ -2619,6 +2581,8 @@ export function rotasEngenharia(banco: Banco) {
         quantidade: o.quantidade === null ? null : Number(o.quantidade), unidade: (o.unidade as string) ?? '', emissao: o.emissao as string, prazo: (o.prazo as string | null) ?? null,
         atrasada: osAtrasada({ status: o.status, prazo: o.prazo ?? null }, dia), aMedir: !!o.contrato_item_id && o.status === 'concluida' && !o.medicao_id,
         justificativa: (o.justificativa_excesso as string | null) ?? null,
+        problema: (o.problema as string | null) ?? null, conclusaoInformada: !!o.conclusao_informada_em, visualizada: !!o.visualizada_em,
+        medida: !!o.medicao_id,
       }));
     }
 
@@ -2663,6 +2627,37 @@ export function rotasEngenharia(banco: Banco) {
       const dados = { tarefas, os, ciclo: ciclo.map((x) => ({ ...x, ordem: Number(x.ordem) })), agenda, vertical, hoje: hoje() };
       return { dados, avisos: analisarCanteiro(dados) };
     }
+
+    /** Panorama do canteiro de todas as obras, para o painel do gestor. */
+    app.get('/canteiro/panorama', async (req) => {
+      const empresaId = empresaDo(req);
+      const r = await banco.query('SELECT recursos_contratados FROM empresas WHERE id = $1', [empresaId]);
+      if (!recursosEfetivos(r.rows[0]?.recursos_contratados).includes('centrais')) return { os: [], avisos: [], planejadas: 0 };
+      const obras = (
+        await banco.query('SELECT * FROM obras o WHERE empresa_id = $1 AND EXISTS (SELECT 1 FROM canteiro_servicos s WHERE s.obra_id = o.id) ORDER BY codigo LIMIT 60', [empresaId])
+      ).rows;
+      const planejadas = (
+        await banco.query(
+          `SELECT count(*)::int AS n FROM canteiro_servicos s JOIN obras b ON b.id = s.obra_id AND b.empresa_id = $1
+            WHERE NOT EXISTS (SELECT 1 FROM canteiro_frentes f JOIN canteiro_os o ON o.frente_id = f.id WHERE f.eap_no_id = s.eap_no_id AND f.central = s.tipo AND o.status <> 'cancelada')`,
+          [empresaId],
+        )
+      ).rows[0].n as number;
+      const os: Record<string, unknown>[] = [];
+      const avisos: Record<string, unknown>[] = [];
+      const limite = somarDias(hoje(), -120);
+      for (const obra of obras) {
+        const rotulo = { obraId: obra.id as string, obra: `${obra.codigo} · ${obra.nome}` };
+        for (const o of await osDaObra(banco, obra.id)) {
+          if (o.status === 'cancelada' || (o.status === 'concluida' && !o.aMedir && o.emissao < limite)) continue;
+          os.push({ ...o, ...rotulo });
+        }
+        for (const a of (await fluxoDaObra(banco, obra)).avisos) avisos.push({ ...a, ...rotulo });
+      }
+      const peso = { perigo: 0, aviso: 1, info: 2 };
+      avisos.sort((a, b) => peso[a.gravidade as keyof typeof peso] - peso[b.gravidade as keyof typeof peso]);
+      return { os, avisos: avisos.slice(0, 30), planejadas };
+    });
 
     app.get<{ Params: { id: string } }>('/obras/:id/canteiro/analise', async (req) => {
       const obra = await obraDaEmpresa(banco, empresaDo(req), req.params.id);

@@ -32,6 +32,7 @@ import { rotasPainelEngenheiro } from './rotas/painel-engenheiro.ts';
 import { rotasAcompanhamento } from './rotas/acompanhamento.ts';
 import { rotasLaudos } from './rotas/laudos.ts';
 import { rotasMural } from './rotas/mural.ts';
+import { rotasTerceiro } from './rotas/terceiro.ts';
 import { rotasInteresse } from './rotas/interesse.ts';
 import { rotasAceite } from './rotas/aceite.ts';
 import { rotasAssinaturaVisita } from './rotas/assinatura-visita.ts';
@@ -164,6 +165,7 @@ export async function criarApp(banco: Banco, opcoes: { log?: boolean; documentar
   await app.register(rotasAcompanhamento(banco), { prefix: '/api/eng' });
   await app.register(rotasLaudos(banco), { prefix: '/api' });
   await app.register(rotasMural(banco), { prefix: '/api/mural' });
+  await app.register(rotasTerceiro(banco), { prefix: '/api/terceiro' });
   await app.register(rotasInteresse(banco), { prefix: '/api/interesse' });
   await app.register(rotasAceite(banco), { prefix: '/api/aceite' });
   await app.register(rotasAssinaturaVisita(banco), { prefix: '/api/assinatura' });

@@ -51,10 +51,19 @@ const MSG_ACUMULO ='Só dá para acumular dois perfis diferentes entre Comprador
 
 function normalizarModulos(perfil: Perfil, modulos: string[] | null | undefined) {
   if (modulos === undefined) return undefined;
-  if (modulos === null || perfil === 'dono') return null;
+  if (modulos === null || perfil === 'dono' || perfil === 'terceirizado') return null;
   const padrao = [...MODULOS_PADRAO[perfil]].sort().join(',');
   const lista = [...new Set(modulos)].sort();
   return lista.join(',') === padrao ? null : lista;
+}
+
+/** Contratos que o terceirizado acompanha (substitui a lista). Só contratos da própria empresa. */
+async function gravarContratos(c: Cliente, empresaId: string, usuarioId: string, ids: string[]) {
+  const unicos = [...new Set(ids)];
+  const ok = (await c.query('SELECT count(*)::int AS n FROM contratos WHERE id = ANY($1::uuid[]) AND empresa_id = $2', [unicos, empresaId])).rows[0].n;
+  if (ok !== unicos.length) throw new ErroHttp(400, 'Escolha só contratos desta empresa.');
+  await c.query('DELETE FROM usuarios_contratos WHERE usuario_id = $1', [usuarioId]);
+  for (const id of unicos) await c.query('INSERT INTO usuarios_contratos (usuario_id, contrato_id) VALUES ($1, $2)', [usuarioId, id]);
 }
 
 export function rotasUsuarios(banco: Banco) {
@@ -63,11 +72,29 @@ export function rotasUsuarios(banco: Banco) {
       if (!req.usuario!.administrador && !['dono', 'gestor'].includes(req.usuario!.perfil)) throw semPermissao();
       const r = await banco.query(
         `SELECT * FROM usuarios WHERE empresa_id = $1 AND excluido_em IS NULL
-          ORDER BY ativo DESC, array_position(ARRAY['dono','gestor','orcamentista','engenheiro_obra','mestre_obra','comprador','financeiro','administrativo','vendedor','almoxarife','operador_usina','laboratorista','motorista']::perfil[], perfil), nome`,
+          ORDER BY ativo DESC, array_position(ARRAY['dono','gestor','orcamentista','engenheiro_obra','mestre_obra','comprador','financeiro','administrativo','vendedor','almoxarife','terceirizado','operador_usina','laboratorista','motorista']::perfil[], perfil), nome`,
         [empresaDo(req)],
       );
       const contratados = (await banco.query('SELECT modulos_contratados FROM empresas WHERE id = $1', [empresaDo(req)])).rows[0]?.modulos_contratados;
       return { usuarios: r.rows.map((u) => usuarioPublico(u, contratados)), padrao: MODULOS_PADRAO };
+    });
+
+    /** Contratos vigentes para ligar a um terceirizado, e os já ligados a cada usuário. */
+    app.get('/contratos', { preHandler: exigir(banco, ...PERFIS_EMPRESA) }, async (req) => {
+      exigirAdministrador(req);
+      const empresaId = empresaDo(req);
+      const contratos = await banco.query(
+        `SELECT k.id, k.numero, k.objeto, f.razao_social AS fornecedor, o.codigo AS obra
+           FROM contratos k JOIN fornecedores f ON f.id = k.fornecedor_id LEFT JOIN obras o ON o.id = k.obra_id
+          WHERE k.empresa_id = $1 AND (k.status = 'vigente' OR EXISTS (SELECT 1 FROM usuarios_contratos uc WHERE uc.contrato_id = k.id))
+          ORDER BY f.razao_social, k.numero`,
+        [empresaId],
+      );
+      const ligados = await banco.query('SELECT uc.usuario_id, uc.contrato_id FROM usuarios_contratos uc JOIN usuarios u ON u.id = uc.usuario_id WHERE u.empresa_id = $1', [empresaId]);
+      return {
+        contratos: contratos.rows.map((k) => ({ id: k.id as string, numero: Number(k.numero), objeto: k.objeto as string, fornecedor: k.fornecedor as string, obra: (k.obra as string | null) ?? null })),
+        usuarios: ligados.rows.map((l) => ({ usuarioId: l.usuario_id as string, contratoId: l.contrato_id as string })),
+      };
     });
 
     app.post('/', { preHandler: exigir(banco, ...PERFIS_EMPRESA), schema: { body: esquemaNovoUsuario } }, async (req, reply) => {
@@ -86,9 +113,10 @@ export function rotasUsuarios(banco: Banco) {
           await c.query(
             `INSERT INTO usuarios (empresa_id, nome, email, senha_hash, perfil, telefone_whatsapp, administrador, modulos, senha_provisoria, perfil_secundario, somente_leitura)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, $9, $10) RETURNING *`,
-            [empresaId, d.nome, d.email, hash, d.perfil, d.telefoneWhatsapp, d.perfil === 'dono' || (d.administrador && !d.somenteLeitura), normalizarModulos(d.perfil, d.modulos) ?? null, d.perfilSecundario ?? null, d.somenteLeitura],
+            [empresaId, d.nome, d.email, hash, d.perfil, d.telefoneWhatsapp, d.perfil === 'dono' || (d.administrador && !d.somenteLeitura && d.perfil !== 'terceirizado'), normalizarModulos(d.perfil, d.modulos) ?? null, d.perfilSecundario ?? null, d.somenteLeitura],
           )
         ).rows[0];
+        if (d.perfil === 'terceirizado') await gravarContratos(c, empresaId, u.id, d.contratoIds ?? []);
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'criar', entidade: 'usuarios', entidadeId: u.id, depois: u });
         return u;
       });
@@ -135,7 +163,7 @@ export function rotasUsuarios(banco: Banco) {
         const leitor = d.somenteLeitura ?? !!antes.somente_leitura;
         if (leitor && perfilFinal === 'dono') throw new ErroHttp(400, MSG_DONO_LEITOR);
         // Leitor não administra: sai da administração ao virar leitor.
-        const administrador = perfilFinal === 'dono' ? true : leitor ? false : d.administrador;
+        const administrador = perfilFinal === 'dono' ? true : leitor || perfilFinal === 'terceirizado' ? false : d.administrador;
         const hash = d.senha ? await gerarHashSenha(d.senha) : null;
         const depois = (
           await c.query(
@@ -157,6 +185,8 @@ export function rotasUsuarios(banco: Banco) {
               administrador ?? null, modulos !== undefined, modulos ?? null, !!hash && antes.id !== eu.id, secundario, leitor],
           )
         ).rows[0];
+        if (perfilFinal !== 'terceirizado') await c.query('DELETE FROM usuarios_contratos WHERE usuario_id = $1', [antes.id]);
+        else if (d.contratoIds) await gravarContratos(c, empresaId, antes.id, d.contratoIds);
         // Senha redefinida: os tokens de sessão do usuário deixam de valer (sessao_versao) e as conexões de assistentes são encerradas (P20).
         if (hash) await revogarConexoes(c, antes.id);
         await auditar(c, { empresaId, usuarioId: eu.id, acao: 'alterar', entidade: 'usuarios', entidadeId: antes.id, antes, depois });

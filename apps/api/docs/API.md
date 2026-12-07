@@ -14,11 +14,11 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 464 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 470 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
-153 rotas.
+154 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -85,6 +85,7 @@ Total: 464 rotas, 12 públicas, 4 do legado da concreteira.
 | `PUT /api/eng/obras/{id}/canteiro/destinos` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `destinos`* |
 | `POST /api/eng/obras/{id}/canteiro/destinos/sugerir-ia` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
 | `GET /api/eng/obras/{id}/canteiro/relatorio-os` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
+| `GET /api/eng/canteiro/panorama` |  | Dono, Gestor, Orçamentista |  |  |
 | `GET /api/eng/obras/{id}/canteiro/analise` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `POST /api/eng/obras/{id}/canteiro/analise/ia` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
 | `GET /api/eng/obras/{id}/canteiro` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
@@ -486,13 +487,14 @@ Total: 464 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Configurações
 
-4 rotas.
+5 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
 | `GET /api/usuarios` |  | Dono, Gestor |  |  |
-| `POST /api/usuarios` |  | Dono, Gestor |  | `nome`*, `email`*, `perfil`*, `perfilSecundario`, `senha`*, `telefoneWhatsapp`, `administrador`, `somenteLeitura`, `modulos` |
-| `PATCH /api/usuarios/{id}` |  | Dono, Gestor |  | `nome`, `perfil`, `perfilSecundario`, `ativo`, `telefoneWhatsapp`, `senha`, `administrador`, `somenteLeitura`, `modulos` |
+| `POST /api/usuarios` |  | Dono, Gestor |  | `nome`*, `email`*, `perfil`*, `contratoIds`, `perfilSecundario`, `senha`*, `telefoneWhatsapp`, `administrador`, `somenteLeitura`, `modulos` |
+| `GET /api/usuarios/contratos` |  | Dono, Gestor |  |  |
+| `PATCH /api/usuarios/{id}` |  | Dono, Gestor |  | `nome`, `perfil`, `contratoIds`, `perfilSecundario`, `ativo`, `telefoneWhatsapp`, `senha`, `administrador`, `somenteLeitura`, `modulos` |
 | `GET /api/rel/configuracoes` |  | Dono, Gestor |  |  |
 
 ## Autenticação
@@ -549,6 +551,17 @@ Total: 464 rotas, 12 públicas, 4 do legado da concreteira.
 | `DELETE /api/mural/avisos/{id}` |  | Dono, Gestor |  |  |
 | `PUT /api/mural/config` |  | Dono |  | `aniversariantes`*, `ranking`*, `rankings`*, `posicoes`* |
 | `GET /api/mural/relatorio` |  | Todos | `de`, `ate` |  |
+
+## Terceirizado
+
+4 rotas.
+
+| Rota | O que faz | Acesso | Consulta | Corpo |
+|---|---|---|---|---|
+| `GET /api/terceiro/os` |  | Terceirizado |  |  |
+| `POST /api/terceiro/os/{id}/iniciar` |  | Terceirizado |  |  |
+| `POST /api/terceiro/os/{id}/problema` |  | Terceirizado |  | `texto`* |
+| `POST /api/terceiro/os/{id}/concluir` |  | Terceirizado |  | `observacao` |
 
 ## Links públicos
 

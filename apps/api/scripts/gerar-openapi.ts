@@ -139,6 +139,7 @@ const ROTULO_FORA_DE_MODULO: [RegExp, string][] = [
   [/^\/api\/empresa/, 'Empresa'],
   [/^\/api\/admin/, 'Administração do sistema'],
   [/^\/api\/mural/, 'Mural de avisos'],
+  [/^\/api\/terceiro/, 'Terceirizado'],
   [/^\/api\/(interesse|aceite|assinatura)/, 'Links públicos'],
   [/^\/api\/saude/, 'Sistema'],
 ];
@@ -298,7 +299,8 @@ function paraMarkdown(e: Especificacao, grupos: string[], cobertura: Record<stri
     `Total: ${cobertura.rotas} rotas, ${cobertura.publicas} públicas, ${cobertura.legado} do legado da concreteira.`,
     '',
   ];
-  const todos = PERFIS_DOCUMENTADOS.filter((p) => p !== 'admin_sistema');
+  // O terceirizado só entra na área dele: não conta para "todos".
+  const todos = PERFIS_DOCUMENTADOS.filter((p) => p !== 'admin_sistema' && p !== 'terceirizado');
   const acesso = (op: Operacao) => {
     const a = op['x-acesso'] as { publica: boolean; perfis: Perfil[]; servidorMcp?: boolean };
     if (a.publica) return 'Pública';
