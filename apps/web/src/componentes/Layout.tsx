@@ -98,6 +98,7 @@ export const MODULOS: Modulo[] = [
       { rotulo: 'Diário de obra (RDO)', para: '/eng/rdo', secao: 'Campo' },
       { rotulo: 'Visitas de acompanhamento', para: '/eng/visitas', secao: 'Campo' },
       { rotulo: 'Acompanhamento de obra', para: '/eng/acompanhamento', secao: 'Campo' },
+      { rotulo: 'Relatórios', para: '/eng/campo-relatorios', secao: 'Campo' },
       { rotulo: 'Insumos', para: '/eng/insumos', secao: 'Cadastros' },
       { rotulo: 'Grupos de insumos', para: '/eng/grupos-insumos', secao: 'Cadastros' },
       { rotulo: 'Serviços', para: '/eng/servicos', secao: 'Cadastros' },

@@ -1,12 +1,13 @@
-// Canteiro de obra: quatro centrais por obra (argamassa, carpintaria, armação e almoxarifado).
+// Canteiro de obra: o quadro Obra (serviços de campo) e quatro centrais (argamassa, carpintaria, armação e almoxarifado).
 // Cada boletim é um período (início a fim). Para cada serviço da central, o PREVISTO é o avanço planejado no período
 // (das atividades do planejamento, distribuído linearmente nos dias) e o REALIZADO é o avanço medido no período
 // (das medições físicas do acompanhamento). Funções puras. Datas em ISO (AAAA-MM-DD).
 import { diasEntre, percentuaisEm, somarDias, type Medicao } from './acompanhamento.ts';
 
-export const CENTRAIS = ['argamassa', 'carpintaria', 'armacao', 'almoxarifado'] as const;
+export const CENTRAIS = ['obra', 'argamassa', 'carpintaria', 'armacao', 'almoxarifado'] as const;
 export type TipoCentral = (typeof CENTRAIS)[number];
 export const NOMES_CENTRAL: Record<TipoCentral, string> = {
+  obra: 'Obra',
   argamassa: 'Central de argamassa',
   carpintaria: 'Central de carpintaria',
   armacao: 'Central de armação',

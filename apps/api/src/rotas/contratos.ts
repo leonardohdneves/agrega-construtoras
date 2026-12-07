@@ -10,6 +10,7 @@ import { lerQuery, opcaoQuery } from '../lib/consulta.ts';
 import { hojeBrasil } from '../lib/frota.ts';
 import { somarDias, somarMeses } from '../lib/financeiro.ts';
 import { dispensaAprovacao, lerRegras, podeAprovar, proximoNumero, textoRegras } from '../lib/aprovacao.ts';
+import { codigoOs } from '../lib/canteiro-kanban.ts';
 import { caminhoDaRota, empresaDo, exigir } from '../sessao.ts';
 import { ErroIa, iaDisponivel } from '../lib/ia-nota.ts';
 import { lerNotaServicoComIa } from '../lib/ia-autorizacao.ts';
@@ -413,8 +414,20 @@ async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuari
   };
 }
 
+async function ligarOsNaMedicao(c: Cliente, contratoId: string, medicaoId: string, osIds: string[]) {
+  const r = await c.query(
+    `UPDATE canteiro_os o SET medicao_id = $2 FROM contratos_itens ci
+      WHERE ci.id = o.contrato_item_id AND ci.contrato_id = $1 AND o.id = ANY($3::uuid[]) AND o.status = 'concluida'
+        AND NOT EXISTS (SELECT 1 FROM medicoes m WHERE m.id = o.medicao_id AND m.status <> 'cancelada')`,
+    [contratoId, medicaoId, osIds],
+  );
+  if (r.rowCount !== new Set(osIds).size) throw new ErroHttp(409, 'Alguma OS escolhida não está concluída, é de outro contrato ou já foi medida.');
+}
+
 const esquemaMedicao = z.object({
   contratoId: z.string().regex(UUID, 'Escolha o contrato.'),
+  // OS de campo concluídas que esta medição está pagando.
+  osIds: z.array(z.string().regex(UUID)).max(500).optional(),
   periodoInicio: dataObr('Informe o início do período medido.'),
   periodoFim: dataObr('Informe o fim do período medido.'),
   data: dataOpc,
@@ -842,6 +855,21 @@ export function rotasContratos(banco: Banco) {
 
     app.get<{ Params: { id: string } }>('/medicoes/:id', async (req) => ({ medicao: await detalharMedicao(banco, empresaDo(req), req.params.id, usuarioDe(req)) }));
 
+    /** OS de campo concluídas do contrato que ainda não entraram em medição. */
+    app.get<{ Params: { id: string } }>('/contratos/:id/os-a-medir', async (req) => {
+      const k = await carregarContrato(banco, empresaDo(req), req.params.id);
+      const r = await banco.query(
+        `SELECT o.id, o.numero, o.quantidade, o.unidade, o.contrato_item_id, n.codigo, n.descricao
+           FROM canteiro_os o JOIN contratos_itens ci ON ci.id = o.contrato_item_id JOIN canteiro_frentes f ON f.id = o.frente_id JOIN eap_nos n ON n.id = f.eap_no_id
+          WHERE ci.contrato_id = $1 AND o.status = 'concluida' AND NOT EXISTS (SELECT 1 FROM medicoes m WHERE m.id = o.medicao_id AND m.status <> 'cancelada')
+          ORDER BY o.numero`,
+        [k.id],
+      );
+      return {
+        os: r.rows.map((o) => ({ id: o.id as string, codigo: codigoOs(Number(o.numero)), contratoItemId: o.contrato_item_id as string, quantidade: Number(o.quantidade ?? 0), unidade: o.unidade as string, servico: `${o.codigo} ${o.descricao}` })),
+      };
+    });
+
     app.post('/medicoes', { schema: { body: esquemaMedicao } }, async (req, reply) => {
       const d = esquemaMedicao.parse(req.body);
       const empresaId = empresaDo(req);
@@ -858,6 +886,7 @@ export function rotasContratos(banco: Banco) {
           )
         ).rows[0];
         const v = await gravarMedicao(c, empresaId, m.id, k, d);
+        if (d.osIds?.length) await ligarOsNaMedicao(c, k.id as string, m.id, d.osIds);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'criar', entidade: 'medicoes', entidadeId: m.id, depois: { numero, contrato: k.numero, valor: v / 100 } });
         return m.id as string;
       });

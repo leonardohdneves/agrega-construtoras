@@ -1,4 +1,4 @@
-// Engenharia · Canteiro de obra: fluxograma com as quatro centrais (argamassa, carpintaria, armação e almoxarifado).
+// Engenharia · Canteiro de obra: fluxograma com o quadro Obra e as quatro centrais (argamassa, carpintaria, armação e almoxarifado).
 // A engenharia associa os serviços da EAP a cada central, define a periodicidade e gera os boletins de produção
 // (previsto pelo planejamento x realizado pelas medições físicas). O mestre de obra acompanha em consulta.
 import { Fragment, useEffect, useState, type FormEvent } from 'react';
@@ -19,7 +19,7 @@ type CentralResumo = {
   ultimoBoletim: { numero: number; inicio: string; fim: string } | null;
   proximoPeriodo: Periodo;
 };
-type Folha = { eapNoId: string; codigo: string; descricao: string; central: string | null; grupos: { eapNoId: string; codigo: string; descricao: string }[] };
+type Folha = { eapNoId: string; codigo: string; descricao: string; central: string | null; naObra: boolean; grupos: { eapNoId: string; codigo: string; descricao: string }[] };
 type CanteiroObra = { obra: { id: string; codigo: string; nome: string; inicio: string | null; tipoCanteiro?: 'horizontal' | 'vertical' }; centrais: CentralResumo[]; folhas: Folha[] };
 type BoletimResumo = { id: string; tipo: string; numero: number; inicio: string; fim: string; criadoEm: string };
 type CentralDetalhe = { tipo: string; nome: string; periodicidadeDias: number; servicos: Folha[]; boletins: BoletimResumo[] };
@@ -63,7 +63,7 @@ export function EngCanteiroObras() {
       <div className="cabecalho">
         <div className="titulo">
           <h1>Canteiro de obra</h1>
-          <span className="muted">Centrais de argamassa, carpintaria e armação, e o almoxarifado de cada obra.</span>
+          <span className="muted">Serviços de campo (Obra), centrais de argamassa, carpintaria e armação, e o almoxarifado de cada obra.</span>
         </div>
       </div>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
@@ -276,10 +276,11 @@ export function EngCanteiroCentral() {
               Periodicidade do boletim (dias)
               <input type="number" min={1} max={90} value={periodicidade} onChange={(e) => setPeriodicidade(e.target.value)} required />
             </label>
-            <p className="muted">Marque os serviços da EAP que esta central atende. Um serviço marcado aqui sai da central em que estava.</p>
+            <p className="muted">{tipo === 'obra' ? 'Marque os serviços da EAP executados em campo. Eles podem continuar também numa central de preparo.' : 'Marque os serviços da EAP que esta central atende. Um serviço marcado aqui sai da central em que estava.'}</p>
             <div className="canteiro-servicos">
               {comGrupos(canteiro.folhas).map(({ folha: f, abre }) => {
-                const outra = f.central && f.central !== tipo ? f.central : null;
+                // Na Obra o serviço pode continuar na central; entre centrais, ele muda de lugar.
+                const outra = tipo !== 'obra' && f.central && f.central !== tipo ? f.central : null;
                 return (
                   <Fragment key={f.eapNoId}>
                     {abre.map((g) => <TituloGrupo key={g.eapNoId} g={g} />)}
@@ -461,7 +462,8 @@ export function EngCanteiroBoletimImprimir() {
 // a cor é a prioridade, a posição é a ordem do fluxo, e a coluna segue o status da OS da frente.
 type PredecessoraCard = { atividade: number; descricao: string; nivel: number; situacao: string; codigoOs: string | null };
 const NOMES_SITUACAO_TAREFA: Record<string, string> = { sem_central: 'fora das centrais', planejada: 'sem OS', liberada: 'liberada', em_execucao: 'em execução', concluida: 'concluída' };
-type OsCard = { id: string; numero: number; codigo: string; status: string; equipe: string; quantidade: number | null; unidade: string; prazo: string | null; atrasada: boolean };
+type OsCard = { id: string; numero: number; codigo: string; status: string; equipe: string; quantidade: number | null; unidade: string; prazo: string | null; atrasada: boolean; contratoItemId: string | null; contratoNumero: number | null; aMedir: boolean };
+type ContratoOs = { contratoItemId: string; contratoNumero: number; fornecedor: string; descricao: string; unidade: string; contratado: number; emOs: number; medido: number; saldo: number };
 type FrenteCard = {
   id: string; eapNoId: string; codigo: string; descricao: string; prioridade: 'alta' | 'media' | 'baixa'; ordem: number; coluna: string; os: OsCard | null;
   /** Predecessoras do planejamento (a mais próxima primeiro), com a situação da OS de cada uma. */
@@ -469,13 +471,14 @@ type FrenteCard = {
   /** Sugestão para a OS: equipe do serviço e quantidade do orçamento. */
   sugestao: { equipe: string; quantidade: number | null; unidade: string };
 };
-type FormOsDados = { frenteId: string; osId?: string; equipe: string; quantidade: string; unidade: string; prazo: string };
+type FormOsDados = { frenteId: string; osId?: string; terceiro: boolean; contratoItemId: string; justificativa: string; equipe: string; quantidade: string; unidade: string; prazo: string };
 const quantidadeTexto = (n: number | null) => (n === null ? '' : n.toLocaleString('pt-BR', { maximumFractionDigits: 4 }));
 /** "1.234,5" ou "1234.5" viram número; vazio vira null. */
 function lerQuantidade(texto: string): number | null | undefined {
   const t = texto.trim();
   if (!t) return null;
-  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
+  // Em pt-BR o ponto separa milhar: "1.800" é mil e oitocentos.
+  const n = Number(t.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t);
   return Number.isFinite(n) && n > 0 ? n : undefined;
 }
 const detalhesOs = (os: OsCard) =>
@@ -488,7 +491,9 @@ const NOMES_PRIORIDADE: Record<FrenteCard['prioridade'], string> = { alta: 'Alta
 const NOMES_STATUS_OS: Record<string, string> = { liberada: 'Liberada', em_execucao: 'Em execução', concluida: 'Concluída', cancelada: 'Cancelada' };
 
 function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; centrais: CentralResumo[]; podeEditar: boolean }) {
-  const [tipo, setTipo] = useState(() => centrais.find((c) => c.servicos > 0)?.tipo ?? centrais[0]?.tipo ?? 'argamassa');
+  const [tipo, setTipo] = useState(() => centrais.find((c) => c.servicos > 0)?.tipo ?? centrais[0]?.tipo ?? 'obra');
+  const [executor, setExecutor] = useState('');
+  const [contratos, setContratos] = useState<ContratoOs[]>([]);
   const [quadro, setQuadro] = useState<Kanban | null>(null);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -497,10 +502,12 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
 
   /** Abre o formulário da OS no card: nova (com a sugestão) ou editando a OS aberta. */
   function abrirFormOs(f: FrenteCard, os?: OsCard) {
+    setContratos([]);
+    api<{ contratos: ContratoOs[] }>(`${base}/frentes/${f.id}/contratos`).then((r) => setContratos(r.contratos)).catch((e) => setErro((e as Error).message));
     setFormOs(
       os
-        ? { frenteId: f.id, osId: os.id, equipe: os.equipe, quantidade: quantidadeTexto(os.quantidade), unidade: os.unidade, prazo: os.prazo ?? '' }
-        : { frenteId: f.id, equipe: f.sugestao.equipe, quantidade: quantidadeTexto(f.sugestao.quantidade), unidade: f.sugestao.unidade, prazo: '' },
+        ? { frenteId: f.id, osId: os.id, terceiro: !!os.contratoItemId, contratoItemId: os.contratoItemId ?? '', justificativa: '', equipe: os.equipe, quantidade: quantidadeTexto(os.quantidade), unidade: os.unidade, prazo: os.prazo ?? '' }
+        : { frenteId: f.id, terceiro: false, contratoItemId: '', justificativa: '', equipe: f.sugestao.equipe, quantidade: quantidadeTexto(f.sugestao.quantidade), unidade: f.sugestao.unidade, prazo: '' },
     );
   }
 
@@ -530,8 +537,12 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
     if (!formOs) return;
     const quantidade = lerQuantidade(formOs.quantidade);
     if (quantidade === undefined) return setErro('Informe a quantidade maior que zero, ou deixe em branco.');
-    const corpo = { equipe: formOs.equipe.trim(), quantidade, unidade: formOs.unidade.trim(), prazo: formOs.prazo || null };
     const editando = !!formOs.osId;
+    if (formOs.terceiro && !formOs.contratoItemId) return setErro('Escolha o contrato do terceirizado.');
+    // Na OS de terceirizado, o nome e a unidade vêm do contrato.
+    const corpo = formOs.terceiro
+      ? { quantidade, prazo: formOs.prazo || null, justificativa: formOs.justificativa, ...(editando ? {} : { contratoItemId: formOs.contratoItemId }) }
+      : { equipe: formOs.equipe.trim(), quantidade, unidade: formOs.unidade.trim(), prazo: formOs.prazo || null };
     const url = editando ? `${base}/os/${formOs.osId}` : `${base}/frentes/${formOs.frenteId}/os`;
     executar(async () => {
       await api(url, { metodo: editando ? 'PATCH' : 'POST', corpo });
@@ -581,12 +592,14 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
     executar(() => api(`${base}/kanban/ordem`, { metodo: 'PUT', corpo: { frentes: ids } }));
   }
 
+  const executores = [...new Set((quadro?.colunas ?? []).flatMap((col) => col.frentes).flatMap((f) => (f.os && f.os.status !== 'cancelada' && f.os.equipe ? [f.os.equipe] : [])))].sort();
+
   return (
     <div className="card" style={{ marginTop: 16 }}>
-      <h2 style={{ marginTop: 0 }}>Kanban das centrais</h2>
+      <h2 style={{ marginTop: 0 }}>Kanban do canteiro</h2>
       <div className="abas" role="tablist" aria-label="Centrais">
         {centrais.map((c) => (
-          <button key={c.tipo} type="button" role="tab" aria-selected={c.tipo === tipo} className={`aba ${c.tipo === tipo ? 'ativa' : ''}`} onClick={() => { setTipo(c.tipo); setFormOs(null); }}>
+          <button key={c.tipo} type="button" role="tab" aria-selected={c.tipo === tipo} className={`aba ${c.tipo === tipo ? 'ativa' : ''}`} onClick={() => { setTipo(c.tipo); setFormOs(null); setExecutor(''); }}>
             {c.nome}
           </button>
         ))}
@@ -597,8 +610,18 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
       ) : quadro.total === 0 ? (
         <p className="muted">Nenhum serviço nesta central. Associe os serviços da EAP na página da central.</p>
       ) : (
+        <>
+        {executores.length > 0 && (
+          <div className="campo" style={{ maxWidth: 320, marginBottom: 10 }}>
+            <label htmlFor="kb-exec">Executor</label>
+            <select id="kb-exec" value={executor} onChange={(e) => setExecutor(e.target.value)}>
+              <option value="">Todos</option>
+              {executores.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </div>
+        )}
         <div className="kanban">
-          {quadro.colunas.map((col) => (
+          {quadro.colunas.map((col) => ({ ...col, frentes: col.frentes.filter((f) => !executor || f.os?.equipe === executor) })).map((col) => (
             <section key={col.id} className="kanban-coluna" aria-label={col.nome}>
               <h3>{col.nome} <span className="muted">({col.frentes.length})</span></h3>
               {col.frentes.map((f, i) => (
@@ -612,6 +635,12 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
                   </div>
                   {f.os && f.os.status !== 'cancelada' && detalhesOs(f.os) && <div className="small">{detalhesOs(f.os)}</div>}
                   {f.os?.atrasada && <div className="small kanban-atrasada">Prazo vencido</div>}
+                  {f.os && f.os.status !== 'cancelada' && (
+                    <div className="small">
+                      {f.os.contratoNumero !== null && <span className="muted">Contrato {String(f.os.contratoNumero).padStart(4, '0')}{f.os.aMedir ? ' · a medir' : ''} · </span>}
+                      <Link to={`/eng/canteiro/${obraId}/os/${f.os.id}`}>Imprimir OS</Link>
+                    </div>
+                  )}
                   {f.predecessoras.length > 0 && (
                     <div className="small muted">
                       Predecessoras: {f.predecessoras.map((p) => `${p.atividade} ${p.descricao}${p.codigoOs ? ` (${p.codigoOs})` : ''} — ${NOMES_SITUACAO_TAREFA[p.situacao] ?? p.situacao}`).join(' · ')}
@@ -620,9 +649,39 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
                   {formOs?.frenteId === f.id && (
                     <form className="kanban-os-form" onSubmit={salvarOs} aria-label={formOs.osId ? 'Editar OS' : 'Gerar OS'}>
                       <label>
-                        Equipe
-                        <input value={formOs.equipe} maxLength={300} onChange={(e) => setFormOs({ ...formOs, equipe: e.target.value })} placeholder="Ex.: João, Pedro" />
+                        Executor
+                        <select value={formOs.terceiro ? 'terceiro' : 'propria'} disabled={!!formOs.osId} onChange={(e) => setFormOs({ ...formOs, terceiro: e.target.value === 'terceiro', contratoItemId: contratos[0]?.contratoItemId ?? '' })}>
+                          <option value="propria">Equipe própria</option>
+                          <option value="terceiro" disabled={!contratos.length && !formOs.terceiro}>Terceirizado{contratos.length ? '' : ' (sem contrato)'}</option>
+                        </select>
                       </label>
+                      {!contratos.length && !formOs.terceiro && (
+                        <div className="small muted">Sem contrato vigente para este serviço. <Link to="/sup/solicitacoes-servico/nova">Criar solicitação de serviço</Link></div>
+                      )}
+                      {formOs.terceiro ? (
+                        <>
+                          <label>
+                            Contrato
+                            <select value={formOs.contratoItemId} disabled={!!formOs.osId} onChange={(e) => setFormOs({ ...formOs, contratoItemId: e.target.value })}>
+                              {contratos.map((k) => <option key={k.contratoItemId} value={k.contratoItemId}>{String(k.contratoNumero).padStart(4, '0')} · {k.fornecedor} · {k.descricao}</option>)}
+                            </select>
+                          </label>
+                          {contratos.filter((k) => k.contratoItemId === formOs.contratoItemId).map((k) => (
+                            <div key={k.contratoItemId} className="small muted">
+                              Contratado {k.contratado.toLocaleString('pt-BR')} {k.unidade} · em OS {k.emOs.toLocaleString('pt-BR')} · medido {k.medido.toLocaleString('pt-BR')} · saldo {k.saldo.toLocaleString('pt-BR')}
+                            </div>
+                          ))}
+                          <label>
+                            Justificativa (só se passar do saldo)
+                            <input value={formOs.justificativa} maxLength={500} onChange={(e) => setFormOs({ ...formOs, justificativa: e.target.value })} />
+                          </label>
+                        </>
+                      ) : (
+                        <label>
+                          Equipe
+                          <input value={formOs.equipe} maxLength={300} onChange={(e) => setFormOs({ ...formOs, equipe: e.target.value })} placeholder="Ex.: João, Pedro" />
+                        </label>
+                      )}
                       <div style={{ display: 'flex', gap: 6 }}>
                         <label style={{ flex: 1 }}>
                           Quantidade
@@ -630,7 +689,11 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
                         </label>
                         <label style={{ width: 80 }}>
                           Unidade
-                          <SelectUnidade value={formOs.unidade} onChange={(valor) => setFormOs({ ...formOs, unidade: valor })} />
+                          {formOs.terceiro ? (
+                            <input value={contratos.find((k) => k.contratoItemId === formOs.contratoItemId)?.unidade ?? formOs.unidade} readOnly />
+                          ) : (
+                            <SelectUnidade value={formOs.unidade} onChange={(valor) => setFormOs({ ...formOs, unidade: valor })} />
+                          )}
                         </label>
                       </div>
                       <label>
@@ -683,6 +746,7 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
             </section>
           ))}
         </div>
+        </>
       )}
     </div>
   );

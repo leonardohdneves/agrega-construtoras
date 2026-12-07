@@ -9,7 +9,7 @@ import { CabecalhoDocumento } from '../componentes/Documento';
 type Os = { id: string; numero: number; codigo: string; status: string; equipe: string; quantidade: number | null; unidade: string; prazo: string | null; atrasada: boolean };
 type Predecessora = { atividade: number; descricao: string; nivel: number; situacao: string; codigoOs: string | null };
 type Frente = { id: string; central: string; centralNome: string; prioridade: 'alta' | 'media' | 'baixa'; os: Os[]; predecessoras: Predecessora[] };
-type No = { id: string; paiId: string | null; nivel: string; codigo: string; descricao: string; frente: Frente | null };
+type No = { id: string; paiId: string | null; nivel: string; codigo: string; descricao: string; frentes: Frente[] };
 type Resposta = { resumo: { planejadas: number; liberadas: number; emExecucao: number; concluidas: number; atrasadas: number }; nos: No[] };
 
 const NOMES_STATUS: Record<string, string> = { liberada: 'Liberada', em_execucao: 'Em execução', concluida: 'Concluída' };
@@ -40,7 +40,7 @@ export function EngCanteiroOsEap() {
   const [erro, setErro] = useState('');
   const [central, setCentral] = useState('todas');
   const [status, setStatus] = useState('todos');
-  const [aberto, setAberto] = useState<{ no: string; os: string | null } | null>(null);
+  const [aberto, setAberto] = useState<{ frente: string; os: string | null } | null>(null);
 
   useEffect(() => {
     setDados(null);
@@ -48,7 +48,7 @@ export function EngCanteiroOsEap() {
     api<Resposta>(`/eng/obras/${obraId}/canteiro/os-eap`).then(setDados).catch((e) => setErro((e as Error).message));
   }, [obraId]);
 
-  const centrais = useMemo(() => [...new Map((dados?.nos ?? []).filter((n) => n.frente).map((n) => [n.frente!.central, n.frente!.centralNome])).entries()], [dados]);
+  const centrais = useMemo(() => [...new Map((dados?.nos ?? []).flatMap((n) => n.frentes).map((f) => [f.central, f.centralNome] as const)).entries()], [dados]);
 
   /** Nós que aparecem: os que casam com o filtro e os pais deles (para a árvore não ficar quebrada). */
   const visiveis = useMemo(() => {
@@ -56,7 +56,7 @@ export function EngCanteiroOsEap() {
     if (!dados) return ids;
     const pais = new Map(dados.nos.map((n) => [n.id, n.paiId]));
     for (const n of dados.nos) {
-      if (!n.frente || !correspondeAoFiltro(n.frente, central, status)) continue;
+      if (!n.frentes.some((f) => correspondeAoFiltro(f, central, status))) continue;
       for (let atual: string | null = n.id; atual && !ids.has(atual); atual = pais.get(atual) ?? null) ids.add(atual);
     }
     return ids;
@@ -118,30 +118,29 @@ export function EngCanteiroOsEap() {
               </thead>
               <tbody>
                 {dados.nos.filter((n) => visiveis.has(n.id)).map((n) => {
-                  const f = n.frente;
-                  const lista = f ? (status === 'todos' || status === 'planejada' || status === 'atrasada' ? f.os : f.os.filter((o) => o.status === status)) : [];
-                  const detalhe = aberto?.no === n.id && f ? f : null;
+                  const frentes = n.frentes.filter((f) => central === 'todas' || f.central === central);
+                  const detalhe = frentes.find((f) => f.id === aberto?.frente) ?? null;
                   return (
                     <Fragment key={n.id}>
                       <tr>
                         <td style={{ whiteSpace: 'nowrap' }}><strong>{n.codigo}</strong></td>
                         <td style={{ paddingLeft: 8 + (profundidade.get(n.id) ?? 0) * 18 }}>{n.descricao}</td>
                         <td>
-                          {f && (
-                            <div className="os-botoes">
-                              {lista.map((o) => (
-                                <button key={o.id} type="button" className={`os-botao prioridade-${f.prioridade} estado-${o.status}${o.atrasada ? ' atrasada' : ''}`} onClick={() => setAberto(detalhe && aberto?.os === o.id ? null : { no: n.id, os: o.id })}>
+                          {frentes.map((f) => (
+                            <div className="os-botoes" key={f.id}>
+                              {(status === 'todos' || status === 'planejada' || status === 'atrasada' ? f.os : f.os.filter((o) => o.status === status)).map((o) => (
+                                <button key={o.id} type="button" className={`os-botao prioridade-${f.prioridade} estado-${o.status}${o.atrasada ? ' atrasada' : ''}`} onClick={() => setAberto(aberto?.os === o.id ? null : { frente: f.id, os: o.id })}>
                                   {rotuloOs(o)}
                                 </button>
                               ))}
                               {f.os.length === 0 && (
-                                <button type="button" className={`os-botao prioridade-${f.prioridade} estado-planejada`} onClick={() => setAberto(detalhe ? null : { no: n.id, os: null })}>
+                                <button type="button" className={`os-botao prioridade-${f.prioridade} estado-planejada`} onClick={() => setAberto(aberto?.frente === f.id ? null : { frente: f.id, os: null })}>
                                   Sem OS
                                 </button>
                               )}
                               <span className="small muted">{f.centralNome}</span>
                             </div>
-                          )}
+                          ))}
                         </td>
                       </tr>
                       {detalhe && (

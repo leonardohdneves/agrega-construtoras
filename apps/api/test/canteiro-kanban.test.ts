@@ -199,10 +199,10 @@ test('OS: predecessoras do planejamento, aviso ao iniciar e tela da EAP', { skip
   assert.equal(eap.status, 404, 'mestre de obra não atribuído à obra nem a enxerga');
   const r = await ctx.pedir('dono', 'GET', `/api/eng/obras/${obra}/canteiro/os-eap`);
   assert.equal(r.status, 200, JSON.stringify(r.corpo));
-  const nos = r.corpo.nos as { codigo: string; frente: { os: { codigo: string; status: string }[]; prioridade: string } | null }[];
+  const nos = r.corpo.nos as { codigo: string; frentes: { os: { codigo: string; status: string }[]; prioridade: string }[] }[];
   assert.deepEqual(nos.map((n) => n.codigo), ['1.1', '1.2', '1.3']);
-  assert.deepEqual(nos.find((n) => n.codigo === '1.2')!.frente!.os.map((o) => [o.codigo, o.status]), [['OS-0001', 'em_execucao']]);
-  assert.deepEqual(nos.find((n) => n.codigo === '1.3')!.frente!.os, [], 'frente sem OS aparece como planejada');
+  assert.deepEqual(nos.find((n) => n.codigo === '1.2')!.frentes[0]!.os.map((o) => [o.codigo, o.status]), [['OS-0001', 'em_execucao']]);
+  assert.deepEqual(nos.find((n) => n.codigo === '1.3')!.frentes[0]!.os, [], 'frente sem OS aparece como planejada');
   assert.equal(r.corpo.resumo.concluidas, 1);
   assert.equal(r.corpo.resumo.emExecucao, 1);
   assert.equal(r.corpo.resumo.planejadas, 1);
