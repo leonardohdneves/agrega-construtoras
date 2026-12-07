@@ -1,7 +1,7 @@
 // Engenharia · Canteiro de obra: fluxograma com as quatro centrais (argamassa, carpintaria, armação e almoxarifado).
 // A engenharia associa os serviços da EAP a cada central, define a periodicidade e gera os boletins de produção
 // (previsto pelo planejamento x realizado pelas medições físicas). O mestre de obra acompanha em consulta.
-import { useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ErroApi, formatarData } from '../api';
 import { SelectUnidade } from '../componentes/SelectUnidade';
@@ -19,7 +19,7 @@ type CentralResumo = {
   ultimoBoletim: { numero: number; inicio: string; fim: string } | null;
   proximoPeriodo: Periodo;
 };
-type Folha = { eapNoId: string; codigo: string; descricao: string; central: string | null };
+type Folha = { eapNoId: string; codigo: string; descricao: string; central: string | null; grupos: { eapNoId: string; codigo: string; descricao: string }[] };
 type CanteiroObra = { obra: { id: string; codigo: string; nome: string; inicio: string | null; tipoCanteiro?: 'horizontal' | 'vertical' }; centrais: CentralResumo[]; folhas: Folha[] };
 type BoletimResumo = { id: string; tipo: string; numero: number; inicio: string; fim: string; criadoEm: string };
 type CentralDetalhe = { tipo: string; nome: string; periodicidadeDias: number; servicos: Folha[]; boletins: BoletimResumo[] };
@@ -32,6 +32,24 @@ type BoletimDetalhe = {
 
 const pct = (n: number) => `${n.toFixed(2).replace('.', ',')}%`;
 const periodo = (p: Periodo) => `${formatarData(p.inicio)} a ${formatarData(p.fim)}`;
+
+/** Para cada serviço (em ordem de código), as etapas e subetapas que começam nele e precisam de título. */
+function comGrupos(folhas: Folha[]) {
+  let anteriores: Folha['grupos'] = [];
+  return folhas.map((folha) => {
+    const abre = folha.grupos.map((g, nivel) => ({ ...g, nivel })).filter((g) => anteriores[g.nivel]?.eapNoId !== g.eapNoId);
+    anteriores = folha.grupos;
+    return { folha, abre };
+  });
+}
+
+function TituloGrupo({ g }: { g: { codigo: string; descricao: string; nivel: number } }) {
+  return (
+    <div role="heading" aria-level={3 + g.nivel} className={`canteiro-grupo${g.nivel ? ' canteiro-subgrupo' : ''}`} style={{ marginLeft: g.nivel * 16 }}>
+      {g.codigo} {g.descricao}
+    </div>
+  );
+}
 
 /** Lista das obras da engenharia (o mestre e o engenheiro veem só as atribuídas a eles). */
 export function EngCanteiroObras() {
@@ -260,16 +278,19 @@ export function EngCanteiroCentral() {
             </label>
             <p className="muted">Marque os serviços da EAP que esta central atende. Um serviço marcado aqui sai da central em que estava.</p>
             <div className="canteiro-servicos">
-              {canteiro.folhas.map((f) => {
+              {comGrupos(canteiro.folhas).map(({ folha: f, abre }) => {
                 const outra = f.central && f.central !== tipo ? f.central : null;
                 return (
-                  <label key={f.eapNoId} className="canteiro-servico">
-                    <input type="checkbox" checked={selecionados.has(f.eapNoId)} onChange={() => alternar(f.eapNoId)} />
-                    <span>
-                      <strong>{f.codigo}</strong> {f.descricao}
-                      {outra && <span className="muted"> (hoje em {canteiro.centrais.find((c) => c.tipo === outra)?.nome.toLowerCase()})</span>}
-                    </span>
-                  </label>
+                  <Fragment key={f.eapNoId}>
+                    {abre.map((g) => <TituloGrupo key={g.eapNoId} g={g} />)}
+                    <label className="canteiro-servico" style={{ paddingLeft: f.grupos.length * 16 }}>
+                      <input type="checkbox" checked={selecionados.has(f.eapNoId)} onChange={() => alternar(f.eapNoId)} />
+                      <span>
+                        <strong>{f.codigo}</strong> {f.descricao}
+                        {outra && <span className="muted"> (hoje em {canteiro.centrais.find((c) => c.tipo === outra)?.nome.toLowerCase()})</span>}
+                      </span>
+                    </label>
+                  </Fragment>
                 );
               })}
             </div>
@@ -280,13 +301,16 @@ export function EngCanteiroCentral() {
         ) : (
           <>
             <p className="muted">Periodicidade: a cada {central.periodicidadeDias} dia(s). Serviços atendidos:</p>
-            <ul>
-              {central.servicos.map((s) => (
-                <li key={s.eapNoId}>
-                  <strong>{s.codigo}</strong> {s.descricao}
-                </li>
+            <div style={{ display: 'grid', gap: 6 }}>
+              {comGrupos(central.servicos).map(({ folha: s, abre }) => (
+                <Fragment key={s.eapNoId}>
+                  {abre.map((g) => <TituloGrupo key={g.eapNoId} g={g} />)}
+                  <div style={{ paddingLeft: s.grupos.length * 16 }}>
+                    <strong>{s.codigo}</strong> {s.descricao}
+                  </div>
+                </Fragment>
               ))}
-            </ul>
+            </div>
             {central.servicos.length === 0 && <p className="muted">Nenhum serviço associado ainda.</p>}
           </>
         )}
