@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 456 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 457 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -243,7 +243,7 @@ Total: 456 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Suprimentos
 
-92 rotas.
+93 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -259,6 +259,7 @@ Total: 456 rotas, 12 públicas, 4 do legado da concreteira.
 | `GET /api/sup/colaboradores` | Colaboradores: o mesmo cadastro do Administrativo (motoristas), só os ativos. Quem pega material na saída. | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo, Almoxarife |  |  |
 | `GET /api/sup/saidas-material` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo, Almoxarife |  |  |
 | `POST /api/sup/saidas-material` |  | Dono, Gestor, Comprador, Administrativo, Almoxarife |  | `obraId`*, `eapNoId`*, `colaboradorId`*, `data`*, `observacao`, `itens`* |
+| `GET /api/sup/panorama` |  | Dono, Gestor |  |  |
 | `GET /api/sup/solicitacoes` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `POST /api/sup/solicitacoes` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `obraId`*, `data`, `necessidade`, `observacao`, `itens`* **ou** `tipo`, `obraId`*, `data`, `necessidade`, `observacao`, `planoContaId`*, `escopo`*, `modalidade`, `itens`* |
 | `GET /api/sup/solicitacoes/{id}` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |

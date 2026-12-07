@@ -31,6 +31,7 @@ import { CardCotar } from '../componentes/CardCotar';
 import { PainelEngenheiro } from '../componentes/PainelEngenheiro';
 import { lerEscolha } from '../componentes/EscolhaTipo';
 import { PainelObraBI } from '../componentes/PainelObraBI';
+import { PanoramaSuprimentos } from '../componentes/PanoramaSuprimentos';
 
 const ETAPAS: { n: number; nome: string; pronta?: boolean; adiada?: boolean }[] = [
   { n: 0, nome: 'Base: login, perfis, empresa e usuários', pronta: true },
@@ -52,10 +53,11 @@ type ResumoFinVisivel = ResumoFin & { saldoTotal: number; pagar: LadoFin; recebe
 type CustoManut = { veiculoId: string; codigo: string; ordens: number; total: number; pecas: number };
 type Dados = { frota: ResumoFrota | null; fin: ResumoFin | null; consumo: ConsumoVeiculo[]; manut: CustoManut[]; erro: string; carregado?: boolean };
 
-type Aba = 'geral' | 'frota' | 'financeiro' | 'indicadores' | 'obras';
+type Aba = 'geral' | 'frota' | 'financeiro' | 'indicadores' | 'obras' | 'suprimentos';
 const ABAS: { id: Aba; texto: string; soDono?: boolean; soConstrutora?: boolean }[] = [
   { id: 'geral', texto: 'Geral', soDono: true },
   { id: 'obras', texto: 'Obras', soDono: true, soConstrutora: true },
+  { id: 'suprimentos', texto: 'Suprimentos', soDono: true },
   { id: 'frota', texto: 'Frota' },
   { id: 'financeiro', texto: 'Financeiro' },
   { id: 'indicadores', texto: 'Indicadores', soDono: true },
@@ -580,7 +582,7 @@ function PainelGestao() {
   const engOk = construtora && temModulo(usuario, 'engenharia');
   // Aba Financeiro: só dono, gestor e perfil Financeiro (principal ou segundo).
   const finOk = temModulo(usuario, 'financeiro') && temPerfil(usuario, 'dono', 'gestor', 'financeiro');
-  const abas = ABAS.filter((a) => (!a.soDono || dono) && (!a.soConstrutora || engOk) && (a.id !== 'frota' || frotaOk) && (a.id !== 'financeiro' || finOk));
+  const abas = ABAS.filter((a) => (!a.soDono || dono) && (!a.soConstrutora || engOk) && (a.id !== 'frota' || frotaOk) && (a.id !== 'financeiro' || finOk) && (a.id !== 'suprimentos' || temModulo(usuario, 'suprimentos')));
   const padrao: Aba = engOk ? 'obras' : 'geral';
   // Quem não tem a aba padrão abre na primeira que pode ver; sem nenhuma, o painel fica só com os avisos.
   const aba = (abas.find((a) => a.id === params.get('aba')) ?? abas.find((a) => a.id === padrao) ?? abas[0])?.id;
@@ -624,6 +626,7 @@ function PainelGestao() {
       {aba === 'financeiro' && <AbaFinanceiro d={d} />}
       {aba === 'indicadores' && dono && <AbaIndicadores />}
       {aba === 'obras' && dono && construtora && <AbaObras />}
+      {aba === 'suprimentos' && dono && <PanoramaSuprimentos />}
     </>
   );
 }
