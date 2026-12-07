@@ -2518,6 +2518,8 @@ export function rotasEngenharia(banco: Banco) {
                 coalesce((SELECT sum(mi.quantidade) FROM medicoes_itens mi JOIN medicoes m ON m.id = mi.medicao_id WHERE mi.contrato_item_id = ci.id AND m.status = 'aprovada'), 0) AS medido
            FROM contratos_itens ci JOIN contratos k ON k.id = ci.contrato_id JOIN fornecedores f ON f.id = k.fornecedor_id
           WHERE k.empresa_id = $1 AND k.obra_id = $2 AND k.status = 'vigente' AND ci.indireto_no_id IS NULL AND ci.eap_no_id IN (SELECT id FROM acima)
+            -- Contrato só de material e/ou equipamento não executa serviço; a OS que já usa o item continua válida.
+            AND (coalesce(k.escopo, '') NOT IN ('mat', 'eq', 'mat_eq') OR EXISTS (SELECT 1 FROM canteiro_os x WHERE x.id = $4 AND x.contrato_item_id = ci.id))
           ORDER BY k.numero, ci.ordem`,
         [empresaId, obraId, eapNoId, excetoOs],
       );
