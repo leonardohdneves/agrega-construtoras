@@ -41,6 +41,7 @@ export async function api<T = any>(caminho: string, opcoes: { metodo?: string; c
 }
 
 export type Perfil =
+  | 'terceirizado'
   | 'admin_sistema'
   | 'dono'
   | 'gestor'
@@ -115,6 +116,7 @@ export type Empresa = {
 };
 
 export const NOMES_PERFIL: Record<Perfil, string> = {
+  terceirizado: 'Terceirizado',
   admin_sistema: 'Administrador do sistema',
   dono: 'Dono',
   gestor: 'Gestor',

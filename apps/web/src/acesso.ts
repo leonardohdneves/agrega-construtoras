@@ -4,6 +4,7 @@ import type { Modulo, Perfil, Usuario } from './api';
 // Cópia do padrão do servidor (lib/modulos.ts), usada antes de a lista de usuários carregar e para abrir as telas.
 // Ao mudar o padrão no servidor, mude aqui também (P14); a tela de usuários já usa o do servidor.
 export const MODULOS_PADRAO: Record<Perfil, Modulo[]> = {
+  terceirizado: [],
   admin_sistema: [],
   dono: ['engenharia', 'comercial', 'incorporacao', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo', 'configuracoes'],
   // Almoxarife: só Suprimentos › Estoque (entradas, etiquetas, saídas e funcionários).
@@ -27,7 +28,7 @@ export const MODULOS_PADRAO: Record<Perfil, Modulo[]> = {
 };
 
 /** Perfis que a construtora pode dar aos usuários, na ordem da tela de usuários. */
-export const PERFIS_CONSTRUTORA = ['dono', 'gestor', 'orcamentista', 'engenheiro_obra', 'mestre_obra', 'comprador', 'financeiro', 'administrativo', 'vendedor', 'almoxarife'] as const;
+export const PERFIS_CONSTRUTORA = ['dono', 'gestor', 'orcamentista', 'engenheiro_obra', 'mestre_obra', 'comprador', 'financeiro', 'administrativo', 'vendedor', 'almoxarife', 'terceirizado'] as const;
 
 /** Só o dono e o perfil Financeiro veem saldo bancário, contas a pagar e a receber. */
 export const PERFIS_FINANCEIRO: Perfil[] = ['dono', 'gestor', 'financeiro'];

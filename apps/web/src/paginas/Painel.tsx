@@ -32,6 +32,7 @@ import { PainelEngenheiro } from '../componentes/PainelEngenheiro';
 import { lerEscolha } from '../componentes/EscolhaTipo';
 import { PainelObraBI } from '../componentes/PainelObraBI';
 import { PanoramaSuprimentos } from '../componentes/PanoramaSuprimentos';
+import { PanoramaCanteiro } from '../componentes/PanoramaCanteiro';
 
 const ETAPAS: { n: number; nome: string; pronta?: boolean; adiada?: boolean }[] = [
   { n: 0, nome: 'Base: login, perfis, empresa e usuários', pronta: true },
@@ -53,11 +54,12 @@ type ResumoFinVisivel = ResumoFin & { saldoTotal: number; pagar: LadoFin; recebe
 type CustoManut = { veiculoId: string; codigo: string; ordens: number; total: number; pecas: number };
 type Dados = { frota: ResumoFrota | null; fin: ResumoFin | null; consumo: ConsumoVeiculo[]; manut: CustoManut[]; erro: string; carregado?: boolean };
 
-type Aba = 'geral' | 'frota' | 'financeiro' | 'indicadores' | 'obras' | 'suprimentos';
+type Aba = 'geral' | 'frota' | 'financeiro' | 'indicadores' | 'obras' | 'suprimentos' | 'canteiro';
 const ABAS: { id: Aba; texto: string; soDono?: boolean; soConstrutora?: boolean }[] = [
   { id: 'geral', texto: 'Geral', soDono: true },
   { id: 'obras', texto: 'Obras', soDono: true, soConstrutora: true },
   { id: 'suprimentos', texto: 'Suprimentos', soDono: true },
+  { id: 'canteiro', texto: 'Canteiro de obra', soDono: true },
   { id: 'frota', texto: 'Frota' },
   { id: 'financeiro', texto: 'Financeiro' },
   { id: 'indicadores', texto: 'Indicadores', soDono: true },
@@ -573,7 +575,8 @@ function AbaIndicadores() {
 // ---------- Painel do dono e do gestor ----------
 function PainelGestao() {
   const [params, setParams] = useSearchParams();
-  const { usuario } = useSessao();
+  const { usuario, empresa } = useSessao();
+  const canteiroOk = temModulo(usuario, 'engenharia') && (empresa?.contrato?.recursos ?? []).includes('centrais');
   // Dono e gestor veem o painel inteiro (indicadores e obras também).
   const dono = usuario?.perfil === 'dono' || usuario?.perfil === 'gestor';
   // Na construtora o painel mostra Obras (para quem tem Engenharia) no lugar de Frota.
@@ -582,7 +585,7 @@ function PainelGestao() {
   const engOk = construtora && temModulo(usuario, 'engenharia');
   // Aba Financeiro: só dono, gestor e perfil Financeiro (principal ou segundo).
   const finOk = temModulo(usuario, 'financeiro') && temPerfil(usuario, 'dono', 'gestor', 'financeiro');
-  const abas = ABAS.filter((a) => (!a.soDono || dono) && (!a.soConstrutora || engOk) && (a.id !== 'frota' || frotaOk) && (a.id !== 'financeiro' || finOk) && (a.id !== 'suprimentos' || temModulo(usuario, 'suprimentos')));
+  const abas = ABAS.filter((a) => (!a.soDono || dono) && (!a.soConstrutora || engOk) && (a.id !== 'frota' || frotaOk) && (a.id !== 'financeiro' || finOk) && (a.id !== 'suprimentos' || temModulo(usuario, 'suprimentos')) && (a.id !== 'canteiro' || canteiroOk));
   const padrao: Aba = engOk ? 'obras' : 'geral';
   // Quem não tem a aba padrão abre na primeira que pode ver; sem nenhuma, o painel fica só com os avisos.
   const aba = (abas.find((a) => a.id === params.get('aba')) ?? abas.find((a) => a.id === padrao) ?? abas[0])?.id;
@@ -627,6 +630,7 @@ function PainelGestao() {
       {aba === 'indicadores' && dono && <AbaIndicadores />}
       {aba === 'obras' && dono && construtora && <AbaObras />}
       {aba === 'suprimentos' && dono && <PanoramaSuprimentos />}
+      {aba === 'canteiro' && dono && <PanoramaCanteiro />}
     </>
   );
 }

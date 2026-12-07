@@ -75,6 +75,7 @@ import { EngCanteiroObras, EngCanteiroObra, EngCanteiroCentral, EngCanteiroBolet
 import { EngCanteiroVertical } from './paginas/EngCanteiroVertical';
 import { EngCanteiroOsEap } from './paginas/EngCanteiroOsEap';
 import { EngCampoRelatorios, EngCanteiroOsImprimir } from './paginas/EngCampoRelatorios';
+import { PortalTerceiro } from './paginas/PortalTerceiro';
 import { LaudosLista, LaudoGlp, LaudoPatologia, LaudoAvaliacao } from './paginas/Laudos';
 import { EngAcompanhamento } from './paginas/EngAcompanhamento';
 import { GerAdministrativo, GerFinanceiro, GerObras } from './paginas/GerAbas';
@@ -125,7 +126,7 @@ createRoot(document.getElementById('raiz')!).render(
           <Route
             element={
               <Protegido>
-                <Layout />
+                <Casca />
               </Protegido>
             }
           >
@@ -260,6 +261,12 @@ createRoot(document.getElementById('raiz')!).render(
     </ProvedorSessao>
   </StrictMode>,
 );
+
+/** O terceirizado não tem o sistema por trás: só a área das ordens de serviço dele. */
+function Casca() {
+  const { usuario } = useSessao();
+  return usuario?.perfil === 'terceirizado' ? <PortalTerceiro /> : <Layout />;
+}
 
 /** Tela inicial: no modo campo (e para quem tem telas de campo), abre o modo campo; senão, o painel. */
 function InicioModo() {
