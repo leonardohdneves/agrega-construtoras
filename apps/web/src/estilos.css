@@ -1057,6 +1057,8 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
 .canteiro-central::before { content: ''; position: absolute; top: 0; left: 50%; height: 22px; border-left: 2px solid var(--border); transform: translateY(-100%); }
 .canteiro-servicos { display: grid; gap: 6px; max-height: 420px; overflow-y: auto; border: 1px solid var(--divider); border-radius: var(--radius-md); padding: 10px; }
 .canteiro-servico { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+.canteiro-grupo { font-size: 14px; font-weight: 700; padding: 6px 8px; margin-top: 6px; background: var(--surface-sunken); border-radius: var(--radius-sm); }
+.canteiro-subgrupo { background: none; border-bottom: 1px solid var(--divider); border-radius: 0; padding-block: 4px; }
 @media (max-width: 640px) {
   .canteiro-ramos { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-top: 0; }
   .canteiro-ramos::before, .canteiro-central::before, .canteiro-raiz::after { display: none; }

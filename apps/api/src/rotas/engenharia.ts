@@ -1939,7 +1939,7 @@ export function rotasEngenharia(banco: Banco) {
       for (const tipo of CENTRAIS) await c.query('INSERT INTO canteiro_centrais (obra_id, tipo) VALUES ($1, $2) ON CONFLICT DO NOTHING', [obraId, tipo]);
     }
 
-    /** Serviços da obra (folhas da EAP) com a central em que estão. */
+    /** Serviços da obra (folhas da EAP) com a central em que estão e as etapas e subetapas acima de cada um. */
     async function folhasDoCanteiro(c: Cliente, obraId: string) {
       const r = await c.query(
         `SELECT n.id, n.codigo, n.descricao, cs.tipo AS central
@@ -1947,8 +1947,14 @@ export function rotasEngenharia(banco: Banco) {
           WHERE n.obra_id = $1 AND NOT EXISTS (SELECT 1 FROM eap_nos f WHERE f.pai_id = n.id)`,
         [obraId],
       );
+      const nos = new Map((await c.query('SELECT id, pai_id, codigo, descricao FROM eap_nos WHERE obra_id = $1', [obraId])).rows.map((n) => [n.id as string, n]));
+      const acima = (id: string) => {
+        const grupos: { eapNoId: string; codigo: string; descricao: string }[] = [];
+        for (let n = nos.get(nos.get(id)?.pai_id); n; n = nos.get(n.pai_id)) grupos.unshift({ eapNoId: n.id, codigo: n.codigo, descricao: n.descricao });
+        return grupos;
+      };
       return r.rows
-        .map((f) => ({ eapNoId: f.id as string, codigo: f.codigo as string, descricao: f.descricao as string, central: (f.central ?? null) as string | null }))
+        .map((f) => ({ eapNoId: f.id as string, codigo: f.codigo as string, descricao: f.descricao as string, central: (f.central ?? null) as string | null, grupos: acima(f.id) }))
         .sort((x, y) => compararCodigo(x.codigo, y.codigo));
     }
 
