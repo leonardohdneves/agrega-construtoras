@@ -203,7 +203,7 @@ export function PanoramaCanteiro() {
 
       <section className="card">
         <h2 style={{ marginTop: 0 }}>Cruzamento: estoque, campo e medição</h2>
-        <p className="small muted" style={{ marginTop: 0 }}>Para cada OS: quanto do material previsto saiu do estoque, quanto o mestre de obra aferiu e quanto já foi medido.</p>
+        <p className="small muted" style={{ marginTop: 0 }}>Para cada OS: quanto do material previsto saiu do estoque, quanto o mestre ou o engenheiro de obra aferiu e quanto já foi medido.</p>
         {(() => {
           const linhas = filtradas.filter((o) => o.status !== 'liberada' || o.semMaterial).map((o) => ({ o, c: cruzamento(o) }));
           const ordem: Record<string, number> = { Travada: 0, 'Medido acima': 1, 'Falta baixa': 2, 'Consumo alto': 3, Exceção: 4, Coerente: 5 };

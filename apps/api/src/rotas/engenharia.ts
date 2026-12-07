@@ -2631,7 +2631,7 @@ export function rotasEngenharia(banco: Banco) {
       return { obra: { id: obra.id as string, codigo: obra.codigo as string, nome: obra.nome as string }, os: await osDaObra(banco, obra.id), travas: await travasDaObra(banco, obra.id) };
     });
 
-    // ---------------------------------------------------------------- OS em campo: o mestre de obra inicia, afere e devolve
+    // ---------------------------------------------------------------- OS em campo: o mestre e o engenheiro de obra iniciam, aferem e devolvem
 
     const EM_CAMPO = ['dono', 'gestor', 'engenheiro_obra', 'mestre_obra'];
 

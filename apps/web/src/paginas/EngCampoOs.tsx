@@ -1,4 +1,4 @@
-// OS em campo: o mestre de obra recebe as ordens de serviço das obras dele, inicia, afere o avanço e devolve.
+// OS em campo: o mestre e o engenheiro de obra recebem as ordens de serviço das obras deles, inicia, afere o avanço e devolve.
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ErroApi, formatarData } from '../api';

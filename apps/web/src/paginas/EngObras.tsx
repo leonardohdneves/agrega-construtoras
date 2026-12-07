@@ -250,11 +250,11 @@ function FormObra({ inicial, aoSalvar, aoCancelar }: { inicial?: Obra; aoSalvar:
           <fieldset className="campo" style={{ gridColumn: '1 / -1', border: '1px solid var(--border, #ddd)', borderRadius: 8, padding: 12 }}>
             <legend style={{ fontWeight: 600 }}>Controle de execução</legend>
             <p className="small muted" style={{ marginTop: 0 }}>
-              Cruza a saída do estoque, a aferição do mestre de obra e a medição. {atribui ? 'Ligue só nas obras em que a equipe já registra as saídas por OS.' : 'Só o gestor ou o dono muda.'}
+              Cruza a saída do estoque, a aferição em campo (mestre ou engenheiro de obra) e a medição. {atribui ? 'Ligue só nas obras em que a equipe já registra as saídas por OS.' : 'Só o gestor ou o dono muda.'}
             </p>
             {([
               ['exigeMaterialInicio', 'Só iniciar a OS com material baixado do estoque'],
-              ['exigeAfericao', 'Só concluir a OS com aferição do mestre de obra'],
+              ['exigeAfericao', 'Só concluir a OS com aferição do mestre ou do engenheiro de obra'],
               ['medeSoAferido', 'Só medir a quantidade já aferida (o gestor pode liberar uma exceção com justificativa)'],
             ] as const).map(([k, rotulo]) => (
               <div key={k}>

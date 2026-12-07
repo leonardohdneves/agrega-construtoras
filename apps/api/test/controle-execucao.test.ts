@@ -86,7 +86,9 @@ test('conclusão e medição só pelo que foi aferido, em partes', { skip: semBa
 
   assert.equal((await ctx.pedir('mestre_obra', 'POST', campo('devolver'), { corpo: { motivo: 'Prumo errado' } })).status, 200);
   assert.equal((await emCampo()).os[0].problema, 'Devolvida: Prumo errado');
-  assert.equal((await ctx.pedir('mestre_obra', 'POST', campo('aferir'), { corpo: { quantidade: 40 } })).status, 200);
+  // O engenheiro de obra também afere.
+  assert.equal((await ctx.pedir('engenheiro_obra', 'POST', campo('aferir'), { corpo: { quantidade: 40 } })).status, 200);
+  assert.equal((await ctx.pedir('engenheiro_obra', 'GET', '/api/eng/campo/os')).corpo.os.length, 1);
   assert.equal((await ctx.pedir('mestre_obra', 'POST', campo('aferir'), { corpo: { quantidade: 30 } })).status, 400);
   assert.equal((await ctx.pedir('mestre_obra', 'POST', campo('aferir'), { corpo: { quantidade: 101 } })).status, 400);
 

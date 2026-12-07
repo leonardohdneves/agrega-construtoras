@@ -468,7 +468,7 @@ async function conferirAferido(c: Cliente, medicaoId: string, contratoId: string
     const x = passou[0];
     const saldo = Math.max(0, r3(Number(x.aferido) - Number(x.outros)));
     if (!justificativa || justificativa.length < 5)
-      throw new ErroHttp(409, `"${x.descricao}": há ${saldo.toLocaleString('pt-BR')} ${x.unidade} aferidos a medir e a medição tem ${Number(x.agora).toLocaleString('pt-BR')}. Peça a aferição ao mestre de obra${podeLiberar ? ' ou escreva a justificativa para medir assim mesmo' : ''}.`, { codigo: 'sem_afericao' });
+      throw new ErroHttp(409, `"${x.descricao}": há ${saldo.toLocaleString('pt-BR')} ${x.unidade} aferidos a medir e a medição tem ${Number(x.agora).toLocaleString('pt-BR')}. Peça a aferição ao mestre ou ao engenheiro de obra${podeLiberar ? ' ou escreva a justificativa para medir assim mesmo' : ''}.`, { codigo: 'sem_afericao' });
     if (!podeLiberar) throw new ErroHttp(403, 'Só o gestor ou o dono libera medição acima do aferido.');
     motivo = justificativa;
   }
