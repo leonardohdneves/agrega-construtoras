@@ -74,6 +74,7 @@ import { EngVisitasObras, EngVisitasObra, EngVisitaDetalhe, EngVisitaRelatorio }
 import { EngCanteiroObras, EngCanteiroObra, EngCanteiroCentral, EngCanteiroBoletimImprimir } from './paginas/EngCanteiro';
 import { EngCanteiroVertical } from './paginas/EngCanteiroVertical';
 import { EngCanteiroOsEap } from './paginas/EngCanteiroOsEap';
+import { EngCampoRelatorios, EngCanteiroOsImprimir } from './paginas/EngCampoRelatorios';
 import { LaudosLista, LaudoGlp, LaudoPatologia, LaudoAvaliacao } from './paginas/Laudos';
 import { EngAcompanhamento } from './paginas/EngAcompanhamento';
 import { GerAdministrativo, GerFinanceiro, GerObras } from './paginas/GerAbas';
@@ -221,6 +222,8 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="eng/rdo" element={<Protegido perfis={['dono', 'gestor']}><EngRdoObras /></Protegido>} />
             <Route path="eng/rdo/:obraId" element={<Protegido perfis={['dono', 'gestor']}><EngRdoObra /></Protegido>} />
             <Route path="eng/rdo/:obraId/:rdoId" element={<Protegido perfis={['dono', 'gestor']}><EngRdoDetalhe /></Protegido>} />
+            <Route path="eng/campo-relatorios" element={<Protegido perfis={['dono', 'gestor', 'engenheiro_obra', 'mestre_obra']}><EngCampoRelatorios /></Protegido>} />
+            <Route path="eng/canteiro/:obraId/os/:osId" element={<Protegido perfis={['dono', 'gestor', 'engenheiro_obra', 'mestre_obra']}><EngCanteiroOsImprimir /></Protegido>} />
             <Route path="eng/canteiro" element={<Protegido perfis={['dono', 'gestor', 'engenheiro_obra', 'mestre_obra']}><EngCanteiroObras /></Protegido>} />
             <Route path="eng/canteiro/:obraId" element={<Protegido perfis={['dono', 'gestor', 'engenheiro_obra', 'mestre_obra']}><EngCanteiroObra /></Protegido>} />
             <Route path="eng/canteiro/:obraId/vertical" element={<Protegido perfis={['dono', 'gestor', 'engenheiro_obra', 'mestre_obra']}><EngCanteiroVertical /></Protegido>} />

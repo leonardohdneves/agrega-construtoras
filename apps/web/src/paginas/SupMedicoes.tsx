@@ -108,6 +108,21 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
   const [ds, setDs] = useState<{ descricao: string; valor: string }[]>(() => (inicial?.descontos ?? []).map((x) => ({ descricao: x.descricao, valor: moedaCampo(x.valor) })));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // OS de campo concluídas e ainda não medidas: preenchem as quantidades sem redigitar.
+  const [osPendentes, setOsPendentes] = useState<{ id: string; codigo: string; contratoItemId: string; quantidade: number; unidade: string; servico: string }[]>([]);
+  const [osUsadas, setOsUsadas] = useState<string[]>([]);
+  useEffect(() => {
+    if (inicial || contrato.tipo !== 'itens') return;
+    api<{ os: typeof osPendentes }>(`/sup/contratos/${contrato.id}/os-a-medir`).then((r) => setOsPendentes(r.os)).catch(() => setOsPendentes([]));
+  }, [contrato.id]);
+
+  function usarOs() {
+    const somas = new Map<string, number>();
+    for (const o of osPendentes) somas.set(o.contratoItemId, (somas.get(o.contratoItemId) ?? 0) + o.quantidade);
+    setModoItens('quantidades');
+    setQs(Object.fromEntries([...somas].map(([item, q]) => [item, campoNumero(Math.round(q * 1000) / 1000)])));
+    setOsUsadas(osPendentes.map((o) => o.id));
+  }
 
   const pctLido = lerNumero(pctItens) ?? 0;
   // Quantidade medida de cada item: pelo digitado, ou pelo % do contratado.
@@ -151,6 +166,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
         descontos.push({ descricao: x.descricao.trim(), valor: v });
       }
       corpo.descontos = descontos;
+      if (!inicial && osUsadas.length && modoItens === 'quantidades') corpo.osIds = osUsadas;
       setOcupado(true);
       const r = inicial
         ? await api<{ medicao: Medicao }>(`/sup/medicoes/${inicial.id}`, { metodo: 'PUT', corpo })
@@ -179,6 +195,12 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
           <input id="md-data" type="date" value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} />
         </div>
       </div>
+      {osPendentes.length > 0 && (
+        <div className="alerta alerta-aviso">
+          {osPendentes.length} OS de campo concluída(s) a medir: {osPendentes.map((o) => `${o.codigo} (${qtd(o.quantidade, o.unidade)})`).join(', ')}.{' '}
+          {osUsadas.length ? <b>Quantidades preenchidas. Confira antes de salvar.</b> : <button type="button" className="btn btn-secundario" onClick={usarOs}>Preencher com as OS</button>}
+        </div>
+      )}
       {contrato.tipo === 'itens' && (
         <div className="campo">
           <span className="rotulo" id="md-modo-itens">Medir por</span>

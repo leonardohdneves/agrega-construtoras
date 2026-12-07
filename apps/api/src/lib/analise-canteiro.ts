@@ -35,6 +35,8 @@ function pico(lista: TarefaAnalise[]): { n: number; dia: string; tarefas: Tarefa
   return melhor;
 }
 
+const semRepetidos = (avisos: Aviso[]) => [...new Map(avisos.map((a) => [a.titulo + a.detalhe, a])).values()];
+
 export function analisarCanteiro(d: { tarefas: TarefaAnalise[]; os: OsAnalise[]; ciclo: CicloAnalise[]; agenda: AgendaAnalise[]; vertical: boolean; hoje: string }): Aviso[] {
   const avisos: Aviso[] = [];
   const porNumero = new Map(d.tarefas.map((t) => [t.atividade, t]));
@@ -65,7 +67,7 @@ export function analisarCanteiro(d: { tarefas: TarefaAnalise[]; os: OsAnalise[];
   const atrasadas = d.os.filter((o) => (o.status === 'liberada' || o.status === 'em_execucao') && o.prazo && o.prazo < d.hoje);
   if (atrasadas.length) avisos.push({ gravidade: 'perigo', area: 'obra', titulo: `${atrasadas.length} OS com prazo vencido`, detalhe: atrasadas.map((o) => `${o.codigo} (${NOMES[o.destino]}, ${br(o.prazo!)})`).join('; ') + '.' });
 
-  if (!d.vertical) return avisos;
+  if (!d.vertical) return semRepetidos(avisos);
 
   const futuras = d.ciclo.filter((c) => c.fim >= d.hoje);
   const concretagens = futuras.filter((c) => c.etapa === 'concretagem').sort((a, b) => a.inicio.localeCompare(b.inicio));
@@ -88,5 +90,5 @@ export function analisarCanteiro(d: { tarefas: TarefaAnalise[]; os: OsAnalise[];
     const choque = agenda.slice(i + 1).find((b) => b.equipamento === a.equipamento && b.data === a.data && a.inicio < b.fim && b.inicio < a.fim);
     if (choque) avisos.push({ gravidade: 'perigo', area: 'vertical', titulo: `Conflito de horário no ${a.equipamento} em ${br(a.data)}`, detalhe: `${a.pavimento} (${a.inicio}–${a.fim}) e ${choque.pavimento} (${choque.inicio}–${choque.fim}).` });
   }
-  return avisos;
+  return semRepetidos(avisos);
 }

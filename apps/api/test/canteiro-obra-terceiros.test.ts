@@ -70,6 +70,17 @@ test('o destino definido no planejamento cria o cartão na central e na Obra', {
   assert.equal((await ctx.pedir('mestre_obra', 'PUT', `${canteiro()}/destinos`, { corpo: { destinos: [{ eapNoId: tarefa, central: null, obra: false }] } })).status, 403);
 });
 
+test('atividade lançada na etapa vale para os serviços abaixo dela', { skip: semBanco }, async () => {
+  const etapa = await um(`SELECT pai_id AS id FROM eap_nos WHERE id = $1`, [tarefa]);
+  const a = await ctx.pedir('dono', 'POST', `/api/eng/obras/${obra}/atividades`, { corpo: { eapNoId: etapa, descricaoResumida: 'Estrutura', inicio: '2030-01-07', duracaoDias: 10 } });
+  if (a.status >= 300) await ctx.banco.query(`INSERT INTO obra_atividades (obra_id, numero, eap_no_id, descricao, descricao_resumida, inicio, duracao_dias) VALUES ($1, 1, $2, 'Estrutura', 'Estrutura', '2030-01-07', 10)`, [obra, etapa]);
+  await ctx.pedir('dono', 'PUT', `${canteiro()}/destinos`, { corpo: { destinos: [{ eapNoId: tarefa, central: null, obra: false }] } });
+  const semDestino = (await ctx.pedir('dono', 'GET', `${canteiro()}/analise`)).corpo.avisos;
+  assert.match(semDestino[0]?.titulo ?? '', /1 atividade\(s\) sem destino/);
+  await ctx.pedir('dono', 'PUT', `${canteiro()}/destinos`, { corpo: { destinos: [{ eapNoId: tarefa, central: 'carpintaria', obra: true }] } });
+  assert.equal((await ctx.pedir('dono', 'GET', `${canteiro()}/analise`)).corpo.avisos.length, 0);
+});
+
 test('OS de terceirizado respeita o contrato e o saldo, e vai para a medição', { skip: semBanco }, async () => {
   const [frente] = await cards('obra');
   const base = `${canteiro()}/centrais/obra`;

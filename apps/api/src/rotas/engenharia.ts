@@ -1961,6 +1961,12 @@ export function rotasEngenharia(banco: Banco) {
         .sort((x, y) => compararCodigo(x.codigo, y.codigo));
     }
 
+    /** Atividade que programa o serviço: a dele ou a da etapa ou subetapa mais próxima acima (apropriação por etapa). */
+    function atividadeDoServico<T>(f: { eapNoId: string; grupos: { eapNoId: string }[] }, porNo: Map<string, T>): T | undefined {
+      for (const id of [f.eapNoId, ...f.grupos.map((g) => g.eapNoId).reverse()]) if (porNo.has(id)) return porNo.get(id);
+      return undefined;
+    }
+
     const estaNo = (f: { central: string | null; naObra: boolean }, tipo: string) => (tipo === 'obra' ? f.naObra : f.central === tipo);
 
     /** Grava a central de um serviço (sai da central em que estava). A Obra é marcada à parte. */
@@ -2578,8 +2584,8 @@ export function rotasEngenharia(banco: Banco) {
     app.post<{ Params: { id: string } }>('/obras/:id/canteiro/destinos/sugerir-ia', { config: LIMITE_IA }, async (req) => {
       const obra = await obraDaEmpresa(banco, empresaDo(req), req.params.id);
       if (!iaDisponivel()) throw new ErroHttp(503, 'A IA não está configurada. Escolha o destino manualmente.');
-      const comAtividade = new Set((await banco.query('SELECT eap_no_id FROM obra_atividades WHERE obra_id = $1', [obra.id])).rows.map((a) => a.eap_no_id as string));
-      const pendentes = (await folhasDoCanteiro(banco, obra.id)).filter((f) => comAtividade.has(f.eapNoId) && !f.central && !f.naObra);
+      const comAtividade = new Map((await banco.query('SELECT eap_no_id FROM obra_atividades WHERE obra_id = $1', [obra.id])).rows.map((a) => [a.eap_no_id as string, true]));
+      const pendentes = (await folhasDoCanteiro(banco, obra.id)).filter((f) => atividadeDoServico(f, comAtividade) && !f.central && !f.naObra);
       const lote = pendentes.slice(0, 150);
       if (!lote.length) return { sugestoes: [], restantes: 0 };
       try {
@@ -2625,15 +2631,27 @@ export function rotasEngenharia(banco: Banco) {
     async function fluxoDaObra(c: Cliente, obra: { id: string; tipo_canteiro?: string | null }) {
       const ativs = (await c.query('SELECT id, numero, descricao, descricao_resumida, eap_no_id, inicio, duracao_dias, predecessora_id FROM obra_atividades WHERE obra_id = $1 ORDER BY numero', [obra.id])).rows;
       const datas = calcularDatas(ativs.map((a) => ({ id: a.id as string, inicio: dataIso(a.inicio), duracaoDias: Number(a.duracao_dias), predecessoraId: (a.predecessora_id ?? null) as string | null })));
-      const folhas = new Map((await folhasDoCanteiro(c, obra.id)).map((f) => [f.eapNoId, f]));
-      const tarefas = ativs
-        .filter((a) => folhas.has(a.eap_no_id))
-        .map((a) => ({
+      const folhas = await folhasDoCanteiro(c, obra.id);
+      const porNo = new Map(ativs.filter((a) => a.eap_no_id).map((a) => [a.eap_no_id as string, a]));
+      const servicosDa = new Map<string, typeof folhas>();
+      const atividadeDoNo = new Map<string, number>();
+      for (const f of folhas) {
+        const a = atividadeDoServico(f, porNo);
+        if (!a) continue;
+        servicosDa.set(a.id, [...(servicosDa.get(a.id) ?? []), f]);
+        atividadeDoNo.set(f.eapNoId, Number(a.numero));
+      }
+      // Uma linha por atividade e por central: etapa programada inteira pode passar por mais de uma central.
+      const tarefas = ativs.flatMap((a) => {
+        const servicos = servicosDa.get(a.id);
+        if (!servicos) return [];
+        const centrais = [...new Set(servicos.flatMap((f) => (f.central ? [f.central] : [])))];
+        return (centrais.length ? centrais : [null]).map((central) => ({
           atividade: Number(a.numero), descricao: (a.descricao_resumida ?? a.descricao) as string, inicio: datas.get(a.id)!.inicio, fim: datas.get(a.id)!.fim,
           predecessora: a.predecessora_id ? Number(ativs.find((x) => x.id === a.predecessora_id)?.numero ?? 0) || null : null,
-          central: folhas.get(a.eap_no_id)!.central, naObra: folhas.get(a.eap_no_id)!.naObra,
+          central, naObra: servicos.some((f) => f.naObra),
         }));
-      const atividadeDoNo = new Map(ativs.filter((a) => a.eap_no_id).map((a) => [a.eap_no_id as string, Number(a.numero)]));
+      });
       const os = (await osDaObra(c, obra.id)).filter((o) => o.status !== 'cancelada').map((o) => ({ codigo: o.codigo, atividade: atividadeDoNo.get(o.eapNoId) ?? null, descricao: o.servico, destino: o.destino, status: o.status, prazo: o.prazo, executor: o.executor }));
       const vertical = obra.tipo_canteiro === 'vertical';
       const ciclo = vertical

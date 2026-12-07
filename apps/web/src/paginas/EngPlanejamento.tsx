@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, lerNumero } from '../api';
 import { SecaoObra } from './EngSecoes';
+import { AvisosFluxo, CampoDestino, SugestaoDestinos, type Destino } from '../componentes/CanteiroFluxo';
+import { useSessao } from '../sessao';
 import { ROTULO_NIVEL, type No } from './EngObras';
 import { dataBr, diasEntre, mesesEntre, montarLinhas, somarDias, type Atividade } from './arvorePlanejamento';
 
@@ -120,6 +122,35 @@ function AbaAtividades({ obraId, nos, lista, recarregar, setErro, fechados, setF
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState('');
   const [foco, setFoco] = useState<'pred' | 'dias' | null>(null);
+  const { empresa, usuario } = useSessao();
+  // O destino no canteiro só aparece para quem contratou as centrais e pode editar.
+  const comCanteiro = (empresa?.contrato?.recursos ?? []).includes('centrais') && usuario?.perfil !== 'mestre_obra';
+  // O destino é por serviço (último nível da EAP), tenha a atividade sido lançada nele ou na etapa acima.
+  const [destinos, setDestinos] = useState(new Map<string, Destino>());
+  const lerDestinos = () =>
+    api<{ folhas: { eapNoId: string; central: string | null; naObra: boolean }[] }>(`/eng/obras/${obraId}/canteiro`)
+      .then((r) => setDestinos(new Map(r.folhas.map((f) => [f.eapNoId, { eapNoId: f.eapNoId, central: f.central, obra: f.naObra }]))))
+      .catch((e) => setErro((e as Error).message));
+  useEffect(() => {
+    if (comCanteiro) lerDestinos();
+  }, [obraId, comCanteiro, lista]);
+  const nomeDoNo = (id: string) => {
+    const n = nos.find((x) => x.id === id);
+    return n ? `${n.codigo} ${n.descricao}` : id;
+  };
+
+  async function mudarDestino(destino: Destino) {
+    setErro('');
+    setOcupado(true);
+    try {
+      await api(`/eng/obras/${obraId}/canteiro/destinos`, { metodo: 'PUT', corpo: { destinos: [destino] } });
+      await recarregar();
+    } catch (err) {
+      setErro((err as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
   const linhas = useMemo(() => montarLinhas(nos, lista, fechados), [nos, lista, fechados]);
   const nomeDe = (id: string | null) => idDe(lista.find((a) => a.id === id)?.numero);
   // Só tarefas (nós sem filhos) recebem atividade. Etapas e subetapas são resumos.
@@ -196,6 +227,7 @@ function AbaAtividades({ obraId, nos, lista, recarregar, setErro, fechados, setF
 
   return (
     <>
+      {comCanteiro && <AvisosFluxo obraId={obraId} versao={lista} />}
       <div className="card">
         <div className="acoes" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <h2 style={{ margin: 0 }}>Atividades</h2>
@@ -215,6 +247,7 @@ function AbaAtividades({ obraId, nos, lista, recarregar, setErro, fechados, setF
           </div>
         </div>
         <ControlesArvore nos={nos} fechados={fechados} setFechados={setFechados} />
+        {comCanteiro && lista.length > 0 && <SugestaoDestinos obraId={obraId} nomeDe={nomeDoNo} aoGravar={recarregar} />}
         {aviso && <p className="small muted nao-imprimir" style={{ marginTop: 8 }}>{aviso}</p>}
         {!linhas.length ? (
           <p className="muted" style={{ margin: 0 }}>Nenhuma atividade ainda. Monte a EAP e o orçamento, depois use “Atualizar pela EAP”.</p>
@@ -229,6 +262,7 @@ function AbaAtividades({ obraId, nos, lista, recarregar, setErro, fechados, setF
                   <th>Início</th>
                   <th>Fim</th>
                   <th className="num">Dias</th>
+                  {comCanteiro && <th className="nao-imprimir">Destino no canteiro</th>}
                   <th className="nao-imprimir" />
                 </tr>
               </thead>
@@ -253,6 +287,18 @@ function AbaAtividades({ obraId, nos, lista, recarregar, setErro, fechados, setF
                     </td>
                     <td>{l.fim ? dataBr(l.fim) : '—'}</td>
                     <td className="num">{l.dias ?? '—'}</td>
+                    {comCanteiro && (
+                      <td className="nao-imprimir">
+                        {!l.resumo && l.noId && destinos.has(l.noId) && (
+                          <CampoDestino
+                            valor={destinos.get(l.noId)!}
+                            rotulo={nomeDoNo(l.noId)}
+                            aoMudar={mudarDestino}
+                            desativado={ocupado}
+                          />
+                        )}
+                      </td>
+                    )}
                     <td className="acoes nao-imprimir">
                       {l.atividade && (
                         <>
