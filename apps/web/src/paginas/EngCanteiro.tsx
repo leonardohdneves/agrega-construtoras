@@ -494,6 +494,9 @@ const NOMES_STATUS_OS: Record<string, string> = { liberada: 'Liberada', em_execu
 function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; centrais: CentralResumo[]; podeEditar: boolean }) {
   const [tipo, setTipo] = useState(() => centrais.find((c) => c.servicos > 0)?.tipo ?? centrais[0]?.tipo ?? 'obra');
   const [executor, setExecutor] = useState('');
+  // Cartões abertos com todas as informações; o padrão é recolhido.
+  const [abertos, setAbertos] = useState<Set<string>>(new Set());
+  const alternar = (id: string) => setAbertos((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
   const [contratos, setContratos] = useState<ContratoOs[]>([]);
   const [quadro, setQuadro] = useState<Kanban | null>(null);
   const [erro, setErro] = useState('');
@@ -612,6 +615,15 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
         <p className="muted">Nenhum serviço nesta central. Associe os serviços da EAP na página da central.</p>
       ) : (
         <>
+        <div className="acoes" style={{ justifyContent: 'flex-end', marginTop: 8 }}>
+          <button
+            type="button"
+            className="btn btn-link"
+            onClick={() => setAbertos(abertos.size ? new Set() : new Set(quadro.colunas.flatMap((c) => c.frentes.map((f) => f.id))))}
+          >
+            {abertos.size ? 'Recolher todos' : 'Expandir todos'}
+          </button>
+        </div>
         {executores.length > 0 && (
           <div className="campo" style={{ maxWidth: 320, marginBottom: 10 }}>
             <label htmlFor="kb-exec">Executor</label>
@@ -625,18 +637,20 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
           {quadro.colunas.map((col) => ({ ...col, frentes: col.frentes.filter((f) => !executor || f.os?.equipe === executor) })).map((col) => (
             <section key={col.id} className="kanban-coluna" aria-label={col.nome}>
               <h3>{col.nome} <span className="muted">({col.frentes.length})</span></h3>
-              {col.frentes.map((f, i) => (
+              {col.frentes.map((f, i) => {
+                const aberto = abertos.has(f.id);
+                return (
                 <article key={f.id} className={`kanban-card prioridade-${f.prioridade}`}>
-                  <div>
+                  <div className={aberto ? undefined : 'kanban-resumo'} title={aberto ? undefined : f.descricao}>
                     <strong>{f.codigo}</strong> {f.descricao}
                   </div>
                   <div className="small muted">
                     Prioridade {NOMES_PRIORIDADE[f.prioridade].toLowerCase()}
                     {f.os && f.os.status !== 'cancelada' ? ` · ${f.os.codigo} · ${NOMES_STATUS_OS[f.os.status]}` : ''}
                   </div>
-                  {f.os && f.os.status !== 'cancelada' && detalhesOs(f.os) && <div className="small">{detalhesOs(f.os)}</div>}
+                  {aberto && f.os && f.os.status !== 'cancelada' && detalhesOs(f.os) && <div className="small">{detalhesOs(f.os)}</div>}
                   {f.os?.atrasada && <div className="small kanban-atrasada">Prazo vencido</div>}
-                  {f.os && f.os.status !== 'cancelada' && (f.os.materialPct !== null || f.os.aferido > 0) && (
+                  {aberto && f.os && f.os.status !== 'cancelada' && (f.os.materialPct !== null || f.os.aferido > 0) && (
                     <div className="small muted">
                       {f.os.materialPct !== null && `Material baixado ${f.os.materialPct.toLocaleString('pt-BR')}%`}
                       {f.os.materialPct !== null && f.os.quantidade !== null && ' · '}
@@ -666,18 +680,26 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
                   )}
                   {f.os?.problema && <div className="small kanban-atrasada">Problema apontado: {f.os.problema}</div>}
                   {f.os?.conclusaoInformada && f.os.status === 'em_execucao' && <div className="small"><span className="selo selo-aviso">Terceirizado informou que terminou: conferir</span></div>}
-                  {f.os?.contratoItemId && f.os.status === 'liberada' && <div className="small muted">{f.os.visualizada ? 'Visualizada pelo terceirizado' : 'Ainda não visualizada'}</div>}
-                  {f.os && f.os.status !== 'cancelada' && (
+                  {aberto && f.os?.contratoItemId && f.os.status === 'liberada' && <div className="small muted">{f.os.visualizada ? 'Visualizada pelo terceirizado' : 'Ainda não visualizada'}</div>}
+                  {aberto && f.os && f.os.status !== 'cancelada' && (
                     <div className="small">
                       {f.os.contratoNumero !== null && <span className="muted">Contrato {String(f.os.contratoNumero).padStart(4, '0')}{f.os.aMedir ? ' · a medir' : ''} · </span>}
                       <Link to={`/eng/canteiro/${obraId}/os/${f.os.id}`}>Imprimir OS</Link>
                     </div>
                   )}
-                  {f.predecessoras.length > 0 && (
+                  {aberto && f.predecessoras.length > 0 && (
                     <div className="small muted">
-                      Predecessoras: {f.predecessoras.map((p) => `${p.atividade} ${p.descricao}${p.codigoOs ? ` (${p.codigoOs})` : ''} — ${NOMES_SITUACAO_TAREFA[p.situacao] ?? p.situacao}`).join(' · ')}
+                      Predecessoras:
+                      <ul style={{ margin: '2px 0 0', paddingLeft: 18 }}>
+                        {f.predecessoras.map((p) => (
+                          <li key={`${p.atividade}-${p.codigoOs}`}>{p.atividade} {p.descricao}{p.codigoOs ? ` (${p.codigoOs})` : ''} — {NOMES_SITUACAO_TAREFA[p.situacao] ?? p.situacao}</li>
+                        ))}
+                      </ul>
                     </div>
                   )}
+                  <button type="button" className="btn btn-link small kanban-mais" aria-expanded={aberto} onClick={() => alternar(f.id)}>
+                    {aberto ? '▴ Recolher' : `▾ Ver detalhes${f.predecessoras.length ? ` · ${f.predecessoras.length} predecessora${f.predecessoras.length > 1 ? 's' : ''}` : ''}`}
+                  </button>
                   {formOs?.frenteId === f.id && (
                     <form className="kanban-os-form" onSubmit={salvarOs} aria-label={formOs.osId ? 'Editar OS' : 'Gerar OS'}>
                       <label>
@@ -777,7 +799,8 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
                     </div>
                   )}
                 </article>
-              ))}
+                );
+              })}
             </section>
           ))}
         </div>
