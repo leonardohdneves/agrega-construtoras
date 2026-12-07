@@ -462,7 +462,8 @@ export function EngCanteiroBoletimImprimir() {
 // a cor é a prioridade, a posição é a ordem do fluxo, e a coluna segue o status da OS da frente.
 type PredecessoraCard = { atividade: number; descricao: string; nivel: number; situacao: string; codigoOs: string | null };
 const NOMES_SITUACAO_TAREFA: Record<string, string> = { sem_central: 'fora das centrais', planejada: 'sem OS', liberada: 'liberada', em_execucao: 'em execução', concluida: 'concluída' };
-type OsCard = { id: string; numero: number; codigo: string; status: string; equipe: string; quantidade: number | null; unidade: string; prazo: string | null; atrasada: boolean; contratoItemId: string | null; contratoNumero: number | null; aMedir: boolean; problema: string | null; conclusaoInformada: boolean; visualizada: boolean };
+type OsCard = { id: string; numero: number; codigo: string; status: string; equipe: string; quantidade: number | null; unidade: string; prazo: string | null; atrasada: boolean; contratoItemId: string | null; contratoNumero: number | null; aMedir: boolean; problema: string | null; conclusaoInformada: boolean; visualizada: boolean;
+  aferido: number; materialPct: number | null; semMaterial: boolean };
 type ContratoOs = { contratoItemId: string; contratoNumero: number; fornecedor: string; descricao: string; unidade: string; contratado: number; emOs: number; medido: number; saldo: number };
 type FrenteCard = {
   id: string; eapNoId: string; codigo: string; descricao: string; prioridade: 'alta' | 'media' | 'baixa'; ordem: number; coluna: string; os: OsCard | null;
@@ -485,7 +486,7 @@ const detalhesOs = (os: OsCard) =>
   [os.equipe && `Equipe: ${os.equipe}`, os.quantidade !== null && `${os.quantidade.toLocaleString('pt-BR')} ${os.unidade}`.trim(), os.prazo && `Prazo ${formatarData(os.prazo)}`]
     .filter(Boolean)
     .join(' · ');
-type Kanban = { colunas: { id: string; nome: string; frentes: FrenteCard[] }[]; total: number };
+type Kanban = { colunas: { id: string; nome: string; frentes: FrenteCard[] }[]; total: number; travas?: { exigeMaterial: boolean; minimoPct: number; exigeAfericao: boolean; medeSoAferido: boolean } };
 
 const NOMES_PRIORIDADE: Record<FrenteCard['prioridade'], string> = { alta: 'Alta', media: 'Média', baixa: 'Baixa' };
 const NOMES_STATUS_OS: Record<string, string> = { liberada: 'Liberada', em_execucao: 'Em execução', concluida: 'Concluída', cancelada: 'Cancelada' };
@@ -635,6 +636,34 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
                   </div>
                   {f.os && f.os.status !== 'cancelada' && detalhesOs(f.os) && <div className="small">{detalhesOs(f.os)}</div>}
                   {f.os?.atrasada && <div className="small kanban-atrasada">Prazo vencido</div>}
+                  {f.os && f.os.status !== 'cancelada' && (f.os.materialPct !== null || f.os.aferido > 0) && (
+                    <div className="small muted">
+                      {f.os.materialPct !== null && `Material baixado ${f.os.materialPct.toLocaleString('pt-BR')}%`}
+                      {f.os.materialPct !== null && f.os.quantidade !== null && ' · '}
+                      {f.os.quantidade !== null && `aferido ${f.os.aferido.toLocaleString('pt-BR')} de ${f.os.quantidade.toLocaleString('pt-BR')} ${f.os.unidade}`}
+                    </div>
+                  )}
+                  {f.os?.semMaterial && (
+                    <div className="small kanban-atrasada">
+                      Sem material: baixado {(f.os.materialPct ?? 0).toLocaleString('pt-BR')}% de {quadro.travas?.minimoPct ?? 30}% exigidos
+                      {podeEditar && (
+                        <>
+                          {' '}
+                          <button
+                            type="button"
+                            className="btn btn-link"
+                            disabled={ocupado}
+                            onClick={() => {
+                              const j = window.prompt(`Justificativa para iniciar a ${f.os!.codigo} sem o material mínimo:`);
+                              if (j) executar(() => api(`/eng/obras/${obraId}/campo/os/${f.os!.id}/liberar-material`, { corpo: { justificativa: j } }));
+                            }}
+                          >
+                            Liberar sem material
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
                   {f.os?.problema && <div className="small kanban-atrasada">Problema apontado: {f.os.problema}</div>}
                   {f.os?.conclusaoInformada && f.os.status === 'em_execucao' && <div className="small"><span className="selo selo-aviso">Terceirizado informou que terminou: conferir</span></div>}
                   {f.os?.contratoItemId && f.os.status === 'liberada' && <div className="small muted">{f.os.visualizada ? 'Visualizada pelo terceirizado' : 'Ainda não visualizada'}</div>}
@@ -722,9 +751,12 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
                         <button type="button" className="btn btn-secundario" disabled={ocupado || formOs?.frenteId === f.id} onClick={() => abrirFormOs(f)}>Gerar OS</button>
                       )}
                       {col.id === 'liberada' && f.os && (
-                        <button type="button" className="btn btn-secundario" disabled={ocupado} onClick={() => iniciar(f.os!)}>Iniciar</button>
+                        <button type="button" className="btn btn-secundario" disabled={ocupado || f.os.semMaterial} title={f.os.semMaterial ? 'Falta material baixado do estoque' : undefined} onClick={() => iniciar(f.os!)}>Iniciar</button>
                       )}
-                      {col.id === 'em_execucao' && f.os && (
+                      {col.id === 'em_execucao' && f.os && quadro.travas?.exigeAfericao && (
+                        <Link className="btn btn-secundario" to="/eng/campo-os">Aferir em campo</Link>
+                      )}
+                      {col.id === 'em_execucao' && f.os && !quadro.travas?.exigeAfericao && (
                         <button type="button" className="btn btn-secundario" disabled={ocupado} onClick={() => executar(() => api(`${base}/os/${f.os!.id}`, { metodo: 'PATCH', corpo: { status: 'concluida' } }))}>Concluir</button>
                       )}
                       {(col.id === 'liberada' || col.id === 'em_execucao') && f.os && formOs?.frenteId !== f.id && (

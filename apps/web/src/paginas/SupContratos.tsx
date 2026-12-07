@@ -1,6 +1,7 @@
 import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useSessao } from '../sessao';
 import { api, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, hojeLocal, lerNumero, moedaCampo, NOMES_FORMA, type FormaPagamento, type PlanoConta } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
 import { ContratoJuridico } from '../componentes/ContratoJuridico';
@@ -368,6 +369,8 @@ export function NovoContrato() {
 
 // ---------- Detalhe ----------
 export function ContratoDetalhe() {
+  const { usuario: quemMuda } = useSessao();
+  const podeMudarMaterial = quemMuda?.perfil === 'dono' || quemMuda?.perfil === 'gestor';
   const { id } = useParams();
   const navegar = useNavigate();
   const [k, setK] = useState<Contrato | null>(null);
@@ -414,6 +417,7 @@ export function ContratoDetalhe() {
 
   if (!k) return erro ? <div className="alerta alerta-erro">{erro}</div> : <p className="muted">Carregando…</p>;
   const r = k.resumo;
+  const mudaMaterial = podeMudarMaterial;
 
   return (
     <div className="rel-doc rel-contrato">
@@ -442,6 +446,22 @@ export function ContratoDetalhe() {
       {aviso && <div className="alerta alerta-ok" role="status">{aviso}</div>}
       {k.status === 'aguardando_aprovacao' && <div className="alerta alerta-info nao-imprimir">Aguardando aprovação desde {formatarDataHora(k.enviadoAprovacaoEm)}. {k.regrasAprovacao}</div>}
       {k.status === 'reprovado' && k.motivoReprovacao && <div className="alerta alerta-erro nao-imprimir">Reprovado por {k.aprovadoPor ?? '—'}: {k.motivoReprovacao}. Ajuste e envie de novo.</div>}
+      <label className="nao-imprimir small" style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+        <input
+          type="checkbox"
+          checked={!!k.materialDoPrestador}
+          disabled={!mudaMaterial || ocupado}
+          onChange={async (e) => {
+            setErro('');
+            try {
+              setK((await api<{ contrato: typeof k }>(`/sup/contratos/${k.id}/material`, { metodo: 'PUT', corpo: { doPrestador: e.target.checked } })).contrato);
+            } catch (x) {
+              setErro((x as Error).message);
+            }
+          }}
+        />
+        Material por conta do prestador (as OS deste contrato não esperam saída do estoque)
+      </label>
       {k.vencido && <div className="alerta alerta-erro nao-imprimir">A vigência terminou em {formatarData(k.fim)}. Faça um aditivo de prazo ou encerre o contrato.</div>}
 
       {editar ? (

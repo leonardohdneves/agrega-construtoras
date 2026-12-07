@@ -1,4 +1,5 @@
 // Módulo Suprimentos · Compras: solicitações, cotações e mapa, pedidos de compra com aprovação e recebimento pela nota fiscal.
+import { codigoOs } from '../lib/canteiro-kanban.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Banco, Cliente } from '../db.ts';
@@ -1388,11 +1389,38 @@ export function rotasSuprimentos(banco: Banco) {
       return { colaboradores: r.rows.map((x) => ({ id: x.id, nome: x.nome, funcao: x.funcao ?? null, cargo: x.cargo ?? null })) };
     });
 
+    /** OS abertas cujo serviço é o nó da EAP escolhido ou está abaixo dele. */
+    async function osAbertasDaObra(c: Cliente | Banco, obraId: string, eapNoId: string | null) {
+      const r = await c.query(
+        `WITH RECURSIVE abaixo AS (SELECT id FROM eap_nos WHERE obra_id = $1 AND ($2::uuid IS NULL OR id = $2)
+                                   UNION SELECT n.id FROM eap_nos n JOIN abaixo a ON n.pai_id = a.id)
+         SELECT o.id, o.numero, o.status, o.equipe, f.central, f.eap_no_id, n.codigo, n.descricao
+           FROM canteiro_os o JOIN canteiro_frentes f ON f.id = o.frente_id JOIN eap_nos n ON n.id = f.eap_no_id
+          WHERE o.obra_id = $1 AND o.status IN ('liberada', 'em_execucao') AND f.eap_no_id IN (SELECT id FROM abaixo)
+          ORDER BY o.numero`,
+        [obraId, eapNoId],
+      );
+      return r.rows.map((o) => ({
+        id: o.id as string, codigo: codigoOs(Number(o.numero)), destino: o.central as string, executor: (o.equipe as string) ?? '',
+        eapNoId: o.eap_no_id as string, servico: `${o.codigo} ${o.descricao}`,
+      }));
+    }
+    app.get<{ Params: { id: string }; Querystring: { eapNoId?: string } }>('/obras/:id/os-abertas', async (req) => {
+      const empresaId = empresaDo(req);
+      await exigirObraAtribuida(req, empresaId, req.params.id);
+      const obra = (await banco.query('SELECT id FROM obras WHERE id::text = $1 AND empresa_id = $2', [req.params.id, empresaId])).rows[0];
+      if (!obra) throw naoEncontrado('Obra');
+      const eap = z.string().uuid().safeParse(req.query.eapNoId);
+      return { os: await osAbertasDaObra(banco, obra.id, eap.success ? eap.data : null) };
+    });
+
     // ----- Saída de material por etiqueta: cadastro com obra, etapa, funcionário e o almoxarife que entregou.
     const corpoPostSaidasMaterial = z
     .object({
       obraId: z.string().uuid('Escolha a obra.'),
       eapNoId: z.string().uuid('Escolha a etapa.'),
+      // Ordem de serviço que vai usar o material.
+      osId: z.string().uuid().nullable().optional(),
       colaboradorId: z.string().uuid('Escolha o colaborador.'),
       data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.'),
       observacao: z.string().trim().max(500).optional().nullable().transform((v) => v || null),
@@ -1417,11 +1445,13 @@ export function rotasSuprimentos(banco: Banco) {
         await validarApropriacaoObra(c, empresaId, d.obraId, null, d.eapNoId);
         if (!(await c.query('SELECT 1 FROM motoristas WHERE id = $1 AND empresa_id = $2 AND ativo AND excluido_em IS NULL', [d.colaboradorId, empresaId])).rowCount)
           throw new ErroHttp(400, 'Colaborador não encontrado ou inativo.');
+        if (d.osId && !(await osAbertasDaObra(c, d.obraId, d.eapNoId)).some((o) => o.id === d.osId))
+          throw new ErroHttp(400, 'Esta OS não está aberta para um serviço da etapa escolhida.');
         const numero = (await c.query("SELECT 'SAI-' || lpad((coalesce(max(substring(numero FROM '^SAI-([0-9]+)$')::int), 0) + 1)::text, 4, '0') AS numero FROM saidas_material WHERE empresa_id = $1", [empresaId])).rows[0].numero as string;
         const cab = (
           await c.query(
-            'INSERT INTO saidas_material (empresa_id, numero, data, obra_id, eap_no_id, colaborador_id, entregue_por_id, observacao) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
-            [empresaId, numero, d.data, d.obraId, d.eapNoId, d.colaboradorId, u.id, d.observacao],
+            'INSERT INTO saidas_material (empresa_id, numero, data, obra_id, eap_no_id, colaborador_id, entregue_por_id, observacao, os_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',
+            [empresaId, numero, d.data, d.obraId, d.eapNoId, d.colaboradorId, u.id, d.observacao, d.osId ?? null],
           )
         ).rows[0];
         for (const it of d.itens) {

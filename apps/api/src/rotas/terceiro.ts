@@ -7,6 +7,7 @@ import { auditar } from '../auditoria.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
 import { codigoOs, predecessorasPendentes } from '../lib/canteiro-kanban.ts';
 import { predecessorasPorTarefa } from '../lib/predecessoras-os.ts';
+import { exigirMaterialParaIniciar } from '../lib/controle-execucao.ts';
 import { empresaDo, exigir } from '../sessao.ts';
 
 const esquemaProblema = z.object({ texto: z.string().trim().min(3, 'Descreva o problema.').max(500) });
@@ -71,6 +72,7 @@ export function rotasTerceiro(banco: Banco) {
         if (o.status !== 'liberada') throw new ErroHttp(409, `A ${codigoOs(o.numero)} não está aguardando início.`);
         const pendentes = predecessorasPendentes((await predecessorasPorTarefa(c, o.obra_id)).get(o.eap_no_id) ?? []);
         if (pendentes.length) throw new ErroHttp(409, `Há serviços anteriores que ainda não terminaram: ${pendentes.map((p) => p.descricao).join('; ')}. Fale com o engenheiro da obra.`);
+        await exigirMaterialParaIniciar(c, o.obra_id, o.id);
         await c.query("UPDATE canteiro_os SET status = 'em_execucao', problema = NULL, atualizado_em = now() WHERE id = $1", [o.id]);
         return { status: 'em_execucao' };
       }));

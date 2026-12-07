@@ -14,11 +14,11 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 470 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 477 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
-154 rotas.
+159 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -39,7 +39,7 @@ Total: 470 rotas, 12 públicas, 4 do legado da concreteira.
 | `POST /api/eng/tabelas/{id}/itens/lote` |  | Dono, Gestor, Orçamentista |  | `itens`* |
 | `POST /api/eng/tabelas/{id}/itens/{itemId}/preco-ultima-compra` |  | Dono, Gestor, Orçamentista |  |  |
 | `GET /api/eng/obras` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra, Financeiro, Almoxarife |  |  |
-| `POST /api/eng/obras` |  | Dono, Gestor, Orçamentista |  | `codigo`, `nome`, `endereco`, `cidade`, `uf`, `responsavel`, `contatoObraNome`, `contatoObraTelefone`, `referenciaEntrega`, `status`, `tipo`, `tipoCanteiro`, `eapPadrao`, `dataInicio`, `dataPrevisao`, `nivelApropriacao`, `bdiModo`, `bdiPercentual`, `horasDia`, `empresaGrupoId`, `responsaveis`, `bdiParametros` |
+| `POST /api/eng/obras` |  | Dono, Gestor, Orçamentista |  | `codigo`, `nome`, `endereco`, `cidade`, `uf`, `responsavel`, `contatoObraNome`, `contatoObraTelefone`, `referenciaEntrega`, `status`, `tipo`, `tipoCanteiro`, `exigeMaterialInicio`, `materialMinimoPct`, `exigeAfericao`, `medeSoAferido`, `eapPadrao`, `dataInicio`, `dataPrevisao`, `nivelApropriacao`, `bdiModo`, `bdiPercentual`, `horasDia`, `empresaGrupoId`, `responsaveis`, `bdiParametros` |
 | `GET /api/eng/panorama` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `GET /api/eng/insumo-grupos` |  | Dono, Gestor, Orçamentista |  |  |
 | `POST /api/eng/insumo-grupos` |  | Dono, Gestor, Orçamentista |  | `nome`*, `ordem` |
@@ -55,7 +55,7 @@ Total: 470 rotas, 12 públicas, 4 do legado da concreteira.
 | `PUT /api/eng/obras/{id}/servicos/grupo` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `itemIds`*, `grupoId`* |
 | `POST /api/eng/obras/{id}/adotar-datas-planejamento` | Adota as datas do planejamento: início = primeira atividade; previsão = fim da última atividade. | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
 | `GET /api/eng/obras/{id}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
-| `PUT /api/eng/obras/{id}` |  | Dono, Gestor, Orçamentista |  | `nome`, `endereco`, `cidade`, `uf`, `responsavel`, `contatoObraNome`, `contatoObraTelefone`, `referenciaEntrega`, `status`, `tipoCanteiro`, `dataInicio`, `dataPrevisao`, `nivelApropriacao`, `bdiModo`, `bdiPercentual`, `horasDia`, `empresaGrupoId`, `responsaveis`, `bdiParametros` |
+| `PUT /api/eng/obras/{id}` |  | Dono, Gestor, Orçamentista |  | `nome`, `endereco`, `cidade`, `uf`, `responsavel`, `contatoObraNome`, `contatoObraTelefone`, `referenciaEntrega`, `status`, `tipoCanteiro`, `exigeMaterialInicio`, `materialMinimoPct`, `exigeAfericao`, `medeSoAferido`, `dataInicio`, `dataPrevisao`, `nivelApropriacao`, `bdiModo`, `bdiPercentual`, `horasDia`, `empresaGrupoId`, `responsaveis`, `bdiParametros` |
 | `GET /api/eng/obras/{id}/itens` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra, Financeiro, Almoxarife | `tipo`, `busca` |  |
 | `GET /api/eng/obras/{id}/itens/{itemId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `PATCH /api/eng/obras/{id}/itens/{itemId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `descricao`, `unidade`, `preco`, `unidadesCompra`, `grupoInsumoId` |
@@ -85,6 +85,11 @@ Total: 470 rotas, 12 públicas, 4 do legado da concreteira.
 | `PUT /api/eng/obras/{id}/canteiro/destinos` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `destinos`* |
 | `POST /api/eng/obras/{id}/canteiro/destinos/sugerir-ia` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
 | `GET /api/eng/obras/{id}/canteiro/relatorio-os` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
+| `GET /api/eng/campo/os` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
+| `POST /api/eng/obras/{id}/campo/os/{oid}/iniciar` |  | Dono, Gestor, Engenheiro de obra, Mestre de obra |  | `confirmarPredecessoras` |
+| `POST /api/eng/obras/{id}/campo/os/{oid}/aferir` |  | Dono, Gestor, Engenheiro de obra, Mestre de obra |  | `quantidade`, `concluir` |
+| `POST /api/eng/obras/{id}/campo/os/{oid}/devolver` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  | `motivo`* |
+| `POST /api/eng/obras/{id}/campo/os/{oid}/liberar-material` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `justificativa`* |
 | `GET /api/eng/canteiro/panorama` |  | Dono, Gestor, Orçamentista |  |  |
 | `GET /api/eng/obras/{id}/canteiro/analise` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `POST /api/eng/obras/{id}/canteiro/analise/ia` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
@@ -250,7 +255,7 @@ Total: 470 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Suprimentos
 
-94 rotas.
+96 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -264,8 +269,9 @@ Total: 470 rotas, 12 públicas, 4 do legado da concreteira.
 | `GET /api/sup/etiquetas` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo, Almoxarife |  |  |
 | `GET /api/sup/etiquetas/{id}` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo, Almoxarife |  |  |
 | `GET /api/sup/colaboradores` | Colaboradores: o mesmo cadastro do Administrativo (motoristas), só os ativos. Quem pega material na saída. | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo, Almoxarife |  |  |
+| `GET /api/sup/obras/{id}/os-abertas` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo, Almoxarife | `eapNoId` |  |
 | `GET /api/sup/saidas-material` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo, Almoxarife |  |  |
-| `POST /api/sup/saidas-material` |  | Dono, Gestor, Comprador, Administrativo, Almoxarife |  | `obraId`*, `eapNoId`*, `colaboradorId`*, `data`*, `observacao`, `itens`* |
+| `POST /api/sup/saidas-material` |  | Dono, Gestor, Comprador, Administrativo, Almoxarife |  | `obraId`*, `eapNoId`*, `osId`, `colaboradorId`*, `data`*, `observacao`, `itens`* |
 | `GET /api/sup/panorama` |  | Dono, Gestor |  |  |
 | `GET /api/sup/solicitacoes` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `POST /api/sup/solicitacoes` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `obraId`*, `data`, `necessidade`, `observacao`, `itens`* **ou** `tipo`, `obraId`*, `data`, `necessidade`, `observacao`, `planoContaId`*, `escopo`*, `modalidade`, `itens`* |
@@ -317,9 +323,10 @@ Total: 470 rotas, 12 públicas, 4 do legado da concreteira.
 | `POST /api/sup/contratos/{id}/restaurar` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `POST /api/sup/contratos/{id}/cancelar` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `GET /api/sup/medicoes` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
-| `POST /api/sup/medicoes` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `contratoId`*, `osIds`, `periodoInicio`*, `periodoFim`*, `data`, `observacao`, `itens`, `valor`, `percentual`, `descontos` |
+| `POST /api/sup/medicoes` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `contratoId`*, `osIds`, `justificativaSemAfericao`, `periodoInicio`*, `periodoFim`*, `data`, `observacao`, `itens`, `valor`, `percentual`, `descontos` |
 | `GET /api/sup/medicoes/{id}` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
-| `PUT /api/sup/medicoes/{id}` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `contratoId`*, `osIds`, `periodoInicio`*, `periodoFim`*, `data`, `observacao`, `itens`, `valor`, `percentual`, `descontos` |
+| `PUT /api/sup/medicoes/{id}` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `contratoId`*, `osIds`, `justificativaSemAfericao`, `periodoInicio`*, `periodoFim`*, `data`, `observacao`, `itens`, `valor`, `percentual`, `descontos` |
+| `PUT /api/sup/contratos/{id}/material` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `doPrestador`* |
 | `GET /api/sup/contratos/{id}/os-a-medir` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `POST /api/sup/medicoes/{id}/enviar-aprovacao` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `POST /api/sup/medicoes/{id}/aprovar` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |

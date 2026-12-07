@@ -8,7 +8,26 @@ type Os = {
   id: string; codigo: string; status: 'liberada' | 'em_execucao' | 'concluida'; destino: string; servico: string; obraId: string; obra: string;
   executor: string; contratoNumero: number | null; quantidade: number | null; unidade: string; prazo: string | null; atrasada: boolean;
   aMedir: boolean; medida: boolean; problema: string | null; conclusaoInformada: boolean; visualizada: boolean; terceirizado: boolean;
+  aferido: number; medido: number; materialPct: number | null; semMaterial: boolean; materialDoPrestador: boolean; liberacaoMaterial: string | null;
 };
+
+/** Material baixado × executado aferido × medido de cada OS, em % da OS. */
+function cruzamento(o: Os): { material: number | null; executado: number | null; medido: number | null; selo: string; texto: string; detalhe: string } {
+  const pct = (n: number) => (o.quantidade ? Math.round((n / o.quantidade) * 100) : null);
+  const executado = pct(o.aferido);
+  const medido = pct(o.medido);
+  const material = o.materialDoPrestador ? null : o.materialPct;
+  const base = { material, executado, medido };
+  if (o.semMaterial) return { ...base, selo: 'selo-perigo', texto: 'Travada', detalhe: 'sem o material mínimo' };
+  if (medido !== null && executado !== null && medido > executado + 0.5) return { ...base, selo: 'selo-perigo', texto: 'Medido acima', detalhe: 'mediu mais que o aferido' };
+  if (o.liberacaoMaterial) return { ...base, selo: 'selo-aviso', texto: 'Exceção', detalhe: o.liberacaoMaterial };
+  if (material !== null && executado !== null && o.status !== 'liberada') {
+    if (material + 10 < executado) return { ...base, selo: 'selo-aviso', texto: 'Falta baixa', detalhe: 'executou mais do que saiu do estoque' };
+    if (executado > 0 && material > executado + 25) return { ...base, selo: 'selo-aviso', texto: 'Consumo alto', detalhe: 'saiu mais material que o executado' };
+  }
+  return { ...base, selo: 'selo-ok', texto: 'Coerente', detalhe: '' };
+}
+const pctTexto = (n: number | null) => (n === null ? '—' : `${n.toLocaleString('pt-BR')}%`);
 type Aviso = { gravidade: 'perigo' | 'aviso' | 'info'; titulo: string; obra: string; obraId: string };
 
 type Grupo = 'liberada' | 'em_execucao' | 'atrasada' | 'concluida' | 'a_medir';
@@ -180,6 +199,44 @@ export function PanoramaCanteiro() {
           </div>
         )}
         <p className="small muted" style={{ marginBottom: 0 }}>Barra de etapas: liberada, em execução, concluída, medida. Canceladas não aparecem.</p>
+      </section>
+
+      <section className="card">
+        <h2 style={{ marginTop: 0 }}>Cruzamento: estoque, campo e medição</h2>
+        <p className="small muted" style={{ marginTop: 0 }}>Para cada OS: quanto do material previsto saiu do estoque, quanto o mestre de obra aferiu e quanto já foi medido.</p>
+        {(() => {
+          const linhas = filtradas.filter((o) => o.status !== 'liberada' || o.semMaterial).map((o) => ({ o, c: cruzamento(o) }));
+          const ordem: Record<string, number> = { Travada: 0, 'Medido acima': 1, 'Falta baixa': 2, 'Consumo alto': 3, Exceção: 4, Coerente: 5 };
+          linhas.sort((a, b) => ordem[a.c.texto] - ordem[b.c.texto]);
+          if (!linhas.length) return <p className="muted" style={{ margin: 0 }}>Nenhuma OS iniciada com estes filtros.</p>;
+          return (
+            <div className="tabela-caixa">
+              <table className="tabela" style={{ minWidth: 720 }}>
+                <thead>
+                  <tr><th>Serviço e OS</th><th style={{ textAlign: 'right' }}>Material baixado</th><th style={{ textAlign: 'right' }}>Executado aferido</th><th style={{ textAlign: 'right' }}>Medido</th><th>Situação</th></tr>
+                </thead>
+                <tbody>
+                  {linhas.map(({ o, c }) => (
+                    <tr key={o.id}>
+                      <td style={{ maxWidth: 340 }}>
+                        <Link className="mono" to={`/eng/canteiro/${o.obraId}/os/${o.id}`}>{o.codigo}</Link>{' '}
+                        <span title={o.servico}>{o.servico.length > 60 ? `${o.servico.slice(0, 60)}…` : o.servico}</span>
+                        <div className="small muted">{o.obra}</div>
+                      </td>
+                      <td className="mono" style={{ textAlign: 'right' }}>{o.materialDoPrestador ? <span className="small muted">do prestador</span> : pctTexto(c.material)}</td>
+                      <td className="mono" style={{ textAlign: 'right' }}>{pctTexto(c.executado)}</td>
+                      <td className="mono" style={{ textAlign: 'right' }}>{o.terceirizado ? pctTexto(c.medido) : <span className="small muted">equipe própria</span>}</td>
+                      <td>
+                        <span className={`selo ${c.selo}`}>{c.texto}</span>
+                        {c.detalhe && <div className="small muted">{c.detalhe}</div>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          );
+        })()}
       </section>
     </>
   );

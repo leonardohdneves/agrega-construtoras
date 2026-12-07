@@ -118,7 +118,7 @@ const FINANCEIRO_PARCIAL = [/^\/api\/fin\/resumo\/?$/, /^\/api\/fin\/(contas|pla
  * Módulo liberado além do padrão do perfil dá acesso completo a ele.
  */
 /** Almoxarife: estoques, saídas por etiqueta, funcionários e as leituras de obra e EAP que a tela usa. */
-const ALMOXARIFADO = [/^\/api\/sup\/(estoques?|obras\/[^/]+\/estoques|colaboradores|etiquetas|saidas-material|patrimonio)(\/|$)/];
+const ALMOXARIFADO = [/^\/api\/sup\/(estoques?|obras\/[^/]+\/(estoques|os-abertas)|colaboradores|etiquetas|saidas-material|patrimonio)(\/|$)/];
 const ALMOXARIFADO_CONSULTAS = [/^\/api\/eng\/obras\/?$/, /^\/api\/eng\/obras\/[^/]+\/(itens|eap)\/?$/, /^\/api\/sup\/pedidos(\/[^/]+)?\/?$/];
 
 /**
@@ -135,7 +135,7 @@ const SUPRIMENTOS_ENGENHEIRO: { rx: RegExp; metodos: string[] }[] = [
   { rx: /^\/api\/sup\/pedidos(\/[^/]+)?\/?$/, metodos: ['GET'] },
   { rx: /^\/api\/sup\/(estoque|estoques|etiquetas|saidas-material|colaboradores)\/?$/, metodos: ['GET'] },
   { rx: /^\/api\/sup\/etiquetas\/[^/]+\/?$/, metodos: ['GET'] },
-  { rx: /^\/api\/sup\/obras\/[^/]+\/estoques\/?$/, metodos: ['GET'] },
+  { rx: /^\/api\/sup\/obras\/[^/]+\/(estoques|os-abertas)\/?$/, metodos: ['GET'] },
 ];
 
 export function acessoPermitido(o: Pedido & { perfilSecundario?: Perfil | null }): boolean {
@@ -159,7 +159,9 @@ function permitidoAoPerfil(o: Pedido): boolean {
   // Quem tem o Financeiro apropria notas e lançamentos a obra, insumo, etapa e estoque: precisa dessas listas (P11).
   if (o.metodo === 'GET' && efetivos.includes('financeiro') && CONSULTAS_FINANCEIRO.some((rx) => rx.test(path))) return true;
   if (o.perfil === 'mestre_obra') {
-    // Consulta da Engenharia das obras atribuídas (a rota confere a obra). Nada de alterar.
+    // OS em campo: iniciar, aferir e devolver nas obras atribuídas. É a única alteração dele.
+    if (o.metodo === 'POST' && efetivos.includes('engenharia') && /^\/api\/eng\/obras\/[^/]+\/campo\/os\/[^/]+\/(iniciar|aferir|devolver)\/?$/.test(path)) return true;
+    // No mais, consulta da Engenharia das obras atribuídas (a rota confere a obra).
     // A leitura do 3D usa POST só para receber o arquivo; não grava nada.
     const leitura3d = /^\/api\/eng\/ifc\/geometria\/?$/.test(path);
     if ((o.metodo === 'GET' || leitura3d) && modulo === 'engenharia' && efetivos.includes('engenharia')) return true;

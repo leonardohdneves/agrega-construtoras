@@ -2,7 +2,8 @@ import { LeituraIa, type DadosLidos } from '../componentes/LeituraIa';
 import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { api, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, hojeLocal, lerNumero, moedaCampo, NOMES_FORMA, somarDias, type FormaPagamento } from '../api';
+import { useSessao } from '../sessao';
+import { api, ErroApi, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, hojeLocal, lerNumero, moedaCampo, NOMES_FORMA, somarDias, type FormaPagamento } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
 import {
   Assinatura,
@@ -108,6 +109,10 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
   const [ds, setDs] = useState<{ descricao: string; valor: string }[]>(() => (inicial?.descontos ?? []).map((x) => ({ descricao: x.descricao, valor: moedaCampo(x.valor) })));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const { usuario } = useSessao();
+  const liberaSemAfericao = usuario?.perfil === 'dono' || usuario?.perfil === 'gestor' || usuario?.perfilSecundario === 'gestor';
+  // A obra só mede o aferido e a medição passou: o gestor pode seguir com justificativa.
+  const [semAfericao, setSemAfericao] = useState<string | null>(null);
   // OS de campo concluídas e ainda não medidas: preenchem as quantidades sem redigitar.
   const [osPendentes, setOsPendentes] = useState<{ id: string; codigo: string; contratoItemId: string; quantidade: number; unidade: string; servico: string }[]>([]);
   const [osUsadas, setOsUsadas] = useState<string[]>([]);
@@ -166,6 +171,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
         descontos.push({ descricao: x.descricao.trim(), valor: v });
       }
       corpo.descontos = descontos;
+      if (semAfericao !== null) corpo.justificativaSemAfericao = semAfericao.trim();
       if (!inicial && osUsadas.length && modoItens === 'quantidades') corpo.osIds = osUsadas;
       setOcupado(true);
       const r = inicial
@@ -174,6 +180,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
       aoSalvar(r.medicao);
     } catch (err) {
       setErro((err as Error).message);
+      if (err instanceof ErroApi && err.dados?.codigo === 'sem_afericao' && liberaSemAfericao && semAfericao === null) setSemAfericao('');
       setOcupado(false);
     }
   }
@@ -181,6 +188,13 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
   return (
     <form className="card form" onSubmit={salvar}>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
+      {semAfericao !== null && (
+        <div className="campo">
+          <label htmlFor="md-sem-afericao">Justificativa para medir acima do aferido</label>
+          <input id="md-sem-afericao" maxLength={500} value={semAfericao} onChange={(e) => setSemAfericao(e.target.value)} placeholder="Ex.: serviço conferido pela diretoria em visita" />
+          <span className="small muted">Fica registrada na medição e aparece no cruzamento do painel.</span>
+        </div>
+      )}
       <div className="campos">
         <div className="campo">
           <label htmlFor="md-ini">Período de</label>
@@ -197,7 +211,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
       </div>
       {osPendentes.length > 0 && (
         <div className="alerta alerta-aviso">
-          {osPendentes.length} OS de campo concluída(s) a medir: {osPendentes.map((o) => `${o.codigo} (${qtd(o.quantidade, o.unidade)})`).join(', ')}.{' '}
+          {osPendentes.length} OS de campo com quantidade aferida a medir: {osPendentes.map((o) => `${o.codigo} (${qtd(o.quantidade, o.unidade)})`).join(', ')}.{' '}
           {osUsadas.length ? <b>Quantidades preenchidas. Confira antes de salvar.</b> : <button type="button" className="btn btn-secundario" onClick={usarOs}>Preencher com as OS</button>}
         </div>
       )}

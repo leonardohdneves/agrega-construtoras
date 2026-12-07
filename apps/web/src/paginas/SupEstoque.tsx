@@ -64,7 +64,14 @@ export function SupEstoque() {
   const [soComSaldo, setSoComSaldo] = useState(true);
   const [colaboradores, setColaboradores] = useState<Colaborador[]>([]);
   const [saidas, setSaidas] = useState<SaidaMaterial[]>([]);
-  const [saida, setSaida] = useState({ colaboradorId: '', eapNoId: '', data: hoje(), observacao: '' });
+  const [saida, setSaida] = useState({ colaboradorId: '', eapNoId: '', data: hoje(), observacao: '', osId: '' });
+  // OS abertas do serviço escolhido: o material sai para uma ordem de serviço.
+  const [osAbertas, setOsAbertas] = useState<{ id: string; codigo: string; servico: string; executor: string }[]>([]);
+  useEffect(() => {
+    setOsAbertas([]);
+    if (!obraId || !saida.eapNoId) return;
+    api<{ os: { id: string; codigo: string; servico: string; executor: string }[] }>(`/sup/obras/${obraId}/os-abertas?eapNoId=${saida.eapNoId}`).then((r) => setOsAbertas(r.os)).catch(() => setOsAbertas([]));
+  }, [obraId, saida.eapNoId]);
   const [itensSaida, setItensSaida] = useState<ItemSaida[]>([]);
   const [codigo, setCodigo] = useState('');
   const [leitor, setLeitor] = useState(false);
@@ -120,7 +127,7 @@ export function SupEstoque() {
   useEffect(() => {
     setErro(null); setAviso(null); setAberto(null);
     setItensSaida([]); setCodigo('');
-    setSaida({ colaboradorId: '', eapNoId: '', data: hoje(), observacao: '' });
+    setSaida({ colaboradorId: '', eapNoId: '', data: hoje(), observacao: '', osId: '' });
     setTransf({ obraItemId: '', eapNoId: '', origemId: '', destinoId: '', quantidade: '', data: hoje(), observacao: '' });
     setInsumos([]);
     setEtapas([]);
@@ -193,12 +200,13 @@ export function SupEstoque() {
           colaboradorId: saida.colaboradorId,
           data: saida.data,
           observacao: saida.observacao || null,
+          osId: saida.osId || null,
           itens: itensSaida.map((i) => ({ etiquetaId: i.etiqueta.id, quantidade: lerNumero(i.quantidade) ?? i.quantidade })),
         },
       });
       setAviso(`Saída ${r.numero} registrada.`);
       setItensSaida([]);
-      setSaida({ colaboradorId: '', eapNoId: '', data: hoje(), observacao: '' });
+      setSaida({ colaboradorId: '', eapNoId: '', data: hoje(), observacao: '', osId: '' });
       await Promise.all([carregarObra(obraId), carregarSaidas()]);
     } catch (err) {
       msg(err);
@@ -392,9 +400,16 @@ export function SupEstoque() {
               </label>
               <label className="campo">
                 <span>Etapa da EAP</span>
-                <select aria-label="Etapa da saída" required value={saida.eapNoId} onChange={(e) => setSaida({ ...saida, eapNoId: e.target.value })}>
+                <select aria-label="Etapa da saída" required value={saida.eapNoId} onChange={(e) => setSaida({ ...saida, eapNoId: e.target.value, osId: '' })}>
                   <option value="">Escolha…</option>
                   {opcoesEap(etapas, nivelEap).map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
+                </select>
+              </label>
+              <label className="campo">
+                <span>Ordem de serviço</span>
+                <select aria-label="OS da saída" value={saida.osId} onChange={(e) => setSaida({ ...saida, osId: e.target.value })} disabled={!osAbertas.length}>
+                  <option value="">{osAbertas.length ? 'Sem OS (só a etapa)' : 'Nenhuma OS aberta nesta etapa'}</option>
+                  {osAbertas.map((o) => <option key={o.id} value={o.id}>{o.codigo} · {o.servico}{o.executor ? ` · ${o.executor}` : ''}</option>)}
                 </select>
               </label>
               <label className="campo">

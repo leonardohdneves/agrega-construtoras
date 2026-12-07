@@ -1,5 +1,6 @@
 // Suprimentos · Contratos com prestadores de serviço, medições e autorizações de pagamento.
 // A autorização aprovada gera a conta a pagar do fornecedor (valor líquido) e a dos impostos retidos.
+import { controleDasOs } from '../lib/controle-execucao.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Banco, Cliente } from '../db.ts';
@@ -175,6 +176,7 @@ async function detalharContrato(c: Cliente, empresaId: string, id: string, usuar
     formaPagamento: k.forma_pagamento as string | null,
     retencoes: { caucao: pctNum(k.caucao_pct), iss: pctNum(k.iss_pct), inss: pctNum(k.inss_pct), ir: pctNum(k.ir_pct), pcc: pctNum(k.pcc_pct) },
     observacao: k.observacao as string | null,
+    materialDoPrestador: !!k.material_do_prestador,
     // Endereço gravado no contrato, quando houver; senão o do cadastro (empresa que executa a obra e prestador).
     // Antes o gravado era ignorado na leitura (P32).
     enderecoContratante: (k.endereco_contratante as string | null) || (k.obra_endereco as string | null) || null,
@@ -414,20 +416,71 @@ async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuari
   };
 }
 
-async function ligarOsNaMedicao(c: Cliente, contratoId: string, medicaoId: string, osIds: string[]) {
+/** OS do contrato com quantidade que pode ser medida agora (aferida, ou concluída quando a obra não exige aferição). */
+async function osAMedir(c: Cliente | Banco, contratoId: string) {
   const r = await c.query(
-    `UPDATE canteiro_os o SET medicao_id = $2 FROM contratos_itens ci
-      WHERE ci.id = o.contrato_item_id AND ci.contrato_id = $1 AND o.id = ANY($3::uuid[]) AND o.status = 'concluida'
-        AND NOT EXISTS (SELECT 1 FROM medicoes m WHERE m.id = o.medicao_id AND m.status <> 'cancelada')`,
-    [contratoId, medicaoId, osIds],
+    `SELECT o.id, o.numero, o.obra_id, o.unidade, o.contrato_item_id, n.codigo, n.descricao
+       FROM canteiro_os o JOIN contratos_itens ci ON ci.id = o.contrato_item_id JOIN canteiro_frentes f ON f.id = o.frente_id JOIN eap_nos n ON n.id = f.eap_no_id
+      WHERE ci.contrato_id = $1 AND o.status <> 'cancelada' ORDER BY o.numero`,
+    [contratoId],
   );
-  if (r.rowCount !== new Set(osIds).size) throw new ErroHttp(409, 'Alguma OS escolhida não está concluída, é de outro contrato ou já foi medida.');
+  const controles = new Map<string, Awaited<ReturnType<typeof controleDasOs>>>();
+  const lista = [];
+  for (const o of r.rows) {
+    if (!controles.has(o.obra_id)) controles.set(o.obra_id, await controleDasOs(c, o.obra_id));
+    const k = controles.get(o.obra_id)!.os.get(o.id);
+    if (!k || (k.aMedir <= 0 && !(k.quantidade === null && k.status === 'concluida' && !controles.get(o.obra_id)!.travas.medeSoAferido))) continue;
+    lista.push({ id: o.id as string, codigo: codigoOs(Number(o.numero)), contratoItemId: o.contrato_item_id as string, quantidade: k.aMedir, unidade: o.unidade as string, servico: `${o.codigo} ${o.descricao}` });
+  }
+  return lista;
+}
+
+/** Reparte a quantidade medida de cada item entre as OS escolhidas; o que sobrar continua a medir. */
+async function ligarOsNaMedicao(c: Cliente, contratoId: string, medicaoId: string, osIds: string[]) {
+  await c.query('DELETE FROM medicoes_os WHERE medicao_id = $1', [medicaoId]);
+  if (!osIds.length) return;
+  const escolhidas = (await osAMedir(c, contratoId)).filter((o) => osIds.includes(o.id));
+  if (escolhidas.length !== new Set(osIds).size) throw new ErroHttp(409, 'Alguma OS escolhida não tem quantidade a medir, é de outro contrato ou já foi medida.');
+  const resta = new Map(
+    (await c.query('SELECT contrato_item_id, sum(quantidade) AS q FROM medicoes_itens WHERE medicao_id = $1 AND contrato_item_id IS NOT NULL GROUP BY 1', [medicaoId])).rows.map((x) => [x.contrato_item_id as string, Number(x.q)]),
+  );
+  for (const o of escolhidas) {
+    const q = Math.min(o.quantidade, resta.get(o.contratoItemId) ?? 0);
+    resta.set(o.contratoItemId, r3((resta.get(o.contratoItemId) ?? 0) - q));
+    if (q > 0 || o.quantidade === 0) await c.query('INSERT INTO medicoes_os (medicao_id, os_id, quantidade) VALUES ($1,$2,$3)', [medicaoId, o.id, r3(q)]);
+  }
+}
+
+/** Obra que só mede o que foi aferido: cada item do contrato fica limitado ao aferido nas OS dele. */
+async function conferirAferido(c: Cliente, medicaoId: string, contratoId: string, justificativa: string | null, podeLiberar: boolean) {
+  const r = await c.query(
+    `SELECT ci.descricao, ci.unidade, sum(mi.quantidade) AS agora,
+            coalesce((SELECT sum(o.aferido) FROM canteiro_os o WHERE o.contrato_item_id = ci.id AND o.status <> 'cancelada'), 0) AS aferido,
+            coalesce((SELECT sum(x.quantidade) FROM medicoes_itens x JOIN medicoes m ON m.id = x.medicao_id WHERE x.contrato_item_id = ci.id AND m.status <> 'cancelada' AND m.id <> $1), 0) AS outros
+       FROM medicoes_itens mi JOIN contratos_itens ci ON ci.id = mi.contrato_item_id JOIN contratos k ON k.id = ci.contrato_id JOIN obras b ON b.id = k.obra_id
+      WHERE mi.medicao_id = $1 AND k.id = $2 AND b.mede_so_aferido AND ci.indireto_no_id IS NULL
+      GROUP BY ci.id`,
+    [medicaoId, contratoId],
+  );
+  const passou = r.rows.filter((x) => Number(x.agora) > Number(x.aferido) - Number(x.outros) + 0.0005);
+  let motivo: string | null = null;
+  if (passou.length) {
+    const x = passou[0];
+    const saldo = Math.max(0, r3(Number(x.aferido) - Number(x.outros)));
+    if (!justificativa || justificativa.length < 5)
+      throw new ErroHttp(409, `"${x.descricao}": há ${saldo.toLocaleString('pt-BR')} ${x.unidade} aferidos a medir e a medição tem ${Number(x.agora).toLocaleString('pt-BR')}. Peça a aferição ao mestre de obra${podeLiberar ? ' ou escreva a justificativa para medir assim mesmo' : ''}.`, { codigo: 'sem_afericao' });
+    if (!podeLiberar) throw new ErroHttp(403, 'Só o gestor ou o dono libera medição acima do aferido.');
+    motivo = justificativa;
+  }
+  await c.query('UPDATE medicoes SET justificativa_sem_afericao = $2 WHERE id = $1', [medicaoId, motivo]);
 }
 
 const esquemaMedicao = z.object({
   contratoId: z.string().regex(UUID, 'Escolha o contrato.'),
   // OS de campo concluídas que esta medição está pagando.
   osIds: z.array(z.string().regex(UUID)).max(500).optional(),
+  // Exceção do gestor quando a obra só mede o que foi aferido.
+  justificativaSemAfericao: z.string().trim().max(500).optional(),
   periodoInicio: dataObr('Informe o início do período medido.'),
   periodoFim: dataObr('Informe o fim do período medido.'),
   data: dataOpc,
@@ -855,19 +908,26 @@ export function rotasContratos(banco: Banco) {
 
     app.get<{ Params: { id: string } }>('/medicoes/:id', async (req) => ({ medicao: await detalharMedicao(banco, empresaDo(req), req.params.id, usuarioDe(req)) }));
 
-    /** OS de campo concluídas do contrato que ainda não entraram em medição. */
+    const esquemaMaterial = z.object({ doPrestador: z.boolean() });
+    app.put<{ Params: { id: string } }>('/contratos/:id/material', { schema: { body: esquemaMaterial } }, async (req) => {
+      const d = esquemaMaterial.parse(req.body);
+      const empresaId = empresaDo(req);
+      const u = usuarioDe(req);
+      if (![u.perfil, u.perfilSecundario].some((p) => p === 'dono' || p === 'gestor')) throw new ErroHttp(403, 'Só o gestor ou o dono muda quem fornece o material.');
+      await emTransacao(banco, async (c) => {
+        const k = await carregarContrato(c, empresaId, req.params.id, true);
+        await c.query('UPDATE contratos SET material_do_prestador = $2, atualizado_em = now() WHERE id = $1', [k.id, d.doPrestador]);
+        await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'contratos', entidadeId: k.id, depois: { materialDoPrestador: d.doPrestador } });
+      });
+      return { contrato: await detalharContrato(banco, empresaId, req.params.id, u) };
+    });
+
+    const liberaSemAfericao = (u: { perfil: string; perfilSecundario?: string | null }) => [u.perfil, u.perfilSecundario].some((p) => p === 'dono' || p === 'gestor');
+
+    /** OS de campo do contrato com quantidade a medir. */
     app.get<{ Params: { id: string } }>('/contratos/:id/os-a-medir', async (req) => {
       const k = await carregarContrato(banco, empresaDo(req), req.params.id);
-      const r = await banco.query(
-        `SELECT o.id, o.numero, o.quantidade, o.unidade, o.contrato_item_id, n.codigo, n.descricao
-           FROM canteiro_os o JOIN contratos_itens ci ON ci.id = o.contrato_item_id JOIN canteiro_frentes f ON f.id = o.frente_id JOIN eap_nos n ON n.id = f.eap_no_id
-          WHERE ci.contrato_id = $1 AND o.status = 'concluida' AND NOT EXISTS (SELECT 1 FROM medicoes m WHERE m.id = o.medicao_id AND m.status <> 'cancelada')
-          ORDER BY o.numero`,
-        [k.id],
-      );
-      return {
-        os: r.rows.map((o) => ({ id: o.id as string, codigo: codigoOs(Number(o.numero)), contratoItemId: o.contrato_item_id as string, quantidade: Number(o.quantidade ?? 0), unidade: o.unidade as string, servico: `${o.codigo} ${o.descricao}` })),
-      };
+      return { os: await osAMedir(banco, k.id as string) };
     });
 
     app.post('/medicoes', { schema: { body: esquemaMedicao } }, async (req, reply) => {
@@ -886,6 +946,7 @@ export function rotasContratos(banco: Banco) {
           )
         ).rows[0];
         const v = await gravarMedicao(c, empresaId, m.id, k, d);
+        await conferirAferido(c, m.id, k.id as string, d.justificativaSemAfericao ?? null, liberaSemAfericao(u));
         if (d.osIds?.length) await ligarOsNaMedicao(c, k.id as string, m.id, d.osIds);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'criar', entidade: 'medicoes', entidadeId: m.id, depois: { numero, contrato: k.numero, valor: v / 100 } });
         return m.id as string;
@@ -912,6 +973,10 @@ export function rotasContratos(banco: Banco) {
         const k = await carregarContrato(c, empresaId, m.contrato_id);
         await c.query("UPDATE medicoes SET periodo_inicio = $2, periodo_fim = $3, data = coalesce($4, data), observacao = $5, status = 'rascunho', motivo_reprovacao = NULL WHERE id = $1", [m.id, d.periodoInicio, d.periodoFim, d.data, d.observacao]);
         const v = await gravarMedicao(c, empresaId, m.id, k, d);
+        await conferirAferido(c, m.id, k.id as string, d.justificativaSemAfericao ?? null, liberaSemAfericao(u));
+        // As OS ligadas são repartidas de novo sobre as quantidades alteradas.
+        const ligadas = d.osIds ?? (await c.query('SELECT os_id FROM medicoes_os WHERE medicao_id = $1', [m.id])).rows.map((x) => x.os_id as string);
+        await ligarOsNaMedicao(c, k.id as string, m.id, ligadas);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'medicoes', entidadeId: m.id, antes: { valor: Number(m.valor_centavos) / 100 }, depois: { valor: v / 100 } });
       });
       return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };

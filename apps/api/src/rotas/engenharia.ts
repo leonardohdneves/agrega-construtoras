@@ -2,7 +2,7 @@
 // itens copiados para cada obra (editáveis só na obra), EAP por níveis e orçamento.
 import { estoqueRecebimento } from '../lib/estoque.ts';
 import { aplicarEapPadrao } from '../lib/eap-padrao.ts';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { Banco, Cliente } from '../db.ts';
@@ -10,7 +10,7 @@ import { emTransacao } from '../db.ts';
 import { auditar } from '../auditoria.ts';
 import { ErroHttp, naoEncontrado, semPermissao } from '../lib/erros.ts';
 import { diaQuery, lerQuery, opcaoQuery } from '../lib/consulta.ts';
-import { ehRestritoAObras, regraEngenheiroEngenharia } from '../lib/obras-acesso.ts';
+import { ehRestritoAObras, obrasPermitidas, regraEngenheiroEngenharia } from '../lib/obras-acesso.ts';
 import { ErroIa, iaDisponivel } from '../lib/ia-nota.ts';
 import { aplicarMapa, esquemaValoresTipo, linhasUteis, mapaRecortado, mapearColunasIa, type Externos } from '../lib/ia-sinapi.ts';
 import { blocoDocumento, chamarIaComFerramenta } from '../lib/ia-documento.ts';
@@ -22,6 +22,7 @@ import { ehModelo3d } from '../lib/modelo3d.ts';
 import { FERRAMENTA_COMPOSICOES, LIMITE_ARQUIVO_COMPOSICOES, blocoDoArquivo, ehCsvPadrao, instrucaoComposicoes, lerComposicoesIa, lerCsvPadraoComposicoes, type ItemLido } from '../lib/composicoes-leitura.ts';
 import { caminhoDaRota, empresaDo, exigir } from '../sessao.ts';
 import { predecessorasPorTarefa } from '../lib/predecessoras-os.ts';
+import { controleDasOs, exigirMaterialParaIniciar, faltaMaterial, travasDaObra } from '../lib/controle-execucao.ts';
 import { LIMITE_IA } from '../lib/limites.ts';
 import { analisarCanteiro } from '../lib/analise-canteiro.ts';
 import { analisarFluxoIa, sugerirDestinosIa } from '../lib/ia-canteiro.ts';
@@ -189,6 +190,11 @@ const esquemaObra = z.object({
   tipo: z.enum(['execucao', 'acompanhamento']).optional(),
   // Canteiro horizontal (casas, condomínios) ou vertical (torres, com guincho, grua e concreto por andar).
   tipoCanteiro: z.enum(['horizontal', 'vertical']).optional(),
+  // Controle de execução (só gestor ou dono muda).
+  exigeMaterialInicio: z.boolean().optional(),
+  materialMinimoPct: z.number().int().min(1, 'O mínimo vai de 1 a 100%.').max(100, 'O mínimo vai de 1 a 100%.').optional(),
+  exigeAfericao: z.boolean().optional(),
+  medeSoAferido: z.boolean().optional(),
   // Só na criação: começa a planilha com a EAP padrão (etapas da planilha AltoQi Visus).
   eapPadrao: z.boolean().optional(),
   dataInicio: z.string().regex(DATA).optional().nullable().transform((v) => v || null),
@@ -261,6 +267,10 @@ export function rotasEngenharia(banco: Banco) {
     });
 
     /** Engenheiro de obra logado: limita listas às obras atribuídas a ele. Outros perfis: null (todas). */
+    /** Perfil principal ou acumulado. */
+    const temPerfil = (req: { usuario?: { perfil: string; perfilSecundario?: string | null } | null }, ...perfis: string[]) =>
+      [req.usuario!.perfil, req.usuario!.perfilSecundario].some((p) => !!p && perfis.includes(p));
+
     const engenheiroDe = (req: { usuario?: { id: string; perfil: string } | null }) => (ehRestritoAObras(req.usuario) ? req.usuario!.id : null);
 
     /** Grava os engenheiros responsáveis pela obra (substitui a lista). Só usuários engenheiros de obra desta empresa. */
@@ -1404,6 +1414,16 @@ export function rotasEngenharia(banco: Banco) {
         await c.query('UPDATE centros_custo SET nome = $2 WHERE id = $1', [atual.centro_custo_id, `Obra ${atual.codigo} - ${nome}`.slice(0, 120)]);
         if (d.responsaveis !== undefined) await gravarResponsaveis(c, empresaId, atual.id, d.responsaveis);
         if (d.tipoCanteiro) await c.query('UPDATE obras SET tipo_canteiro = $2 WHERE id = $1', [atual.id, d.tipoCanteiro]);
+        const controle = [d.exigeMaterialInicio, d.materialMinimoPct, d.exigeAfericao, d.medeSoAferido];
+        const antigo = [atual.exige_material_inicio, atual.material_minimo_pct, atual.exige_afericao, atual.mede_so_aferido];
+        if (controle.some((v, i) => v !== undefined && v !== antigo[i])) {
+          if (!temPerfil(req, 'dono', 'gestor')) throw new ErroHttp(403, 'Só o gestor ou o dono muda o controle de execução da obra.');
+          await c.query(
+            `UPDATE obras SET exige_material_inicio = coalesce($2, exige_material_inicio), material_minimo_pct = coalesce($3, material_minimo_pct),
+                    exige_afericao = coalesce($4, exige_afericao), mede_so_aferido = coalesce($5, mede_so_aferido) WHERE id = $1`,
+            [atual.id, ...controle.map((v) => v ?? null)],
+          );
+        }
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'alterar', entidade: 'obras', entidadeId: atual.id, depois: d });
       });
       return { obra: obraPublica(await obraDetalhe(banco, empresaId, req.params.id)) };
@@ -2248,10 +2268,11 @@ export function rotasEngenharia(banco: Banco) {
       const tipo = centralValida(req.params.tipo);
       await emTransacao(banco, (c) => sincronizarFrentes(c, obra.id, tipo));
       const predecessoras = await predecessorasPorTarefa(banco, obra.id);
+      const controle = await controleDasOs(banco, obra.id);
       const r = await banco.query(
         `SELECT f.id, f.eap_no_id, f.prioridade, f.ordem, n.codigo, n.descricao,
                 (SELECT json_build_object('id', o.id, 'numero', o.numero, 'status', o.status, 'equipe', o.equipe, 'quantidade', o.quantidade, 'unidade', o.unidade,
-                                          'prazo', to_char(o.prazo, 'YYYY-MM-DD'), 'contratoItemId', o.contrato_item_id, 'problema', o.problema, 'conclusaoInformada', o.conclusao_informada_em IS NOT NULL, 'visualizada', o.visualizada_em IS NOT NULL, 'medida', EXISTS (SELECT 1 FROM medicoes m WHERE m.id = o.medicao_id AND m.status <> 'cancelada'),
+                                          'prazo', to_char(o.prazo, 'YYYY-MM-DD'), 'contratoItemId', o.contrato_item_id, 'problema', o.problema, 'conclusaoInformada', o.conclusao_informada_em IS NOT NULL, 'visualizada', o.visualizada_em IS NOT NULL,
                                           'contratoNumero', (SELECT k.numero FROM contratos_itens ci JOIN contratos k ON k.id = ci.contrato_id WHERE ci.id = o.contrato_item_id))
                    FROM canteiro_os o WHERE o.frente_id = f.id ORDER BY o.criado_em DESC LIMIT 1) AS os,
                 -- Sugestões para a OS: quantidade do orçamento (só com uma unidade) e a equipe do serviço.
@@ -2286,7 +2307,10 @@ export function rotasEngenharia(banco: Banco) {
               atrasada: osAtrasada({ status: f.os.status, prazo: f.os.prazo ?? null }, hoje()),
               contratoItemId: (f.os.contratoItemId as string | null) ?? null,
               contratoNumero: f.os.contratoNumero === null ? null : Number(f.os.contratoNumero),
-              aMedir: !!f.os.contratoItemId && f.os.status === 'concluida' && !f.os.medida,
+              aMedir: !!f.os.contratoItemId && (controle.os.get(f.os.id)?.aMedir ?? 0) > 0,
+              aferido: controle.os.get(f.os.id)?.aferido ?? 0,
+              materialPct: controle.os.get(f.os.id)?.materialPct ?? null,
+              semMaterial: f.os.status === 'liberada' && !!controle.os.get(f.os.id) && faltaMaterial(controle.travas, controle.os.get(f.os.id)!),
               problema: (f.os.problema as string | null) ?? null,
               conclusaoInformada: !!f.os.conclusaoInformada,
               visualizada: !!f.os.visualizada,
@@ -2302,6 +2326,7 @@ export function rotasEngenharia(banco: Banco) {
       return {
         colunas: COLUNAS_KANBAN.map((col) => ({ id: col, nome: NOMES_COLUNA[col], frentes: frentes.filter((x) => x.coluna === col) })),
         total: frentes.length,
+        travas: controle.travas,
       };
     });
 
@@ -2372,7 +2397,7 @@ export function rotasEngenharia(banco: Banco) {
         const obra = await obraDaEmpresa(c, empresaId, req.params.id);
         const o = (
           await c.query(
-            'SELECT o.id, o.status, o.numero, o.contrato_item_id, f.eap_no_id FROM canteiro_os o JOIN canteiro_frentes f ON f.id = o.frente_id WHERE o.id = $1 AND o.obra_id = $2 AND f.central = $3 FOR UPDATE',
+            'SELECT o.id, o.status, o.numero, o.contrato_item_id, o.quantidade, o.aferido, f.eap_no_id FROM canteiro_os o JOIN canteiro_frentes f ON f.id = o.frente_id WHERE o.id = $1 AND o.obra_id = $2 AND f.central = $3 FOR UPDATE',
             [req.params.oid, obra.id, tipo],
           )
         ).rows[0];
@@ -2387,6 +2412,11 @@ export function rotasEngenharia(banco: Banco) {
               predecessoras: pendentes,
             });
         }
+        if (d.status === 'em_execucao') await exigirMaterialParaIniciar(c, obra.id, o.id);
+        if (d.status === 'concluida' && (await travasDaObra(c, obra.id)).exigeAfericao && !(o.quantidade !== null && Number(o.aferido) >= Number(o.quantidade) - 0.0005))
+          throw new ErroHttp(409, `A ${codigoOs(o.numero)} só é concluída pela aferição em campo (OS em campo).`, { codigo: 'sem_afericao' });
+        if (d.quantidade != null && d.quantidade < Number(o.aferido) - 0.0005)
+          throw new ErroHttp(409, `Já foram aferidos ${Number(o.aferido).toLocaleString('pt-BR')}: a quantidade da OS não pode ficar menor.`);
         const mudaDados = d.equipe !== undefined || d.quantidade !== undefined || d.unidade !== undefined || d.prazo !== undefined;
         if (mudaDados && !osAberta(o.status)) throw new ErroHttp(409, `A ${codigoOs(o.numero)} já foi encerrada: equipe, quantidade e prazo não mudam mais.`);
         const terceiro =
@@ -2564,9 +2594,10 @@ export function rotasEngenharia(banco: Banco) {
 
     /** Todas as OS da obra, para o relatório. */
     async function osDaObra(c: Cliente, obraId: string) {
+      const controle = await controleDasOs(c, obraId);
       const r = await c.query(
         `SELECT o.id, o.numero, o.status, o.equipe, o.quantidade, o.unidade, to_char(o.prazo, 'YYYY-MM-DD') AS prazo, to_char(o.criado_em AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD') AS emissao,
-                o.contrato_item_id, o.problema, o.conclusao_informada_em, o.visualizada_em, (SELECT m.id FROM medicoes m WHERE m.id = o.medicao_id AND m.status <> 'cancelada') AS medicao_id, o.justificativa_excesso, f.central, f.eap_no_id, f.prioridade, n.codigo, n.descricao, k.numero AS contrato_numero, k.id AS contrato_id
+                o.contrato_item_id, o.problema, o.conclusao_informada_em, o.visualizada_em, o.justificativa_excesso, f.central, f.eap_no_id, f.prioridade, n.codigo, n.descricao, k.numero AS contrato_numero, k.id AS contrato_id
            FROM canteiro_os o JOIN canteiro_frentes f ON f.id = o.frente_id JOIN eap_nos n ON n.id = f.eap_no_id
            LEFT JOIN contratos_itens ci ON ci.id = o.contrato_item_id LEFT JOIN contratos k ON k.id = ci.contrato_id
           WHERE o.obra_id = $1 ORDER BY o.numero`,
@@ -2574,21 +2605,150 @@ export function rotasEngenharia(banco: Banco) {
       );
       const dia = hoje();
       return r.rows.map((o) => ({
+        ...(() => {
+          const k = controle.os.get(o.id);
+          return {
+            aferido: k?.aferido ?? 0, medido: k?.medido ?? 0, materialPct: k?.materialPct ?? null,
+            materialDoPrestador: !!k?.materialDoPrestador, liberacaoMaterial: k?.liberacaoMaterial ?? null,
+            semMaterial: o.status === 'liberada' && !!k && faltaMaterial(controle.travas, k),
+            aMedir: !!o.contrato_item_id && (k?.aMedir ?? 0) > 0,
+            medida: !!k && k.medido > 0 && k.aMedir <= 0 && o.status === 'concluida',
+          };
+        })(),
         id: o.id as string, numero: Number(o.numero), codigo: codigoOs(Number(o.numero)), status: o.status as string,
         destino: o.central as string, destinoNome: NOMES_CENTRAL[o.central as TipoCentral], eapNoId: o.eap_no_id as string, eapCodigo: o.codigo as string, servico: o.descricao as string,
         prioridade: o.prioridade as string, executor: (o.equipe as string) ?? '', terceirizado: !!o.contrato_item_id,
         contratoNumero: o.contrato_numero === null ? null : Number(o.contrato_numero), contratoId: (o.contrato_id as string | null) ?? null,
         quantidade: o.quantidade === null ? null : Number(o.quantidade), unidade: (o.unidade as string) ?? '', emissao: o.emissao as string, prazo: (o.prazo as string | null) ?? null,
-        atrasada: osAtrasada({ status: o.status, prazo: o.prazo ?? null }, dia), aMedir: !!o.contrato_item_id && o.status === 'concluida' && !o.medicao_id,
+        atrasada: osAtrasada({ status: o.status, prazo: o.prazo ?? null }, dia),
         justificativa: (o.justificativa_excesso as string | null) ?? null,
         problema: (o.problema as string | null) ?? null, conclusaoInformada: !!o.conclusao_informada_em, visualizada: !!o.visualizada_em,
-        medida: !!o.medicao_id,
       }));
     }
 
     app.get<{ Params: { id: string } }>('/obras/:id/canteiro/relatorio-os', async (req) => {
       const obra = await obraDaEmpresa(banco, empresaDo(req), req.params.id);
-      return { obra: { id: obra.id as string, codigo: obra.codigo as string, nome: obra.nome as string }, os: await osDaObra(banco, obra.id) };
+      return { obra: { id: obra.id as string, codigo: obra.codigo as string, nome: obra.nome as string }, os: await osDaObra(banco, obra.id), travas: await travasDaObra(banco, obra.id) };
+    });
+
+    // ---------------------------------------------------------------- OS em campo: o mestre de obra inicia, afere e devolve
+
+    const EM_CAMPO = ['dono', 'gestor', 'engenheiro_obra', 'mestre_obra'];
+
+    /** OS abertas (e concluídas ainda sem aferição) das obras da pessoa. */
+    app.get('/campo/os', async (req) => {
+      const empresaId = empresaDo(req);
+      const permitidas = await obrasPermitidas(banco, empresaId, req.usuario);
+      const obras = (
+        await banco.query(
+          `SELECT b.id, b.codigo, b.nome FROM obras b
+            WHERE b.empresa_id = $1 AND b.ativo AND ($2::uuid[] IS NULL OR b.id = ANY($2)) AND EXISTS (SELECT 1 FROM canteiro_os o WHERE o.obra_id = b.id AND o.status <> 'cancelada')
+            ORDER BY b.codigo`,
+          [empresaId, permitidas],
+        )
+      ).rows;
+      const lista = [];
+      for (const obra of obras) {
+        const { travas, os } = await controleDasOs(banco, obra.id);
+        const predecessoras = await predecessorasPorTarefa(banco, obra.id);
+        const conferem = travas.exigeAfericao || travas.medeSoAferido;
+        for (const o of await osDaObra(banco, obra.id)) {
+          const k = os.get(o.id);
+          if (!k) continue;
+          const falta = o.quantidade === null ? o.status !== 'concluida' : o.aferido < o.quantidade - 0.0005;
+          if (o.status === 'concluida' && !(conferem && falta)) continue;
+          lista.push({
+            ...o,
+            obraId: obra.id as string,
+            obra: `${obra.codigo} · ${obra.nome}`,
+            minimoPct: travas.minimoPct,
+            exigeMaterial: travas.exigeMaterial,
+            aAferir: o.status !== 'liberada' && falta,
+            predecessorasPendentes: o.status === 'liberada' ? predecessorasPendentes(predecessoras.get(o.eapNoId) ?? []).map((p) => p.descricao) : [],
+          });
+        }
+      }
+      return { os: lista, podeLiberar: temPerfil(req, 'dono', 'gestor', 'engenheiro_obra') };
+    });
+
+    type OsEmCampo = { id: string; numero: number; status: string; quantidade: string | null; aferido: string; unidade: string; eap_no_id: string; obraId: string };
+    /** Trava a OS da obra, confere o perfil e registra a auditoria do que mudou. */
+    async function naOsEmCampo(req: FastifyRequest, perfis: string[], fn: (c: Cliente, o: OsEmCampo) => Promise<Record<string, unknown>>) {
+      if (!temPerfil(req, ...perfis)) throw semPermissao();
+      const { id, oid } = req.params as { id: string; oid: string };
+      const empresaId = empresaDo(req);
+      await emTransacao(banco, async (c) => {
+        const obra = await obraDaEmpresa(c, empresaId, id);
+        const o = (
+          await c.query(
+            'SELECT o.id, o.numero, o.status, o.quantidade, o.aferido, o.unidade, f.eap_no_id FROM canteiro_os o JOIN canteiro_frentes f ON f.id = o.frente_id WHERE o.id::text = $1 AND o.obra_id = $2 FOR UPDATE OF o',
+            [oid, obra.id],
+          )
+        ).rows[0];
+        if (!o) throw naoEncontrado('OS');
+        const depois = await fn(c, { ...o, numero: Number(o.numero), obraId: obra.id as string });
+        await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'alterar', entidade: 'canteiro_os', entidadeId: o.id, antes: { status: o.status, aferido: Number(o.aferido) }, depois });
+      });
+      return { ok: true };
+    }
+
+    const esquemaIniciarCampo = z.object({ confirmarPredecessoras: z.boolean().optional() });
+    app.post('/obras/:id/campo/os/:oid/iniciar', { schema: { body: esquemaIniciarCampo } }, async (req) => {
+      const d = esquemaIniciarCampo.parse(req.body ?? {});
+      return naOsEmCampo(req, EM_CAMPO, async (c, o) => {
+        if (o.status !== 'liberada') throw new ErroHttp(409, `A ${codigoOs(o.numero)} não está aguardando início.`);
+        if (!d.confirmarPredecessoras) {
+          const pendentes = predecessorasPendentes((await predecessorasPorTarefa(c, o.obraId)).get(o.eap_no_id) ?? []);
+          if (pendentes.length) throw new ErroHttp(409, `Há serviços anteriores que ainda não terminaram: ${pendentes.map((p) => p.descricao).join('; ')}.`, { codigo: 'predecessoras_pendentes' });
+        }
+        await exigirMaterialParaIniciar(c, o.obraId, o.id);
+        await c.query("UPDATE canteiro_os SET status = 'em_execucao', problema = NULL, atualizado_em = now() WHERE id = $1", [o.id]);
+        return { status: 'em_execucao' };
+      });
+    });
+
+    // quantidade = total executado até hoje (não o do dia).
+    const esquemaAferir = z.object({ quantidade: z.number().min(0).max(1e9).optional(), concluir: z.boolean().optional() });
+    app.post('/obras/:id/campo/os/:oid/aferir', { schema: { body: esquemaAferir } }, async (req) => {
+      const d = esquemaAferir.parse(req.body ?? {});
+      return naOsEmCampo(req, EM_CAMPO, async (c, o) => {
+        if (o.status !== 'em_execucao' && o.status !== 'concluida') throw new ErroHttp(409, `A ${codigoOs(o.numero)} ainda não está em execução.`);
+        const total = o.quantidade === null ? null : Number(o.quantidade);
+        const antes = Number(o.aferido);
+        const nova = d.quantidade ?? (d.concluir ? (total ?? antes) : undefined);
+        if (nova === undefined) throw new ErroHttp(400, 'Informe a quantidade executada até hoje.');
+        if (total === null && !d.concluir) throw new ErroHttp(400, 'Esta OS não tem quantidade: confirme a conclusão.');
+        if (total !== null && nova > total + 0.0005) throw new ErroHttp(400, `A OS é de ${total.toLocaleString('pt-BR')} ${o.unidade}: não dá para aferir mais que isso.`);
+        if (nova < antes - 0.0005) throw new ErroHttp(400, `Já foram aferidos ${antes.toLocaleString('pt-BR')} ${o.unidade}: informe o total executado até hoje.`);
+        const concluida = o.status === 'concluida' || !!d.concluir || (total !== null && nova >= total - 0.0005);
+        await c.query(
+          `UPDATE canteiro_os SET aferido = $2, aferido_em = now(), aferido_por = $3, status = $4, problema = NULL,
+                  conclusao_informada_em = CASE WHEN $4 = 'concluida' THEN conclusao_informada_em END, atualizado_em = now() WHERE id = $1`,
+          [o.id, nova, req.usuario!.id, concluida ? 'concluida' : 'em_execucao'],
+        );
+        return { aferido: nova, status: concluida ? 'concluida' : 'em_execucao' };
+      });
+    });
+
+    const esquemaDevolver = z.object({ motivo: z.string().trim().min(3, 'Diga o que precisa ser refeito.').max(400) });
+    app.post('/obras/:id/campo/os/:oid/devolver', { schema: { body: esquemaDevolver } }, async (req) => {
+      const d = esquemaDevolver.parse(req.body);
+      return naOsEmCampo(req, EM_CAMPO, async (c, o) => {
+        if (o.status !== 'em_execucao') throw new ErroHttp(409, `Só dá para devolver OS em execução.`);
+        await c.query('UPDATE canteiro_os SET problema = $2, conclusao_informada_em = NULL, atualizado_em = now() WHERE id = $1', [o.id, `Devolvida: ${d.motivo}`]);
+        return { devolvida: d.motivo };
+      });
+    });
+
+    /** Exceção: iniciar sem o material mínimo. O mestre pede; quem libera é a engenharia ou a gestão. */
+    const esquemaLiberar = z.object({ justificativa: z.string().trim().min(5, 'Escreva a justificativa.').max(500) });
+    app.post('/obras/:id/campo/os/:oid/liberar-material', { schema: { body: esquemaLiberar } }, async (req) => {
+      const d = esquemaLiberar.parse(req.body);
+      return naOsEmCampo(req, ['dono', 'gestor', 'engenheiro_obra'], async (c, o) => {
+        if (o.status !== 'liberada') throw new ErroHttp(409, `A ${codigoOs(o.numero)} já foi iniciada ou encerrada.`);
+        await c.query('UPDATE canteiro_os SET liberacao_material = $2, atualizado_em = now() WHERE id = $1', [o.id, d.justificativa]);
+        return { liberacaoMaterial: d.justificativa };
+      });
     });
 
     /** Dados do fluxo (planejamento, destinos, OS e subida vertical) e os avisos calculados sobre eles. */
@@ -4626,6 +4786,10 @@ function obraPublica(o: Record<string, any>) {
     id: o.id as string,
     tipo: (o.tipo as string | undefined) ?? 'execucao',
     tipoCanteiro: (o.tipo_canteiro as string | undefined) ?? 'horizontal',
+    exigeMaterialInicio: !!o.exige_material_inicio,
+    materialMinimoPct: Number(o.material_minimo_pct ?? 30),
+    exigeAfericao: !!o.exige_afericao,
+    medeSoAferido: !!o.mede_so_aferido,
     codigo: o.codigo as string,
     nome: o.nome as string,
     endereco: (o.endereco as string | null) ?? null,
