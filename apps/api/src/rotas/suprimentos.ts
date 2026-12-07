@@ -19,6 +19,7 @@ import { empresaDo, exigir } from '../sessao.ts';
 import { LIMITE_IA } from '../lib/limites.ts';
 import { ErroIa, iaDisponivel } from '../lib/ia-nota.ts';
 import { lerPropostaComIa } from '../lib/ia-cotacao.ts';
+import { panoramaSuprimentos } from '../lib/panorama-suprimentos.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -1472,6 +1473,12 @@ export function rotasSuprimentos(banco: Banco) {
     });
 
     // ----- Solicitações de compra: sempre de uma obra, com os insumos das necessidades apropriadas à EAP.
+    /** Painel do gestor, aba Suprimentos: a situação de todas as solicitações. */
+    app.get('/panorama', async (req) => {
+      if (!['dono', 'gestor'].includes(usuarioDe(req).perfil)) throw semPermissao();
+      return panoramaSuprimentos(banco, empresaDo(req));
+    });
+
     app.get<{ Querystring: Record<string, string | undefined> }>('/solicitacoes', async (req) => {
       const empresaId = empresaDo(req);
       const status = lerQuery({ status: opcaoQuery('status', STATUS_SOLICITACAO) }, req.query).status ?? null;
