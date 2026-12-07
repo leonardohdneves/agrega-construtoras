@@ -2,7 +2,7 @@
 import type { Perfil } from './token.ts';
 
 /** Perfis que a construtora pode dar aos seus usuários. */
-export const PERFIS_EMPRESA = ['dono', 'gestor', 'orcamentista', 'engenheiro_obra', 'mestre_obra', 'comprador', 'financeiro', 'administrativo', 'vendedor', 'almoxarife'] as const satisfies readonly Perfil[];
+export const PERFIS_EMPRESA = ['dono', 'gestor', 'orcamentista', 'engenheiro_obra', 'mestre_obra', 'comprador', 'financeiro', 'administrativo', 'vendedor', 'almoxarife', 'terceirizado'] as const satisfies readonly Perfil[];
 
 export const NOMES_PERFIL: Record<Perfil, string> = {
   admin_sistema: 'Administrador do sistema',
@@ -19,6 +19,7 @@ export const NOMES_PERFIL: Record<Perfil, string> = {
   vendedor: 'Comercial',
   almoxarife: 'Almoxarife',
   financeiro: 'Financeiro',
+  terceirizado: 'Terceirizado',
 };
 
 /** O dono, o gestor e o perfil Financeiro veem saldo bancário, contas a pagar e contas a receber. */

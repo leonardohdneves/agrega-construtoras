@@ -2,6 +2,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
 export type Perfil =
+  | 'terceirizado'
   | 'admin_sistema'
   | 'dono'
   | 'gestor'

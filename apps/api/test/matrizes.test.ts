@@ -41,6 +41,8 @@ const ESPERADO: Record<PerfilEmpresa, string[]> = {
   vendedor: ['comercial'],
   // Almoxarife: só o estoque em Suprimentos (não as solicitações).
   almoxarife: [],
+  // Terceirizado: gente de fora, não entra em módulo nenhum.
+  terceirizado: [],
 };
 
 test('P07: matriz perfil × módulo', { skip: semBanco }, async () => {

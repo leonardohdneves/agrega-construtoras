@@ -116,7 +116,8 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
     if ((req.sessao.ver ?? 0) !== (u.sessao_versao ?? 0)) throw naoAutenticado();
     if (u.empresa_id && !u.empresa_ativa) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
     const somenteLeitura = !!u.somente_leitura && u.perfil !== 'dono';
-    const administrador = !somenteLeitura && (u.perfil === 'dono' || u.perfil === 'gestor' || !!u.administrador);
+    const terceirizado = u.perfil === 'terceirizado';
+    const administrador = !terceirizado && !somenteLeitura && (u.perfil === 'dono' || u.perfil === 'gestor' || !!u.administrador);
     const lista = listaDoUsuario(u.perfil, u.modulos, u.perfil === 'dono' || u.perfil === 'gestor' || !!u.administrador, u.perfil_secundario);
     // Sem empresa (administrador do sistema) não há contrato; com empresa, vale o que foi vendido.
     const contratados = u.empresa_id ? contratoComBase(u.modulos_contratados) : undefined;
@@ -125,6 +126,8 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
     if (senhaProvisoria && !ROTAS_COM_SENHA_PROVISORIA.has(`${req.method} ${caminhoDaRota(req)}`)) {
       throw new ErroHttp(403, 'Troque a senha inicial para continuar.', { senhaProvisoria: true });
     }
+    // Terceirizado é gente de fora da empresa: só a área dele e a própria conta, não importa o que a rota permita.
+    if (terceirizado && !/^\/api\/(terceiro|auth)\//.test(caminhoDaRota(req))) throw semPermissao();
     if (somenteLeitura && !consultaPermitidaAoLeitor(req.method, caminhoDaRota(req))) {
       throw new ErroHttp(403, 'Seu acesso é somente leitura: você pode consultar as telas, mas não alterar nada. Fale com o gestor da empresa.', { somenteLeitura: true });
     }

@@ -10,7 +10,7 @@ import { useSessao } from '../sessao';
 type OsRel = {
   id: string; codigo: string; status: string; destino: string; destinoNome: string; eapCodigo: string; servico: string; prioridade: string;
   executor: string; terceirizado: boolean; contratoNumero: number | null; quantidade: number | null; unidade: string;
-  emissao: string; prazo: string | null; atrasada: boolean; aMedir: boolean; justificativa: string | null;
+  emissao: string; prazo: string | null; atrasada: boolean; aMedir: boolean; justificativa: string | null; problema: string | null; conclusaoInformada: boolean;
 };
 type Obra = { id: string; codigo: string; nome: string };
 type AnaliseIa = { resumo: string; conflitos: { gravidade: 'alta' | 'media' | 'baixa'; titulo: string; detalhe: string; sugestao: string }[] };
@@ -130,7 +130,7 @@ function RelatorioOs({ obra }: { obra: Obra }) {
                     <td>{nomeExecutor(o)}{o.contratoNumero !== null && <div className="small muted">Contrato {contrato(o.contratoNumero)}</div>}</td>
                     <td className="num">{qtd(o)}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{o.prazo ? formatarData(o.prazo) : '—'}{o.atrasada && <div className="small tom-perigo">vencido</div>}</td>
-                    <td><span className={`selo ${SELO_STATUS[o.status]}`}>{STATUS[o.status]}</span>{o.aMedir && <div className="small muted">a medir</div>}</td>
+                    <td><span className={`selo ${SELO_STATUS[o.status]}`}>{STATUS[o.status]}</span>{o.aMedir && <div className="small muted">a medir</div>}{o.problema && <div className="small tom-perigo">Problema: {o.problema}</div>}{o.conclusaoInformada && o.status === 'em_execucao' && <div className="small muted">término informado: conferir</div>}</td>
                   </tr>
                 ))}
               </tbody>

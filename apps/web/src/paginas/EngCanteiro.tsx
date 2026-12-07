@@ -462,7 +462,7 @@ export function EngCanteiroBoletimImprimir() {
 // a cor é a prioridade, a posição é a ordem do fluxo, e a coluna segue o status da OS da frente.
 type PredecessoraCard = { atividade: number; descricao: string; nivel: number; situacao: string; codigoOs: string | null };
 const NOMES_SITUACAO_TAREFA: Record<string, string> = { sem_central: 'fora das centrais', planejada: 'sem OS', liberada: 'liberada', em_execucao: 'em execução', concluida: 'concluída' };
-type OsCard = { id: string; numero: number; codigo: string; status: string; equipe: string; quantidade: number | null; unidade: string; prazo: string | null; atrasada: boolean; contratoItemId: string | null; contratoNumero: number | null; aMedir: boolean };
+type OsCard = { id: string; numero: number; codigo: string; status: string; equipe: string; quantidade: number | null; unidade: string; prazo: string | null; atrasada: boolean; contratoItemId: string | null; contratoNumero: number | null; aMedir: boolean; problema: string | null; conclusaoInformada: boolean; visualizada: boolean };
 type ContratoOs = { contratoItemId: string; contratoNumero: number; fornecedor: string; descricao: string; unidade: string; contratado: number; emOs: number; medido: number; saldo: number };
 type FrenteCard = {
   id: string; eapNoId: string; codigo: string; descricao: string; prioridade: 'alta' | 'media' | 'baixa'; ordem: number; coluna: string; os: OsCard | null;
@@ -635,6 +635,9 @@ function KanbanCentrais({ obraId, centrais, podeEditar }: { obraId: string; cent
                   </div>
                   {f.os && f.os.status !== 'cancelada' && detalhesOs(f.os) && <div className="small">{detalhesOs(f.os)}</div>}
                   {f.os?.atrasada && <div className="small kanban-atrasada">Prazo vencido</div>}
+                  {f.os?.problema && <div className="small kanban-atrasada">Problema apontado: {f.os.problema}</div>}
+                  {f.os?.conclusaoInformada && f.os.status === 'em_execucao' && <div className="small"><span className="selo selo-aviso">Terceirizado informou que terminou: conferir</span></div>}
+                  {f.os?.contratoItemId && f.os.status === 'liberada' && <div className="small muted">{f.os.visualizada ? 'Visualizada pelo terceirizado' : 'Ainda não visualizada'}</div>}
                   {f.os && f.os.status !== 'cancelada' && (
                     <div className="small">
                       {f.os.contratoNumero !== null && <span className="muted">Contrato {String(f.os.contratoNumero).padStart(4, '0')}{f.os.aMedir ? ' · a medir' : ''} · </span>}

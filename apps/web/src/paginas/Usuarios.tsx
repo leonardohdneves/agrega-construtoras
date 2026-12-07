@@ -4,11 +4,12 @@ import { MODULOS_PADRAO, PERFIS_COMBINAVEIS } from '../acesso';
 import { useSessao } from '../sessao';
 
 type PerfilEmpresa = Exclude<Perfil, 'admin_sistema'>;
-const PERFIS: PerfilEmpresa[] = ['dono', 'gestor', 'orcamentista', 'engenheiro_obra', 'mestre_obra', 'comprador', 'financeiro', 'administrativo', 'vendedor', 'almoxarife'];
+const PERFIS: PerfilEmpresa[] = ['dono', 'gestor', 'orcamentista', 'engenheiro_obra', 'mestre_obra', 'comprador', 'financeiro', 'administrativo', 'vendedor', 'almoxarife', 'terceirizado'];
 
-type Acesso = { perfil: PerfilEmpresa; segundo: PerfilEmpresa | ''; administrador: boolean; somenteLeitura: boolean; padrao: boolean; modulos: Modulo[] };
+type Acesso = { perfil: PerfilEmpresa; segundo: PerfilEmpresa | ''; administrador: boolean; somenteLeitura: boolean; padrao: boolean; modulos: Modulo[]; contratoIds: string[] };
+type ContratoLigavel = { id: string; numero: number; objeto: string; fornecedor: string; obra: string | null };
 type Novo = { nome: string; email: string; senha: string; telefoneWhatsapp: string } & Acesso;
-const VAZIO: Novo = { nome: '', email: '', senha: '', telefoneWhatsapp: '', perfil: 'engenheiro_obra', segundo: '', administrador: false, somenteLeitura: false, padrao: true, modulos: MODULOS_PADRAO.engenheiro_obra };
+const VAZIO: Novo = { nome: '', email: '', senha: '', telefoneWhatsapp: '', perfil: 'engenheiro_obra', segundo: '', administrador: false, somenteLeitura: false, padrao: true, modulos: MODULOS_PADRAO.engenheiro_obra, contratoIds: [] };
 
 /** Quem não é dono cuida de todos, menos dos donos. */
 function podeGerenciar(eu: Usuario, alvo: Perfil) {
@@ -32,7 +33,7 @@ const DESCRICAO_MODULO: Record<Modulo, string> = {
 };
 
 /** Perfil, administrador e módulos: o padrão do perfil vem marcado e pode ser mudado. */
-function EditorAcesso({ valor, aoMudar, eu }: { valor: Acesso; aoMudar: (a: Acesso) => void; eu: Usuario }) {
+function EditorAcesso({ valor, aoMudar, eu, contratos }: { valor: Acesso; aoMudar: (a: Acesso) => void; eu: Usuario; contratos: ContratoLigavel[] }) {
   const perfis = PERFIS.filter((p) => podeGerenciar(eu, p));
   const dono = valor.perfil === 'dono';
   const combina = PERFIS_COMBINAVEIS.includes(valor.perfil);
@@ -68,6 +69,23 @@ function EditorAcesso({ valor, aoMudar, eu }: { valor: Acesso; aoMudar: (a: Aces
           </div>
         )}
       </div>
+      {valor.perfil === 'terceirizado' ? (
+        <fieldset className="card" style={{ margin: 0, padding: 14 }}>
+          <legend className="small" style={{ fontWeight: 600 }}>Contratos que este prestador acompanha</legend>
+          <p className="small muted" style={{ marginTop: 0 }}>Ele vê só as ordens de serviço destes contratos, sem preços. Não acessa mais nada do sistema.</p>
+          {contratos.length === 0 && <p className="small muted" style={{ margin: 0 }}>Nenhum contrato vigente.</p>}
+          {contratos.map((k) => (
+            <label key={k.id} className="marcar" style={{ alignItems: 'flex-start' }}>
+              <input type="checkbox" checked={valor.contratoIds.includes(k.id)} onChange={(e) => aoMudar({ ...valor, contratoIds: e.target.checked ? [...valor.contratoIds, k.id] : valor.contratoIds.filter((x) => x !== k.id) })} />
+              <span>
+                <b>{String(k.numero).padStart(4, '0')} · {k.fornecedor}</b>
+                <span className="small muted" style={{ display: 'block' }}>{[k.obra, k.objeto].filter(Boolean).join(' · ')}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <>
       <label className="marcar">
         <input type="checkbox" checked={dono || (valor.administrador && !valor.somenteLeitura)} disabled={dono || valor.somenteLeitura} onChange={(e) => aoMudar({ ...valor, administrador: e.target.checked })} />
         Administrador: cadastra usuários e define os acessos{dono ? ' (o dono é sempre administrador)' : ''}
@@ -115,6 +133,8 @@ function EditorAcesso({ valor, aoMudar, eu }: { valor: Acesso; aoMudar: (a: Aces
           </>
         )}
       </fieldset>
+        </>
+      )}
     </>
   );
 }
@@ -126,12 +146,12 @@ function EditorAcesso({ valor, aoMudar, eu }: { valor: Acesso; aoMudar: (a: Aces
 let padraoServidor: Record<Perfil, Modulo[]> | null = null;
 const padraoDe = (p: Perfil): Modulo[] => padraoServidor?.[p] ?? MODULOS_PADRAO[p];
 
-function deUsuario(u: Usuario): Acesso {
+function deUsuario(u: Usuario, contratoIds: string[]): Acesso {
   const perfil = u.perfil as PerfilEmpresa;
-  return { perfil, segundo: (u.perfilSecundario ?? '') as PerfilEmpresa | '', administrador: u.administrador, somenteLeitura: !!u.somenteLeitura, padrao: u.modulos === null, modulos: u.modulos ?? padraoDe(perfil) };
+  return { perfil, segundo: (u.perfilSecundario ?? '') as PerfilEmpresa | '', administrador: u.administrador, somenteLeitura: !!u.somenteLeitura, padrao: u.modulos === null, modulos: u.modulos ?? padraoDe(perfil), contratoIds };
 }
 
-const corpoAcesso = (a: Acesso) => ({ perfil: a.perfil, perfilSecundario: a.segundo || null, administrador: a.perfil === 'dono' || (a.administrador && !a.somenteLeitura), somenteLeitura: a.perfil !== 'dono' && a.somenteLeitura, modulos: a.padrao || a.perfil === 'dono' ? null : a.modulos });
+const corpoAcesso = (a: Acesso) => ({ ...(a.perfil === 'terceirizado' ? { contratoIds: a.contratoIds } : {}), perfil: a.perfil, perfilSecundario: a.segundo || null, administrador: a.perfil === 'dono' || (a.administrador && !a.somenteLeitura), somenteLeitura: a.perfil !== 'dono' && a.somenteLeitura, modulos: a.padrao || a.perfil === 'dono' ? null : a.modulos });
 
 export function Usuarios() {
   const { usuario: eu } = useSessao();
@@ -143,7 +163,12 @@ export function Usuarios() {
   const [senhaDe, setSenhaDe] = useState<{ id: string; nome: string; senha: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
+  const [ligacoes, setLigacoes] = useState<{ contratos: ContratoLigavel[]; usuarios: { usuarioId: string; contratoId: string }[] }>({ contratos: [], usuarios: [] });
+  const contratosDe = (id: string) => ligacoes.usuarios.filter((l) => l.usuarioId === id).map((l) => l.contratoId);
+
   const carregar = useCallback(async () => {
+    // Só administradores veem os contratos para ligar aos terceirizados.
+    if (eu?.administrador) api<typeof ligacoes>('/usuarios/contratos').then(setLigacoes).catch(() => {});
     try {
       const r = await api<{ usuarios: Usuario[]; padrao?: Record<Perfil, Modulo[]> }>('/usuarios');
       if (r.padrao) padraoServidor = r.padrao;
@@ -243,7 +268,7 @@ export function Usuarios() {
               <span className="ajuda">Mínimo de 8 caracteres. A pessoa pode trocar depois em Minha conta.</span>
             </div>
           </div>
-          <EditorAcesso eu={eu} valor={novo} aoMudar={(a) => setNovo({ ...novo, ...a })} />
+          <EditorAcesso eu={eu} contratos={ligacoes.contratos} valor={novo} aoMudar={(a) => setNovo({ ...novo, ...a })} />
           <div className="acoes">
             <button className="btn btn-primario" type="submit" disabled={ocupado}>Cadastrar</button>
             <button className="btn btn-secundario" type="button" onClick={() => setNovo(null)}>Cancelar</button>
@@ -254,7 +279,7 @@ export function Usuarios() {
       {acesso && (
         <form className="card form" onSubmit={salvarAcesso}>
           <h2>Acesso de {acesso.nome}</h2>
-          <EditorAcesso eu={eu} valor={acesso.a} aoMudar={(a) => setAcesso({ ...acesso, a })} />
+          <EditorAcesso eu={eu} contratos={ligacoes.contratos} valor={acesso.a} aoMudar={(a) => setAcesso({ ...acesso, a })} />
           <div className="acoes">
             <button className="btn btn-primario" type="submit" disabled={ocupado}>Salvar acesso</button>
             <button className="btn btn-secundario" type="button" onClick={() => setAcesso(null)}>Cancelar</button>
@@ -311,7 +336,7 @@ export function Usuarios() {
                       {u.somenteLeitura && <div><span className="selo selo-aviso">somente leitura</span></div>}
                     </td>
                     <td className="small">
-                      {u.perfil === 'dono' ? 'Todos' : u.modulosEfetivos.map((m) => NOMES_MODULO[m]).join(', ')}
+                      {u.perfil === 'terceirizado' ? `Só as OS de ${contratosDe(u.id).length} contrato(s)` : u.perfil === 'dono' ? 'Todos' : u.modulosEfetivos.map((m) => NOMES_MODULO[m]).join(', ')}
                       {u.modulos !== null && u.perfil !== 'dono' && <div><span className="selo selo-aviso">fora do padrão</span></div>}
                     </td>
                     <td className="small mono">{formatarDataHora(u.ultimoAcesso)}</td>
@@ -321,7 +346,7 @@ export function Usuarios() {
                     <td>
                       {gerencia && (
                         <div className="acoes" style={{ flexWrap: 'nowrap' }}>
-                          <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => { setNovo(null); setAcesso({ id: u.id, nome: u.nome, a: deUsuario(u) }); }}>
+                          <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => { setNovo(null); setAcesso({ id: u.id, nome: u.nome, a: deUsuario(u, contratosDe(u.id)) }); }}>
                             Acesso
                           </button>
                           <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => setSenhaDe({ id: u.id, nome: u.nome, senha: '' })}>

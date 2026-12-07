@@ -42,6 +42,8 @@ export const MODULOS_PADRAO: Record<Perfil, Modulo[]> = {
   financeiro: ['financeiro', 'gerencial'],
   vendedor: ['comercial'],
   administrativo: ['administrativo', 'suprimentos'],
+  // Terceirizado: nenhum módulo. Só a área dele (/api/terceiro), conferida na guarda de sessão.
+  terceirizado: [],
   // Perfis da concreteira: não são oferecidos na construtora.
   operador_usina: [],
   laboratorista: [],
@@ -56,6 +58,7 @@ export const PERFIS_POR_MODULO: Perfil[] = ['financeiro', 'administrativo', 'ven
  * `contratados` são os módulos do contrato da empresa (sem ele, todos valem).
  */
 export function modulosEfetivos(perfil: Perfil, modulos: string[] | null | undefined, contratados: readonly string[] = MODULOS): Modulo[] {
+  if (perfil === 'terceirizado') return [];
   // Dono e gestor: tudo o que a empresa contratou, sem lista própria.
   const lista = perfil === 'dono' || perfil === 'gestor' ? [...MODULOS] : (modulos ?? MODULOS_PADRAO[perfil] ?? []);
   return MODULOS.filter((m) => lista.includes(m) && contratados.includes(m));
