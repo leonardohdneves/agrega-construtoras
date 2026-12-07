@@ -95,6 +95,7 @@ export const MODULOS: Modulo[] = [
       { rotulo: 'Planejamento', para: '/eng/planejamento', secao: 'Obra' },
       { rotulo: 'Importar quantitativos', para: '/eng/importar-quantitativos', secao: 'Obra' },
       { rotulo: 'Canteiro de obra', para: '/eng/canteiro', secao: 'Campo' },
+      { rotulo: 'OS em campo', para: '/eng/campo-os', secao: 'Campo', perfis: ['dono', 'gestor', 'engenheiro_obra', 'mestre_obra'] },
       { rotulo: 'Diário de obra (RDO)', para: '/eng/rdo', secao: 'Campo' },
       { rotulo: 'Visitas de acompanhamento', para: '/eng/visitas', secao: 'Campo' },
       { rotulo: 'Acompanhamento de obra', para: '/eng/acompanhamento', secao: 'Campo' },

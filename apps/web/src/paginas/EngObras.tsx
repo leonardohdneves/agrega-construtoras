@@ -19,6 +19,8 @@ export type Obra = {
   empresaGrupoId?: string | null; empresaGrupoNome?: string | null;
   /** Engenheiros de obra responsáveis: só eles (além de dono, gestor e orçamentista) enxergam a obra. */
   responsaveis?: { id: string; nome: string }[];
+  /** Controle de execução (travas ligadas obra a obra). */
+  exigeMaterialInicio?: boolean; materialMinimoPct?: number; exigeAfericao?: boolean; medeSoAferido?: boolean;
 };
 type Engenheiro = { id: string; nome: string; email: string; ativo: boolean; perfil: string };
 export type ItemObra = { id: string; tipo: 'insumo' | 'composicao'; codigo: string; descricao: string; unidade: string; grupo?: string | null; grupoInsumoId?: string | null; grupoServicoId?: string | null; preco: number | null; precoReferencia: number | null; editado: boolean; origem: string | null; componentes: number; origemTabelaId?: string | null; unidadesCompra?: { unidade: string; fator: number }[] };
@@ -136,7 +138,7 @@ export function bdiCalculadoPrevia(p: Partial<Record<CampoBdi, number>>): number
 
 const paraTexto = (n: number | undefined) => String(n ?? 0).replace('.', ',');
 
-type DadosForm = { tipo: 'execucao' | 'acompanhamento'; tipoCanteiro: 'horizontal' | 'vertical'; eapPadrao: boolean; codigo: string; nome: string; endereco: string; cidade: string; uf: string; responsavel: string; contatoObraNome: string; contatoObraTelefone: string; referenciaEntrega: string; empresaGrupoId: string; status: string; dataInicio: string; dataPrevisao: string; nivelApropriacao: Nivel; horasDia: string; bdiModo: 'calculado' | 'informado'; bdi: string; params: Record<CampoBdi, string> };
+type DadosForm = { tipo: 'execucao' | 'acompanhamento'; tipoCanteiro: 'horizontal' | 'vertical'; eapPadrao: boolean; codigo: string; nome: string; endereco: string; cidade: string; uf: string; responsavel: string; contatoObraNome: string; contatoObraTelefone: string; referenciaEntrega: string; empresaGrupoId: string; status: string; dataInicio: string; dataPrevisao: string; nivelApropriacao: Nivel; horasDia: string; exigeMaterialInicio: boolean; materialMinimoPct: string; exigeAfericao: boolean; medeSoAferido: boolean; bdiModo: 'calculado' | 'informado'; bdi: string; params: Record<CampoBdi, string> };
 
 function FormObra({ inicial, aoSalvar, aoCancelar }: { inicial?: Obra; aoSalvar: (o: Obra) => void; aoCancelar?: () => void }) {
   const editando = !!inicial;
@@ -159,6 +161,10 @@ function FormObra({ inicial, aoSalvar, aoCancelar }: { inicial?: Obra; aoSalvar:
     dataPrevisao: inicial?.dataPrevisao ?? '',
     nivelApropriacao: inicial?.nivelApropriacao ?? 'etapa',
     horasDia: paraTexto(inicial?.horasDia ?? 8),
+    exigeMaterialInicio: !!inicial?.exigeMaterialInicio,
+    materialMinimoPct: String(inicial?.materialMinimoPct ?? 30),
+    exigeAfericao: !!inicial?.exigeAfericao,
+    medeSoAferido: !!inicial?.medeSoAferido,
     bdiModo: inicial?.bdiModo ?? 'informado',
     bdi: paraTexto(inicial?.bdiPercentual),
     params: Object.fromEntries(CAMPOS_BDI.map(([k]) => [k, paraTexto(inicial?.bdiParametros?.[k])])) as Record<CampoBdi, string>,
@@ -203,6 +209,9 @@ function FormObra({ inicial, aoSalvar, aoCancelar }: { inicial?: Obra; aoSalvar:
       bdiModo: d.bdiModo,
       ...(d.bdiModo === 'calculado' ? { bdiParametros: paramsNumericos } : { bdiPercentual: lerNumero(d.bdi) ?? 0 }),
       ...(engenheiros ? { responsaveis } : {}),
+      ...(editando && atribui
+        ? { exigeMaterialInicio: d.exigeMaterialInicio, materialMinimoPct: Math.round(lerNumero(d.materialMinimoPct) ?? 30), exigeAfericao: d.exigeAfericao, medeSoAferido: d.medeSoAferido }
+        : {}),
     };
     try {
       const r = await api<{ obra: Obra }>(editando ? `/eng/obras/${inicial!.id}` : '/eng/obras', { metodo: editando ? 'PUT' : 'POST', corpo });
@@ -236,6 +245,33 @@ function FormObra({ inicial, aoSalvar, aoCancelar }: { inicial?: Obra; aoSalvar:
               <option value="vertical">Vertical (torres: guincho, grua, ciclo de laje e concreto por andar)</option>
             </select>
           </div>
+        )}
+        {editando && d.tipo === 'execucao' && (
+          <fieldset className="campo" style={{ gridColumn: '1 / -1', border: '1px solid var(--border, #ddd)', borderRadius: 8, padding: 12 }}>
+            <legend style={{ fontWeight: 600 }}>Controle de execução</legend>
+            <p className="small muted" style={{ marginTop: 0 }}>
+              Cruza a saída do estoque, a aferição em campo (mestre ou engenheiro de obra) e a medição. {atribui ? 'Ligue só nas obras em que a equipe já registra as saídas por OS.' : 'Só o gestor ou o dono muda.'}
+            </p>
+            {([
+              ['exigeMaterialInicio', 'Só iniciar a OS com material baixado do estoque'],
+              ['exigeAfericao', 'Só concluir a OS com aferição do mestre ou do engenheiro de obra'],
+              ['medeSoAferido', 'Só medir a quantidade já aferida (o gestor pode liberar uma exceção com justificativa)'],
+            ] as const).map(([k, rotulo]) => (
+              <div key={k}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 400 }}>
+                  <input type="checkbox" disabled={!atribui} checked={d[k]} onChange={(e) => setD({ ...d, [k]: e.target.checked })} />
+                  {rotulo}
+                </label>
+                {k === 'exigeMaterialInicio' && d.exigeMaterialInicio && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '4px 0 6px 26px' }}>
+                    <label htmlFor="ob-minimo" style={{ fontWeight: 400 }}>Mínimo do material previsto para a OS</label>
+                    <input id="ob-minimo" inputMode="numeric" disabled={!atribui} style={{ width: 70 }} value={d.materialMinimoPct} onChange={(e) => setD({ ...d, materialMinimoPct: e.target.value.replace(/\D/g, '').slice(0, 3) })} />
+                    <span>%</span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </fieldset>
         )}
         {!editando && d.tipo === 'execucao' && (
           <div className="campo" style={{ gridColumn: 'span 2' }}>
