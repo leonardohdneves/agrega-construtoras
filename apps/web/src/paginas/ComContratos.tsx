@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, formatarMoeda } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
+import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
+import { useSessao } from '../sessao';
 import { Assinatura } from '../componentes/Suprimentos';
 
 type Contrato = {
@@ -78,12 +80,29 @@ export function ComContratos() {
 
 type ContratoDetalhe = {
   id: string; numero: number; tipoNome: string; titulo: string; clienteNome: string; obraCodigo: string | null;
-  valorTotal: number; status: 'vigente' | 'encerrado' | 'cancelado'; propostaId: string; escopo: string | null;
+  valorTotal: number; status: 'vigente' | 'encerrado' | 'cancelado'; propostaId: string; escopo: string | null; criadoEm?: string;
 };
 
-/** Contrato de prestação de serviços técnicos: escopo redigido a partir da proposta aceita. */
+/** Texto do contrato: o que vem antes da 1ª cláusula (título e partes, já mostrados no cabeçalho) e as cláusulas, cada uma com seus parágrafos. */
+function dividirEscopo(escopo: string): { clausulas: { titulo: string; paragrafos: string[] }[] } {
+  const clausulas: { titulo: string; paragrafos: string[] }[] = [];
+  for (const bruta of escopo.split('\n')) {
+    const linha = bruta.trim();
+    const cab = /^CLÁUSULA\s+(\S+)\s*·\s*(.+)$/i.exec(linha);
+    if (cab) {
+      const nome = cab[2].toLowerCase();
+      clausulas.push({ titulo: `Cláusula ${cab[1]} · ${nome.charAt(0).toUpperCase()}${nome.slice(1)}`, paragrafos: [] });
+    } else if (linha && clausulas.length) clausulas[clausulas.length - 1].paragrafos.push(linha);
+  }
+  return { clausulas };
+}
+
+const situacao = { vigente: 'Vigente', encerrado: 'Encerrado', cancelado: 'Cancelado' } as const;
+
+/** Contrato de prestação de serviços técnicos: escopo redigido a partir da proposta aceita, impresso no modelo da proposta. */
 export function ComContratoDetalhe() {
   const { id } = useParams();
+  const { empresa } = useSessao();
   const [c, setC] = useState<ContratoDetalhe | null>(null);
   const [erro, setErro] = useState('');
   useEffect(() => {
@@ -93,31 +112,65 @@ export function ComContratoDetalhe() {
   }, [id]);
   if (erro) return <div className="alerta alerta-erro" role="alert">{erro}</div>;
   if (!c) return <p className="muted">Carregando…</p>;
+  const nomeEmpresa = empresa?.razaoSocial || empresa?.nomeFantasia || 'Contratada';
+  const emissao = c.criadoEm ? new Date(c.criadoEm).toLocaleDateString('pt-BR') : undefined;
+  const linha = (n: number) => <span style={{ display: 'inline-block', minWidth: n, borderBottom: '1px solid currentColor' }}>&nbsp;</span>;
+  const { clausulas } = c.escopo ? dividirEscopo(c.escopo) : { clausulas: [] };
   return (
-    <div className="pagina romaneio">
+    <div className="rel-doc rel-proposta">
+      <CabecalhoImpresso
+        tipo="Contrato"
+        numero={`nº ${numeroFmt(c.numero)}`}
+        data={emissao}
+        titulo={c.titulo}
+        sub={c.tipoNome}
+        resumo={[['Valor total', formatarMoeda(c.valorTotal)], ['Situação', situacao[c.status] ?? c.status], ['Obra', c.obraCodigo ?? 'Sem obra vinculada']]}
+      />
       <CabecalhoDocumento
         modulo="Comercial"
+        minimalista
+        linhaTopo
         titulo={`Contrato nº ${numeroFmt(c.numero)} · ${c.titulo}`}
         descricao={c.tipoNome}
-        filtros={[`Cliente: ${c.clienteNome}`, c.obraCodigo ? `Obra: ${c.obraCodigo}` : 'Sem obra vinculada', `Valor: ${formatarMoeda(c.valorTotal)}`, `Situação: ${c.status}`]}
+        filtros={[`Cliente: ${c.clienteNome}`, c.obraCodigo ? `Obra: ${c.obraCodigo}` : 'Sem obra vinculada', `Valor: ${formatarMoeda(c.valorTotal)}`, `Situação: ${situacao[c.status] ?? c.status}`]}
       />
-      <div className="nao-imprimir" style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
+      <div className="nao-imprimir" style={{ display: 'flex', gap: 8 }}>
         <Link className="btn btn-secundario" to={`/com/propostas/${c.propostaId}`}>Ver proposta</Link>
         <Link className="btn btn-secundario" to="/com/contratos">Voltar aos contratos</Link>
       </div>
-      {c.escopo ? (
+      <div className="card doc-partes">
+        <div>
+          <span className="rotulo">Contratante</span>
+          <strong>{c.clienteNome}</strong>
+        </div>
+        <div>
+          <span className="rotulo">Contratada</span>
+          <strong>{nomeEmpresa}</strong>
+        </div>
+      </div>
+      {clausulas.length > 0 ? (
+        clausulas.map((k) => (
+          <section className="card" key={k.titulo}>
+            <h2>{k.titulo}</h2>
+            {k.paragrafos.map((p, i) => <p key={i}>{p}</p>)}
+          </section>
+        ))
+      ) : c.escopo ? (
         <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', fontSize: 14, lineHeight: 1.55, margin: 0 }}>{c.escopo}</pre>
       ) : (
         <div className="alerta alerta-aviso">Este contrato foi gerado antes da redação automática do escopo.</div>
       )}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 32, marginTop: 40 }}>
-        <Assinatura nome="Contratada" papel="Representante legal" />
-        <Assinatura nome={c.clienteNome} papel="Contratante" />
-      </div>
-      <p style={{ marginTop: 28, fontWeight: 600 }}>Testemunhas</p>
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 32, marginTop: 24 }}>
-        <p>1. ____________________________________<br />CPF: ______________________</p>
-        <p>2. ____________________________________<br />CPF: ______________________</p>
+      <div className="prop-fecho">
+        <p>{linha(160)}, {linha(40)} de {linha(120)} de {linha(60)}.</p>
+        <div className="prop-assinaturas">
+          <Assinatura nome={nomeEmpresa} papel="Contratada" detalhe="Representante legal" />
+          <Assinatura nome={c.clienteNome} papel="Contratante" detalhe="Representante legal" />
+        </div>
+        <p style={{ marginTop: 20, fontWeight: 600 }}>Testemunhas</p>
+        <div className="prop-assinaturas">
+          <p>1. {linha(260)}<br />CPF: {linha(160)}</p>
+          <p>2. {linha(260)}<br />CPF: {linha(160)}</p>
+        </div>
       </div>
     </div>
   );
