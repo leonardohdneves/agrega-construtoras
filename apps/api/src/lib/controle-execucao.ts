@@ -25,7 +25,7 @@ export type OsControle = {
   aMedir: number;
 };
 
-export type ServicoControle = { previsto: number; baixado: number; orcado: number | null };
+export type ServicoControle = { previsto: number; baixado: number; orcado: number | null; unidade: string | null };
 export type ObraControle = { exigeMaterial: boolean; minimoPct: number; exigeAfericao: boolean; medeSoAferido: boolean };
 
 export async function travasDaObra(c: Cliente | Banco, obraId: string): Promise<ObraControle> {
@@ -46,7 +46,7 @@ async function materialPorServico(c: Cliente | Banco, obraId: string) {
     [obraId],
   );
   const orcado = await c.query(
-    `SELECT oi.eap_no_id, CASE WHEN count(DISTINCT it.unidade) = 1 THEN sum(oi.quantidade) END AS q
+    `SELECT oi.eap_no_id, CASE WHEN count(DISTINCT it.unidade) = 1 THEN sum(oi.quantidade) END AS q, min(it.unidade) AS unidade
        FROM orcamento_itens oi JOIN obra_itens it ON it.id = oi.obra_item_id WHERE oi.obra_id = $1 GROUP BY oi.eap_no_id`,
     [obraId],
   );
@@ -63,10 +63,10 @@ async function materialPorServico(c: Cliente | Banco, obraId: string) {
   );
   const mapa = new Map<string, ServicoControle & { temBaixa: boolean }>();
   // Material orçado sem preço: vale como 1 para a trava continuar pedindo alguma baixa.
-  for (const p of previsto.rows) mapa.set(p.eap_no_id, { previsto: Number(p.valor) || 1, baixado: 0, orcado: null, temBaixa: false });
+  for (const p of previsto.rows) mapa.set(p.eap_no_id, { previsto: Number(p.valor) || 1, baixado: 0, orcado: null, unidade: null, temBaixa: false });
   for (const o of orcado.rows) {
     const s = mapa.get(o.eap_no_id);
-    if (s && o.q !== null) s.orcado = Number(o.q);
+    if (s && o.q !== null) Object.assign(s, { orcado: Number(o.q), unidade: o.unidade });
   }
   for (const b of baixado.rows) {
     const s = mapa.get(b.eap_no_id);
@@ -82,7 +82,7 @@ export async function controleDasOs(c: Cliente | Banco, obraId: string, travas?:
   const t = travas ?? (await travasDaObra(c, obraId));
   const material = await materialPorServico(c, obraId);
   const r = await c.query(
-    `SELECT o.id, o.numero, o.status, o.frente_id, f.eap_no_id, o.quantidade, o.aferido, o.liberacao_material, coalesce(k.material_do_prestador, false) AS do_prestador,
+    `SELECT o.id, o.numero, o.status, o.frente_id, f.eap_no_id, o.quantidade, o.aferido, o.liberacao_material, coalesce(k.material_do_prestador, false) AS do_prestador, ci.unidade,
             coalesce((SELECT sum(mo.quantidade) FROM medicoes_os mo JOIN medicoes m ON m.id = mo.medicao_id WHERE mo.os_id = o.id AND m.status <> 'cancelada'), 0) AS medido
        FROM canteiro_os o JOIN canteiro_frentes f ON f.id = o.frente_id
        LEFT JOIN contratos_itens ci ON ci.id = o.contrato_item_id LEFT JOIN contratos k ON k.id = ci.contrato_id
@@ -95,13 +95,15 @@ export async function controleDasOs(c: Cliente | Banco, obraId: string, travas?:
     const s = material.get(o.eap_no_id);
     let materialPct: number | null = null;
     if (s) {
-      const fracao = (q: number | null) => (s.orcado && q ? q / s.orcado : 1);
+      // OS em outra unidade (mão de obra por hora, por exemplo) não diz quanto do serviço ela cobre: vale o serviço todo.
+      const mesma = (u: string | null) => !u || !s.unidade || u.trim().toUpperCase() === s.unidade.trim().toUpperCase();
+      const fracao = (q: number | null, u: string | null) => (s.orcado && q && mesma(u) ? q / s.orcado : 1);
       // O material já gasto pelas OS anteriores do mesmo quadro não serve para a próxima.
       const gasto = linhas
         .filter((x) => x.frente_id === o.frente_id && x.id !== o.id && x.status === 'concluida')
-        .reduce((soma, x) => soma + (s.orcado ? s.previsto * fracao(x.aferido || x.quantidade) : 0), 0);
+        .reduce((soma, x) => soma + (s.orcado ? s.previsto * fracao(x.aferido || x.quantidade, x.unidade) : 0), 0);
       const disponivel = Math.max(0, s.baixado - gasto);
-      materialPct = r1((disponivel / (s.previsto * fracao(o.quantidade))) * 100);
+      materialPct = r1((disponivel / (s.previsto * fracao(o.quantidade, o.unidade))) * 100);
       // Preço zerado no orçamento: qualquer baixa atende.
       if (s.previsto === 1 && s.temBaixa) materialPct = 100;
     }

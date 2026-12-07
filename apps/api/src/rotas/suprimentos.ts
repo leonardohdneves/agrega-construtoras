@@ -353,7 +353,8 @@ export async function referenciaOrcamentaria(
   );
   let contratado = { quantidade: 0, valor: 0 };
   let medido = { quantidade: 0, valor: 0 };
-  if (servico) {
+  // Vale para serviço e insumo: depois de contratada, a solicitação sai de "solicitado" e a quantidade continua gasta aqui.
+  {
     const k = (
       await c.query(
         `${ind ? sub : ''} SELECT coalesce(sum(ci.quantidade), 0) AS q, coalesce(sum(ci.quantidade * ci.preco_unitario_centavos), 0) AS v
@@ -382,8 +383,8 @@ export async function referenciaOrcamentaria(
       p,
     )
   ).rows[0];
-  const solicitadoQ = servico ? Number(s.q) : Number(s.q);
-  const jaUsado = servico ? Math.max(contratado.quantidade, 0) + solicitadoQ : solicitadoQ;
+  const solicitadoQ = Number(s.q);
+  const jaUsado = Math.max(contratado.quantidade, 0) + solicitadoQ;
   const saldoQ = Math.round((orcado - jaUsado) * 1000) / 1000;
   const compra = servico
     ? null
@@ -1000,9 +1001,9 @@ async function gerarContratosDoServico(
     const numero = await proximoNumero(c, 'contratos', empresaId);
     const ct = (
       await c.query(
-        `INSERT INTO contratos (empresa_id, numero, fornecedor_id, objeto, tipo, inicio, plano_conta_id, centro_custo_id, status, criado_por_id, obra_id, solicitacao_id, cotacao_id, valor_global_centavos, escopo, modalidade_empreitada)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'rascunho', $9, $10, $11, $12, $13, $14, $15) RETURNING id`,
-        [empresaId, numero, f.fornecedorId, objetoContrato(sol, itens, rotuloObjeto), global ? 'global' : 'itens', hojeBrasil(), sol.plano_conta_id, sol.centro_custo_id, usuarioId, sol.obra_id, mapa.solicitacaoId, mapa.id, valorGlobal, sol.escopo_servico, sol.modalidade_empreitada],
+        `INSERT INTO contratos (empresa_id, numero, fornecedor_id, objeto, tipo, inicio, plano_conta_id, centro_custo_id, status, criado_por_id, obra_id, solicitacao_id, cotacao_id, valor_global_centavos, escopo, modalidade_empreitada, material_do_prestador)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'rascunho', $9, $10, $11, $12, $13, $14, $15, $16) RETURNING id`,
+        [empresaId, numero, f.fornecedorId, objetoContrato(sol, itens, rotuloObjeto), global ? 'global' : 'itens', hojeBrasil(), sol.plano_conta_id, sol.centro_custo_id, usuarioId, sol.obra_id, mapa.solicitacaoId, mapa.id, valorGlobal, sol.escopo_servico, sol.modalidade_empreitada, ['empreitada', 'mat_mo', 'mat_mo_eq'].includes(sol.escopo_servico ?? '')],
       )
     ).rows[0];
     let ordem = 0;

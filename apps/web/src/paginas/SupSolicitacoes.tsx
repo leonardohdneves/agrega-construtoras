@@ -634,7 +634,8 @@ function QuadroReferencia({ r, quantidade, jaNoForm, indireto = false }: { r: Re
   // Uma coluna por medida e duas linhas (quantidade e valor): rótulo e número ficam alinhados à direita, um sobre o outro.
   const colunas: { rotulo: string; q: number; v: number | null; destaque?: boolean }[] = [
     { rotulo: 'Orçado', q: r.orcado.quantidade, v: r.orcado.valor },
-    ...(servico ? [{ rotulo: 'Já contratado', q: r.contratado.quantidade, v: r.contratado.valor }, { rotulo: 'Já medido', q: r.medido.quantidade, v: r.medido.valor }] : []),
+    { rotulo: 'Já contratado', q: r.contratado.quantidade, v: r.contratado.valor },
+    { rotulo: 'Já medido', q: r.medido.quantidade, v: r.medido.valor },
     { rotulo: servico ? 'Em outras solicitações' : 'Já solicitado', q: r.solicitado.quantidade, v: r.solicitado.valor },
     { rotulo: servico ? 'Saldo a contratar' : 'Saldo', q: saldoQ, v: saldoV, destaque: true },
     ...(quantidade !== null ? [{ rotulo: 'Esta solicitação', q: pedido, v: estimado }] : []),
