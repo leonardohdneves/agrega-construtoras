@@ -85,16 +85,16 @@ function mesclarLeitura(f: Dados, d: DadosLidos): Dados {
 }
 
 const ROTULO_LIDO: Partial<Record<keyof Dados, string>> = {
-  tipoPessoa: 'Pessoa', cnpjCpf: 'CNPJ/CPF', razaoSocial: 'Nome', nomeFantasia: 'Nome fantasia', ramo: 'Segmento', telefone: 'Telefone',
+  tipoPessoa: 'Pessoa', cnpjCpf: 'CNPJ/CPF', razaoSocial: 'Nome', nomeFantasia: 'Nome fantasia', ramo: 'Ramo', telefone: 'Telefone',
   email: 'E-mail', endereco: 'Endereço', cidade: 'Cidade', uf: 'UF', chavePix: 'Chave PIX',
 };
 
 /** Na edição, a leitura troca o que o documento traz, mas devolve o valor anterior para conferência. Observações já escritas ficam. */
-function lerNaEdicao(f: Dados, d: DadosLidos): { dados: Dados; trocados: string[] } {
+function lerNaEdicao(f: Dados, d: DadosLidos, rotuloRamo: string): { dados: Dados; trocados: string[] } {
   const dados = { ...mesclarLeitura(f, d), observacoes: f.observacoes.trim() ? f.observacoes : mesclarLeitura(f, d).observacoes };
   const trocados = (Object.keys(ROTULO_LIDO) as (keyof Dados)[])
     .filter((k) => String(f[k] ?? '').trim() && String(f[k]).trim().toLowerCase() !== String(dados[k] ?? '').trim().toLowerCase())
-    .map((k) => `${ROTULO_LIDO[k]} (antes: ${k === 'tipoPessoa' ? (f.tipoPessoa === 'PJ' ? 'Jurídica' : 'Física') : f[k]})`);
+    .map((k) => `${k === 'ramo' ? rotuloRamo : k === 'razaoSocial' && f.tipoPessoa === 'PJ' ? 'Razão social' : ROTULO_LIDO[k]} (antes: ${k === 'tipoPessoa' ? (f.tipoPessoa === 'PJ' ? 'Jurídica' : 'Física') : f[k]})`);
   return { dados, trocados };
 }
 
@@ -233,22 +233,20 @@ export function Fornecedores({ categoria }: { categoria: 'fornecedor' | 'credor'
       {form && (
         <form className="card form" onSubmit={salvar}>
           <h2>{form.id ? `Editar ${form.nomeFantasia || form.razaoSocial}` : t.novo}</h2>
-          {(!form.id || categoria === 'cliente') && (
-            <LeituraIa
-              key={form.id ?? 'novo'}
-              entidade={categoria}
-              aoLer={(d) =>
-                // Se outro cadastro foi aberto durante a leitura, os dados são descartados.
-                setForm((f) => {
-                  if (!f || f.id !== form.id) return f;
-                  if (!f.id) return mesclarLeitura(f, d);
-                  const r = lerNaEdicao(f, d);
-                  setTrocados(r.trocados);
-                  return r.dados;
-                })
-              }
-            />
-          )}
+          <LeituraIa
+            key={form.id ?? 'novo'}
+            entidade={categoria}
+            aoLer={(d) =>
+              // Se outro cadastro foi aberto durante a leitura, os dados são descartados.
+              setForm((f) => {
+                if (!f || f.id !== form.id) return f;
+                if (!f.id) return mesclarLeitura(f, d);
+                const r = lerNaEdicao(f, d, t.ramo.split(' (')[0]);
+                setTrocados(r.trocados);
+                return r.dados;
+              })
+            }
+          />
           {trocados.length > 0 && (
             <div className="alerta alerta-aviso" role="status">
               O documento substituiu: {trocados.join('; ')}. Confira antes de salvar, ou clique em Cancelar para manter o cadastro como estava.
