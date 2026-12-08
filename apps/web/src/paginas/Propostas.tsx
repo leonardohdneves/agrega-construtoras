@@ -76,6 +76,16 @@ const SELO: Record<Status, string> = { rascunho: 'selo-neutro', enviada: 'selo-a
 const numeroFmt = (n: number) => String(n).padStart(4, '0');
 const hoje = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const campo = (n: unknown) => (n === null || n === undefined || n === '' ? '' : String(n).replace('.', ','));
+/** Percentual de desconto que leva o preço cheio ao valor desejado, com as casas necessárias para fechar no centavo. */
+function descontoPara(brutoC: number, desejadoC: number): string {
+  if (desejadoC === brutoC) return '';
+  const exato = (1 - desejadoC / brutoC) * 100;
+  for (let casas = 2; casas <= 12; casas++) {
+    const pct = Number(exato.toFixed(casas));
+    if (Math.round(brutoC * (1 - pct / 100)) === desejadoC) return campo(pct);
+  }
+  return campo(exato);
+}
 const gestao = (perfil?: string) => perfil === 'dono' || perfil === 'gestor';
 
 type Opcoes = {
@@ -84,7 +94,7 @@ type Opcoes = {
 };
 type Servico = { id: string; codigo: string; descricao: string; unidade: string; preco: number };
 type Parcela = { descricao: string; vencimento: string; valor: number };
-type Previa = { valorTotal: number; parcelas: Parcela[] };
+type Previa = { valorTotal: number; parcelas: Parcela[]; valorSemDesconto?: number };
 type Linha = { obraItemId: string | null; descricao: string; unidade: string; quantidade: string; precoUnitario: string };
 type Form = {
   tipo: Tipo; clienteId: string; obraId: string; titulo: string; objeto: string; endereco: string; prazoDias: string; validadeDias: string;
@@ -272,6 +282,7 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
   const [servicos, setServicos] = useState<Servico[]>([]);
   const [previa, setPrevia] = useState<Previa | null>(null);
   const [erroPrevia, setErroPrevia] = useState('');
+  const [desejado, setDesejado] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
@@ -284,6 +295,7 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
   }
 
   function mudarTipo(t: Tipo) {
+    setDesejado('');
     const origens = infoTipo(t).origens;
     setF((x) => ({ ...x, tipo: t, origemPreco: origens.includes(x.origemPreco) ? x.origemPreco : 'informado' }));
   }
@@ -379,6 +391,14 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
         : null;
   const totalCentavos = bruto === null ? Math.round((previa?.valorTotal ?? 0) * 100) : Math.round(Math.round(bruto * 100) * (1 - (lerNumero(f.descontoPct) ?? 0) / 100));
   const temPagamento = f.tipo !== 'acompanhamento' && f.tipo !== 'administracao';
+  // Valor final desejado: enquanto preenchido, o desconto é recalculado a cada mudança no preço cheio.
+  const brutoC = Math.round((bruto ?? previa?.valorSemDesconto ?? previa?.valorTotal ?? 0) * 100);
+  const desejadoC = Math.round((lerNumero(desejado) ?? 0) * 100);
+  useEffect(() => {
+    if (desejadoC <= 0 || brutoC <= 0 || desejadoC > brutoC) return;
+    const pct = descontoPara(brutoC, desejadoC);
+    setF((x) => (x.descontoPct === pct ? x : { ...x, descontoPct: pct }));
+  }, [brutoC, desejadoC]);
 
   return (
     <>
@@ -551,7 +571,7 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
               {f.itens.map((it, i) => {
                 const subtotal = (lerNumero(it.quantidade) ?? 0) * (lerNumero(it.precoUnitario) ?? 0);
                 return (
-                  <div key={i} className="editor-linha" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) 110px 80px 120px 120px auto', gap: 8, alignItems: 'end', marginBottom: 8 }}>
+                  <div key={i} className="editor-linha" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) 110px 80px 120px 170px auto', gap: 8, alignItems: 'end', marginBottom: 8 }}>
                     {precoDoOrcamento ? (
                       <div className="campo">
                         <label htmlFor={`i-s-${i}`}>Serviço do orçamento</label>
@@ -595,8 +615,16 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
           <div className="campos" style={{ marginTop: 14 }}>
             <div className="campo">
               <label htmlFor="p-desc">Desconto sobre o preço proposto (%)</label>
-              <input id="p-desc" inputMode="decimal" value={f.descontoPct} onChange={(e) => set('descontoPct', e.target.value)} placeholder="Ex.: 5" />
+              <input id="p-desc" inputMode="decimal" value={f.descontoPct} onChange={(e) => { setDesejado(''); set('descontoPct', e.target.value); }} placeholder="Ex.: 5" />
               <span className="ajuda">{porParcelas ? 'Reduz o total; as parcelas precisam fechar com o novo valor.' : 'Reduz o total e cada parcela na mesma proporção.'}</span>
+            </div>
+            <div className="campo">
+              <label htmlFor="p-alvo">Valor final desejado (R$)</label>
+              <input id="p-alvo" inputMode="decimal" value={desejado} onChange={(e) => setDesejado(e.target.value)} placeholder="Ex.: 36.000,00" aria-describedby="p-alvo-aj"
+                onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} />
+              <span id="p-alvo-aj" className={`ajuda${desejadoC > brutoC && brutoC > 0 ? ' tom-aviso' : ''}`}>
+                {desejadoC > brutoC && brutoC > 0 ? `Maior que o preço cheio (${formatarMoeda(brutoC / 100)}). Aumente o preço antes.` : 'Calcula o desconto sozinho.'}
+              </span>
             </div>
             <div className="campo" role="status">
               <span className="small muted">Valor total da proposta</span>
@@ -960,7 +988,7 @@ export function PropostaDetalhe() {
         <aside className="card">
           <div className="small muted">Valor total</div>
           <div style={{ fontSize: 24, fontWeight: 600, marginBottom: 12 }}>{formatarMoeda(p.valorTotal)}</div>
-          {Number(q.descontoPct) > 0 && <div className="small muted" style={{ marginTop: -8, marginBottom: 12 }}>Desconto de {q.descontoPct}% já aplicado</div>}
+          {Number(q.descontoPct) > 0 && <div className="small muted" style={{ marginTop: -8, marginBottom: 12 }}>Desconto de {Number(q.descontoPct).toLocaleString('pt-BR')}% já aplicado</div>}
           <table className="tabela">
             <thead>
               <tr>
