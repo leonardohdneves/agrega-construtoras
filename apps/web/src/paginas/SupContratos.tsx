@@ -153,9 +153,8 @@ function FormContrato({ inicial, aoSalvar, aoCancelar }: { inicial?: Contrato; a
     try {
       if (!f.fornecedorId) throw new Error('Escolha o prestador.');
       if (!f.planoContaId) throw new Error('Escolha a categoria do plano de contas.');
-      const itens =
-        f.tipo === 'itens'
-          ? linhas
+      // No contrato global a planilha é opcional: linha em branco não entra.
+      const itens = linhas
               .filter((l) => l.descricao.trim() || l.quantidade.trim())
               .map((l, n) => {
                 const q = lerNumero(l.quantidade);
@@ -164,8 +163,7 @@ function FormContrato({ inicial, aoSalvar, aoCancelar }: { inicial?: Contrato; a
                 if (!q || q <= 0) throw new Error(`Item ${n + 1}: informe a quantidade.`);
                 if (p === null || p < 0) throw new Error(`Item ${n + 1}: informe o preço unitário.`);
                 return { id: l.id, descricao: l.descricao.trim(), unidade: l.unidade, quantidade: q, precoUnitario: p };
-              })
-          : [];
+              });
       const retencoes = Object.fromEntries((Object.keys(RET_VAZIA) as (keyof Retencoes)[]).map((k) => [k, usaRet ? lerNumero(ret[k]) ?? 0 : 0]));
       setOcupado(true);
       const corpo = {
@@ -234,9 +232,16 @@ function FormContrato({ inicial, aoSalvar, aoCancelar }: { inicial?: Contrato; a
         </div>
       </div>
 
-      {f.tipo === 'itens' ? (
-        <>
-          <h2>Itens do contrato</h2>
+      {f.tipo === 'global' && (
+        <div className="campos">
+          <div className="campo">
+            <label htmlFor="ct-global">Valor global (R$)</label>
+            <input id="ct-global" className="mono" inputMode="decimal" value={f.valorGlobal} onChange={(e) => setF({ ...f, valorGlobal: e.target.value })} />
+            <span className="small muted">A medição informa o valor, o % ou os quantitativos da planilha abaixo.</span>
+          </div>
+        </div>
+      )}
+          <h2>{f.tipo === 'itens' ? 'Itens do contrato' : 'Planilha de quantitativos (opcional)'}</h2>
           <div className="editor-itens">
             {linhas.map((l, n) => (
               <div key={l.chave} className="campos editor-linha">
@@ -259,25 +264,18 @@ function FormContrato({ inicial, aoSalvar, aoCancelar }: { inicial?: Contrato; a
                   <input id={`ci-p-${l.chave}`} className="mono" inputMode="decimal" value={l.preco} onChange={(e) => mudarLinha(l.chave, { preco: e.target.value })} />
                 </div>
                 <div className="campo" style={{ justifyContent: 'flex-end' }}>
-                  <button className="btn btn-link" type="button" disabled={linhas.length === 1 || l.medido > 0} onClick={() => setLinhas(linhas.filter((x) => x.chave !== l.chave))}>Remover</button>
+                  <button className="btn btn-link" type="button" disabled={(f.tipo === 'itens' && linhas.length === 1) || l.medido > 0} onClick={() => setLinhas(linhas.length === 1 ? [novaLinhaItem()] : linhas.filter((x) => x.chave !== l.chave))}>Remover</button>
                 </div>
               </div>
             ))}
             <div className="acoes">
               <button className="btn btn-secundario" type="button" onClick={() => setLinhas([...linhas, novaLinhaItem()])}>+ Item</button>
-              <span className="small muted">Valor do contrato: <b className="mono">{formatarMoeda(totalItens)}</b></span>
+              <span className="small muted">{f.tipo === 'itens' ? 'Valor do contrato' : 'Soma da planilha'}: <b className="mono">{formatarMoeda(totalItens)}</b></span>
+              {f.tipo === 'global' && totalItens > 0 && Math.abs(totalItens - (lerNumero(f.valorGlobal) ?? 0)) > 0.009 && (
+                <span className="small tom-aviso">A planilha soma um valor diferente do global: medindo por quantitativos, o contrato não fecha em 100%.</span>
+              )}
             </div>
           </div>
-        </>
-      ) : (
-        <div className="campos">
-          <div className="campo">
-            <label htmlFor="ct-global">Valor global (R$)</label>
-            <input id="ct-global" className="mono" inputMode="decimal" value={f.valorGlobal} onChange={(e) => setF({ ...f, valorGlobal: e.target.value })} />
-            <span className="small muted">Cada medição informa o valor ou o % executado no período.</span>
-          </div>
-        </div>
-      )}
 
       <h2>Pagamento e apropriação</h2>
       <div className="campos">
@@ -508,9 +506,9 @@ export function ContratoDetalhe() {
             </div>
           </div>
 
-          {k.tipo === 'itens' && (
+          {k.itens.length > 0 && (
             <div className="card tabela-caixa">
-              <h2>Itens e saldo</h2>
+              <h2>{k.tipo === 'itens' ? 'Itens e saldo' : 'Planilha de quantitativos'}</h2>
               <table className="tabela tabela-compacta">
                 <thead>
                   <tr><th>Serviço</th><th style={{ textAlign: 'right' }}>Contratado</th><th style={{ textAlign: 'right' }}>Preço</th><th style={{ textAlign: 'right' }}>Total</th><th style={{ textAlign: 'right' }}>Medido</th><th style={{ textAlign: 'right' }}>Saldo</th></tr>

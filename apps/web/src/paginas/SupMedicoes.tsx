@@ -101,11 +101,14 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
     observacao: inicial?.observacao ?? '',
   });
   const [qs, setQs] = useState<Record<string, string>>(() => Object.fromEntries((inicial?.itens ?? []).map((i) => [i.contratoItemId, i.atual ? campoNumero(i.atual) : ''])));
-  const [modoGlobal, setModoGlobal] = useState<'valor' | 'percentual'>('valor');
+  // Global com planilha mede por quantitativos, valor ou %; sem planilha, só valor ou %.
+  const temPlanilha = contrato.itens.length > 0;
+  const [modoGlobal, setModoGlobal] = useState<'quantidades' | 'valor' | 'percentual'>(inicial ? (inicial.base === 'quantidades' ? 'quantidades' : 'valor') : temPlanilha ? 'quantidades' : 'valor');
+  const porItens = contrato.tipo === 'itens' || (temPlanilha && modoGlobal === 'quantidades');
   const [valorGlobal, setValorGlobal] = useState(inicial && contrato.tipo === 'global' ? moedaCampo(inicial.valor) : '');
-  // Contrato por itens: medir pelos quantitativos digitados ou por um percentual do quantitativo contratado.
-  const [modoItens, setModoItens] = useState<'quantidades' | 'percentual'>(inicial?.base === 'percentual' ? 'percentual' : 'quantidades');
-  const [pctItens, setPctItens] = useState(inicial?.base === 'percentual' && inicial.percentual !== null ? String(inicial.percentual) : '');
+  // Em cada linha vale a quantidade; digitando o % ou o valor, ela é calculada. Guarda o texto do campo em edição.
+  const [edicao, setEdicao] = useState<{ chave: string; texto: string } | null>(null);
+  const [pctTodos, setPctTodos] = useState('');
   const [ds, setDs] = useState<{ descricao: string; valor: string }[]>(() => (inicial?.descontos ?? []).map((x) => ({ descricao: x.descricao, valor: moedaCampo(x.valor) })));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -117,29 +120,49 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
   const [osPendentes, setOsPendentes] = useState<{ id: string; codigo: string; contratoItemId: string; quantidade: number; unidade: string; servico: string }[]>([]);
   const [osUsadas, setOsUsadas] = useState<string[]>([]);
   useEffect(() => {
-    if (inicial || contrato.tipo !== 'itens') return;
+    if (inicial || !temPlanilha) return;
     api<{ os: typeof osPendentes }>(`/sup/contratos/${contrato.id}/os-a-medir`).then((r) => setOsPendentes(r.os)).catch(() => setOsPendentes([]));
   }, [contrato.id]);
 
   function usarOs() {
     const somas = new Map<string, number>();
     for (const o of osPendentes) somas.set(o.contratoItemId, (somas.get(o.contratoItemId) ?? 0) + o.quantidade);
-    setModoItens('quantidades');
+    setModoGlobal('quantidades');
     setQs(Object.fromEntries([...somas].map(([item, q]) => [item, campoNumero(Math.round(q * 1000) / 1000)])));
     setOsUsadas(osPendentes.map((o) => o.id));
   }
 
-  const pctLido = lerNumero(pctItens) ?? 0;
-  // Quantidade medida de cada item: pelo digitado, ou pelo % do contratado.
-  const qtdItem = (i: { id: string; quantidade: number }) => (modoItens === 'percentual' ? (i.quantidade * pctLido) / 100 : lerNumero(qs[i.id] ?? '') ?? 0);
+  const r3 = (n: number) => Math.round(n * 1000) / 1000;
+  const qtdItem = (i: { id: string }) => r3(lerNumero(qs[i.id] ?? '') ?? 0);
+  const valorItem = (i: { id: string; precoUnitario: number }) => Math.round(qtdItem(i) * i.precoUnitario * 100) / 100;
+  // Saldo disponível para esta medição = saldo aprovado − pendentes de outras medições.
+  const disponivelItem = (i: Contrato['itens'][number]) => r3(i.saldo - i.pendente + (inicial?.itens.find((x) => x.contratoItemId === i.id)?.atual ?? 0));
+  const preencher = (q: (i: Contrato['itens'][number]) => number) => {
+    setEdicao(null);
+    setQs(Object.fromEntries(contrato.itens.map((i) => { const n = r3(Math.max(0, q(i))); return [i.id, n ? campoNumero(n) : '']; })));
+  };
+  function aplicarPct() {
+    const p = lerNumero(pctTodos);
+    if (!p || p <= 0) return setErro('Informe o percentual para preencher os itens.');
+    setErro('');
+    preencher((i) => Math.min((i.quantidade * p) / 100, disponivelItem(i)));
+  }
+  function digitar(chave: string, texto: string, item: string, paraQuantidade: (n: number) => number) {
+    setEdicao({ chave, texto });
+    const n = lerNumero(texto);
+    setQs({ ...qs, [item]: n === null ? '' : campoNumero(r3(paraQuantidade(n))) });
+  }
   const totalDescontos = ds.reduce((s, x) => s + (lerNumero(x.valor) ?? 0), 0);
 
   const total =
-    contrato.tipo === 'itens'
-      ? contrato.itens.reduce((s, i) => s + qtdItem(i) * i.precoUnitario, 0)
+    porItens
+      ? contrato.itens.reduce((s, i) => s + valorItem(i), 0)
       : modoGlobal === 'valor'
         ? lerNumero(valorGlobal) ?? 0
         : ((lerNumero(valorGlobal) ?? 0) * (contrato.valorGlobal ?? 0)) / 100;
+
+  const pendenteOutras = Math.max(0, contrato.resumo.pendente - (inicial && inicial.status !== 'reprovada' ? inicial.valor : 0));
+  const acumulado = contrato.resumo.medido + pendenteOutras + total;
 
   function atualizarDesconto(n: number, campo: 'descricao' | 'valor', v: string) {
     setDs(ds.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
@@ -150,12 +173,8 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
     setErro('');
     try {
       const corpo: Record<string, unknown> = { contratoId: contrato.id, ...f, observacao: f.observacao || null };
-      if (contrato.tipo === 'itens' && modoItens === 'percentual') {
-        if (!pctLido || pctLido <= 0) throw new Error('Informe o percentual executado.');
-        corpo.percentual = pctLido;
-        corpo.itens = [];
-      } else if (contrato.tipo === 'itens') {
-        corpo.itens = contrato.itens.map((i) => ({ contratoItemId: i.id, quantidade: lerNumero(qs[i.id] ?? '') ?? 0 })).filter((x) => x.quantidade > 0);
+      if (porItens) {
+        corpo.itens = contrato.itens.map((i) => ({ contratoItemId: i.id, quantidade: qtdItem(i) })).filter((x) => x.quantidade > 0);
         if (!(corpo.itens as unknown[]).length) throw new Error('Informe a quantidade executada de pelo menos um item.');
       } else {
         const v = lerNumero(valorGlobal);
@@ -172,7 +191,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
       }
       corpo.descontos = descontos;
       if (semAfericao !== null) corpo.justificativaSemAfericao = semAfericao.trim();
-      if (!inicial && osUsadas.length && modoItens === 'quantidades') corpo.osIds = osUsadas;
+      if (!inicial && osUsadas.length && porItens) corpo.osIds = osUsadas;
       setOcupado(true);
       const r = inicial
         ? await api<{ medicao: Medicao }>(`/sup/medicoes/${inicial.id}`, { metodo: 'PUT', corpo })
@@ -215,83 +234,86 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
           {osUsadas.length ? <b>Quantidades preenchidas. Confira antes de salvar.</b> : <button type="button" className="btn btn-secundario" onClick={usarOs}>Preencher com as OS</button>}
         </div>
       )}
-      {contrato.tipo === 'itens' && (
-        <div className="campo">
-          <span className="rotulo" id="md-modo-itens">Medir por</span>
-          <div className="segmentado" role="group" aria-labelledby="md-modo-itens">
-            {(['quantidades', 'percentual'] as const).map((t) => (
-              <button key={t} type="button" aria-pressed={modoItens === t} className={modoItens === t ? 'ativo' : ''} onClick={() => setModoItens(t)}>
-                {t === 'quantidades' ? 'Quantitativos' : '% do contratado'}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      {contrato.tipo === 'itens' && modoItens === 'percentual' && (
-        <div className="campo" style={{ maxWidth: 260 }}>
-          <label htmlFor="md-pct">Percentual executado (%)</label>
-          <input id="md-pct" className="mono" inputMode="decimal" value={pctItens} onChange={(e) => setPctItens(e.target.value)} />
-          <span className="small muted">Aplicado a cada item: quantidade contratada × percentual.</span>
-        </div>
-      )}
-      {contrato.tipo === 'itens' ? (
-        <table className="tabela tabela-compacta">
-          <thead>
-            <tr><th>Serviço</th><th style={{ textAlign: 'right' }}>Contratado</th><th style={{ textAlign: 'right' }}>Saldo</th><th style={{ textAlign: 'right' }}>Preço</th><th>Executado no período</th><th style={{ textAlign: 'right' }}>Valor</th></tr>
-          </thead>
-          <tbody>
-            {contrato.itens.map((i) => {
-              const q = qtdItem(i);
-              // Saldo disponível para esta medição = saldo aprovado − pendentes de outras medições.
-              const proprio = inicial?.itens.find((x) => x.contratoItemId === i.id)?.atual ?? 0;
-              const disponivel = i.saldo - i.pendente + proprio;
-              return (
-                <tr key={i.id}>
-                  <td>{i.descricao}</td>
-                  <td className="mono" style={{ textAlign: 'right' }}>{qtd(i.quantidade, i.unidade)}</td>
-                  <td className="mono" style={{ textAlign: 'right' }}>{qtd(disponivel, i.unidade)}</td>
-                  <td className="mono" style={{ textAlign: 'right' }}>{precoUn(i.precoUnitario)}</td>
-                  <td>
-                    {modoItens === 'percentual' ? (
-                      <span className="mono">{q ? qtd(q, i.unidade) : '—'}</span>
-                    ) : (
-                      <>
-                        <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
-                          <input aria-label={`Executado de ${i.descricao}`} className="mono" inputMode="decimal" style={{ maxWidth: 120 }} value={qs[i.id] ?? ''} onChange={(e) => setQs({ ...qs, [i.id]: e.target.value })} />
-                          <span className="small muted">{i.unidade}</span>
-                        </span>
-                        {q > disponivel + 0.0005 && <div className="small tom-perigo">passa do saldo</div>}
-                      </>
-                    )}
-                  </td>
-                  <td className="mono" style={{ textAlign: 'right' }}>{q ? formatarMoeda(q * i.precoUnitario) : '—'}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      ) : (
+      {contrato.tipo === 'global' && (
         <div className="campos">
           <div className="campo">
             <span className="rotulo" id="md-modo">Informar</span>
             <div className="segmentado" role="group" aria-labelledby="md-modo">
-              {(['valor', 'percentual'] as const).map((t) => (
+              {(['quantidades', 'valor', 'percentual'] as const).filter((t) => t !== 'quantidades' || temPlanilha).map((t) => (
                 <button key={t} type="button" aria-pressed={modoGlobal === t} className={modoGlobal === t ? 'ativo' : ''} onClick={() => setModoGlobal(t)}>
-                  {t === 'valor' ? 'Valor (R$)' : '% do contrato'}
+                  {t === 'quantidades' ? 'Quantitativos' : t === 'valor' ? 'Valor (R$)' : '% do contrato'}
                 </button>
               ))}
             </div>
+            {!temPlanilha && <span className="small muted">Para medir por quantitativos, cadastre a planilha no contrato (Editar).</span>}
           </div>
-          <div className="campo">
-            <label htmlFor="md-val">{modoGlobal === 'valor' ? 'Valor executado (R$)' : 'Percentual executado (%)'}</label>
-            <input id="md-val" className="mono" inputMode="decimal" value={valorGlobal} onChange={(e) => setValorGlobal(e.target.value)} />
-            <span className="small muted">Contrato {formatarMoeda(contrato.valorGlobal)} · saldo {formatarMoeda(contrato.resumo.saldo - contrato.resumo.pendente + (inicial?.valor ?? 0))}</span>
-          </div>
+          {!porItens && (
+            <div className="campo">
+              <label htmlFor="md-val">{modoGlobal === 'valor' ? 'Valor executado (R$)' : 'Percentual executado (%)'}</label>
+              <input id="md-val" className="mono" inputMode="decimal" value={valorGlobal} onChange={(e) => setValorGlobal(e.target.value)} />
+              <span className="small muted">Contrato {formatarMoeda(contrato.valorGlobal)} · saldo {formatarMoeda(contrato.resumo.saldo - pendenteOutras)}</span>
+            </div>
+          )}
         </div>
       )}
-      <p className="small" style={{ margin: 0 }}>
-        Valor da medição: <b className="mono">{formatarMoeda(total)}</b> · retenções do contrato: {textoRetencoes(contrato.retencoes)}
-      </p>
+      {porItens && (
+        <>
+          <div className="medir-linhas medir-todos" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <span className="small muted">Preencher todos os itens:</span>
+            <input aria-label="Percentual para todos os itens" className="mono" inputMode="decimal" placeholder="%" style={{ width: 90 }} value={pctTodos} onChange={(e) => setPctTodos(e.target.value)} />
+            <button type="button" className="btn btn-secundario" onClick={aplicarPct}>Aplicar %</button>
+            <button type="button" className="btn btn-secundario" onClick={() => preencher(disponivelItem)}>Medir todo o saldo</button>
+            <button type="button" className="btn btn-link" onClick={() => { preencher(() => 0); setPctTodos(''); }}>Limpar</button>
+          </div>
+          <div className="tabela-caixa">
+            <table className="tabela tabela-compacta medir-linhas" style={{ minWidth: 500 }}>
+              <thead>
+                <tr><th>Item do contrato</th><th style={{ textAlign: 'right' }}>Saldo</th><th style={{ textAlign: 'right' }}>Quantidade</th><th style={{ textAlign: 'right' }}>% do item</th><th style={{ textAlign: 'right' }}>Valor (R$)</th></tr>
+              </thead>
+              <tbody>
+                {contrato.itens.map((i) => {
+                  const q = qtdItem(i);
+                  const disponivel = disponivelItem(i);
+                  const chaveP = `p-${i.id}`;
+                  const chaveV = `v-${i.id}`;
+                  return (
+                    <tr key={i.id}>
+                      <td>
+                        {i.descricao}
+                        <div className="small muted">contratado {qtd(i.quantidade, i.unidade)} · {precoUn(i.precoUnitario)}</div>
+                      </td>
+                      <td className="mono" style={{ textAlign: 'right' }}>
+                        {qtd(disponivel, i.unidade)}
+                        {q > disponivel + 0.0005 && <div className="small tom-perigo">passa do saldo</div>}
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <input aria-label={`Quantidade de ${i.descricao}`} className="mono" inputMode="decimal" style={{ width: 90 }} value={qs[i.id] ?? ''} onChange={(e) => { setEdicao(null); setQs({ ...qs, [i.id]: e.target.value }); }} />
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <input aria-label={`Percentual de ${i.descricao}`} className="mono" inputMode="decimal" style={{ width: 72 }} disabled={!i.quantidade}
+                          value={edicao?.chave === chaveP ? edicao.texto : q ? campoNumero((q / i.quantidade) * 100, 2) : ''}
+                          onChange={(e) => digitar(chaveP, e.target.value, i.id, (n) => (i.quantidade * n) / 100)} onBlur={() => setEdicao(null)} />
+                      </td>
+                      <td style={{ textAlign: 'right' }}>
+                        <input aria-label={`Valor de ${i.descricao}`} className="mono" inputMode="decimal" style={{ width: 100 }} disabled={!i.precoUnitario}
+                          value={edicao?.chave === chaveV ? edicao.texto : q ? moedaCampo(valorItem(i)) : ''}
+                          onChange={(e) => digitar(chaveV, e.target.value, i.id, (n) => n / i.precoUnitario)} onBlur={() => setEdicao(null)} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <span className="small muted">Digite em qualquer uma das três colunas; as outras duas se calculam. A quantidade tem até 3 casas, e o valor gravado é o recalculado.</span>
+        </>
+      )}
+      <div className="campos">
+        <div className="campo"><span className="small muted">Esta medição</span><b className="mono">{formatarMoeda(total)}</b></div>
+        <div className="campo"><span className="small muted">Acumulado do contrato{pendenteOutras > 0 ? ' (com pendentes)' : ''}</span><b className="mono">{contrato.resumo.valorContrato > 0 ? pctTxt(acumulado / contrato.resumo.valorContrato) : '—'}</b></div>
+        <div className="campo"><span className="small muted">Saldo depois</span><b className={`mono ${contrato.resumo.valorContrato - acumulado < -0.004 ? 'tom-perigo' : ''}`}>{formatarMoeda(contrato.resumo.valorContrato - acumulado)}</b></div>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>Retenções do contrato: {textoRetencoes(contrato.retencoes)}</p>
       <div className="campo">
         <span className="rotulo">Descontos a deduzir do pagamento</span>
         <span className="small muted">Adiantamentos, alimentação, EPI e outros valores que a obra desconta do terceiro.</span>
@@ -553,7 +575,7 @@ export function MedicaoDetalhe() {
             </div>
           </div>
 
-          {k.tipo === 'itens' ? (
+          {m.itens.length > 0 ? (
             <div className="card tabela-caixa">
               <table className="tabela tabela-compacta boletim">
                 <thead>

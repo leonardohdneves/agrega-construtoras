@@ -1183,3 +1183,9 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
   /* No RDO o clima já está no resumo, e os campos viram texto. */
   .rel-rdo input, .rel-rdo select, .rel-rdo textarea { border: 0 !important; background: none !important; padding: 0 !important; appearance: none; font-size: 9pt; }
 }
+
+/* Medição: quantidade, % e valor digitados na própria linha. */
+.medir-linhas input { height: 40px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-card); color: var(--ink); padding: 0 8px; font: inherit; text-align: right; width: 100%; min-width: 0; }
+.medir-linhas input:disabled { background: var(--surface-sunken); color: var(--ink-muted); }
+.medir-linhas td:first-child { min-width: 130px; }
+.medir-todos input { width: 90px; text-align: right; }

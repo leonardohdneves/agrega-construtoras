@@ -341,7 +341,7 @@ async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuari
   ).rows;
   const ant = (itemId: string | null) => anteriores.find((a) => (a.contrato_item_id ?? null) === itemId);
   const itens =
-    k.tipo === 'itens'
+    k.tipo === 'itens' || lancados.some((l) => l.contrato_item_id)
       ? k.itens.map((i) => {
           const atual = lancados.find((l) => l.contrato_item_id === i.id);
           const qAnt = Number(ant(i.id)?.q ?? 0);
@@ -501,7 +501,16 @@ async function gravarMedicao(c: Cliente, empresaId: string, medicaoId: string, k
   if (d.periodoFim < d.periodoInicio) throw new ErroHttp(400, 'O fim do período é antes do início.');
   await c.query('DELETE FROM medicoes_itens WHERE medicao_id = $1', [medicaoId]);
   let total = 0;
-  if (k.tipo === 'itens') {
+  // O contrato global com planilha também mede por quantitativos; o saldo do valor global continua valendo.
+  const porItens = k.tipo === 'itens' || d.itens.some((i) => i.quantidade > 0);
+  const saldoGlobal = async (v: number) => {
+    const global = Number(k.valor_global_centavos);
+    const outros = Number(
+      (await c.query(`SELECT coalesce(sum(valor_centavos), 0) AS v FROM medicoes WHERE contrato_id = $1 AND id <> $2 AND status IN ${MEDICAO_CONTA}`, [k.id, medicaoId])).rows[0].v,
+    );
+    if (v > global - outros) throw new ErroHttp(409, `A medição passa do saldo do contrato (${((global - outros) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}). Faça um aditivo antes.`);
+  };
+  if (porItens) {
     const itens = (
       await c.query(
         `SELECT ci.*, coalesce((SELECT sum(mi.quantidade) FROM medicoes_itens mi JOIN medicoes m ON m.id = mi.medicao_id
@@ -511,7 +520,7 @@ async function gravarMedicao(c: Cliente, empresaId: string, medicaoId: string, k
       )
     ).rows;
     // Por percentual: aplica o % a cada item, sobre o quantitativo contratado. Por quantitativos: o que foi digitado.
-    const lista = d.percentual !== null ? itens.map((i) => ({ contratoItemId: i.id as string, quantidade: (Number(i.quantidade) * d.percentual!) / 100 })) : d.itens;
+    const lista = k.tipo === 'itens' && d.percentual !== null ? itens.map((i) => ({ contratoItemId: i.id as string, quantidade: (Number(i.quantidade) * d.percentual!) / 100 })) : d.itens;
     for (const l of lista) {
       if (!l.quantidade) continue;
       const i = itens.find((x) => x.id === l.contratoItemId);
@@ -523,13 +532,10 @@ async function gravarMedicao(c: Cliente, empresaId: string, medicaoId: string, k
       total += v;
       await c.query('INSERT INTO medicoes_itens (empresa_id, medicao_id, contrato_item_id, quantidade, valor_centavos) VALUES ($1,$2,$3,$4,$5)', [empresaId, medicaoId, i.id, r3(l.quantidade), v]);
     }
+    if (k.tipo === 'global') await saldoGlobal(total);
   } else {
-    const global = Number(k.valor_global_centavos);
-    const v = d.valor !== null ? cent(d.valor) : d.percentual !== null ? Math.round((global * d.percentual) / 100) : 0;
-    const outros = Number(
-      (await c.query(`SELECT coalesce(sum(valor_centavos), 0) AS v FROM medicoes WHERE contrato_id = $1 AND id <> $2 AND status IN ${MEDICAO_CONTA}`, [k.id, medicaoId])).rows[0].v,
-    );
-    if (v > global - outros) throw new ErroHttp(409, `A medição passa do saldo do contrato (${((global - outros) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}). Faça um aditivo antes.`);
+    const v = d.valor !== null ? cent(d.valor) : d.percentual !== null ? Math.round((Number(k.valor_global_centavos) * d.percentual) / 100) : 0;
+    await saldoGlobal(v);
     total = v;
     if (v) await c.query('INSERT INTO medicoes_itens (empresa_id, medicao_id, contrato_item_id, quantidade, valor_centavos) VALUES ($1,$2,NULL,0,$3)', [empresaId, medicaoId, v]);
   }
@@ -540,8 +546,8 @@ async function gravarMedicao(c: Cliente, empresaId: string, medicaoId: string, k
   await c.query('DELETE FROM medicoes_descontos WHERE medicao_id = $1', [medicaoId]);
   for (const [i, x] of descontos.entries())
     await c.query('INSERT INTO medicoes_descontos (empresa_id, medicao_id, ordem, descricao, valor_centavos) VALUES ($1,$2,$3,$4,$5)', [empresaId, medicaoId, i + 1, x.descricao, cent(x.valor)]);
-  const base = k.tipo === 'itens' ? (d.percentual !== null ? 'percentual' : 'quantidades') : d.valor !== null ? 'valor' : d.percentual !== null ? 'percentual' : null;
-  await c.query('UPDATE medicoes SET valor_centavos = $2, base = $3, percentual = $4, atualizado_em = now() WHERE id = $1', [medicaoId, total, base, d.percentual]);
+  const base = porItens ? (k.tipo === 'itens' && d.percentual !== null ? 'percentual' : 'quantidades') : d.valor !== null ? 'valor' : d.percentual !== null ? 'percentual' : null;
+  await c.query('UPDATE medicoes SET valor_centavos = $2, base = $3, percentual = $4, atualizado_em = now() WHERE id = $1', [medicaoId, total, base, base === 'quantidades' ? null : d.percentual]);
   return total;
 }
 
@@ -732,7 +738,8 @@ export function rotasContratos(banco: Banco) {
               d.enderecoContratante, d.enderecoContratada, d.prazoCorrecaoDias, d.garantiaMeses, d.obraId],
           )
         ).rows[0];
-        if (d.tipo === 'itens') await gravarItensContrato(c, empresaId, k.id, d.itens);
+        // No global a planilha é opcional: serve para medir por quantitativos.
+        await gravarItensContrato(c, empresaId, k.id, d.itens);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'criar', entidade: 'contratos', entidadeId: k.id, depois: { numero, objeto: d.objeto } });
         return k.id as string;
       });
@@ -764,8 +771,7 @@ export function rotasContratos(banco: Banco) {
             d.enderecoContratante, d.enderecoContratada, d.prazoCorrecaoDias, d.garantiaMeses,
             Object.prototype.hasOwnProperty.call(req.body ?? {}, 'obraId'), d.obraId],
         );
-        if (d.tipo === 'itens') await gravarItensContrato(c, empresaId, k.id, d.itens);
-        else await c.query('DELETE FROM contratos_itens WHERE contrato_id = $1', [k.id]);
+        await gravarItensContrato(c, empresaId, k.id, d.itens);
         if (k.status === 'reprovado') await c.query("UPDATE contratos SET status = 'rascunho', motivo_reprovacao = NULL WHERE id = $1", [k.id]);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'contratos', entidadeId: k.id, antes: { status: k.status, objeto: k.objeto }, depois: { objeto: d.objeto, aditivo: k.status === 'vigente' } });
       });
