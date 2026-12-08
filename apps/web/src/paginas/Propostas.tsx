@@ -571,7 +571,7 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
               {f.itens.map((it, i) => {
                 const subtotal = (lerNumero(it.quantidade) ?? 0) * (lerNumero(it.precoUnitario) ?? 0);
                 return (
-                  <div key={i} className="editor-linha" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) 110px 80px 120px 120px auto', gap: 8, alignItems: 'end', marginBottom: 8 }}>
+                  <div key={i} className="editor-linha" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,2fr) 110px 80px 120px 170px auto', gap: 8, alignItems: 'end', marginBottom: 8 }}>
                     {precoDoOrcamento ? (
                       <div className="campo">
                         <label htmlFor={`i-s-${i}`}>Serviço do orçamento</label>
