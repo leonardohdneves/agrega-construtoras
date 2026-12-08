@@ -20668,7 +20668,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:213"
+        "x-fonte": "src/rotas/propostasObra.ts:222"
       }
     },
     "/api/com/obra-propostas/servicos": {
@@ -20707,7 +20707,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:238",
+        "x-fonte": "src/rotas/propostasObra.ts:247",
         "parameters": [
           {
             "name": "obraId",
@@ -20756,7 +20756,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:247"
+        "x-fonte": "src/rotas/propostasObra.ts:256"
       },
       "post": {
         "requestBody": {
@@ -20898,6 +20898,16 @@
                               "minLength": 2,
                               "maxLength": 120
                             },
+                            "vencimento": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            "valor": {
+                              "type": "number",
+                              "exclusiveMinimum": true,
+                              "minimum": 0,
+                              "maximum": 1000000000
+                            },
                             "percentual": {
                               "type": "number",
                               "exclusiveMinimum": true,
@@ -20911,13 +20921,11 @@
                             }
                           },
                           "required": [
-                            "descricao",
-                            "percentual",
-                            "dias"
+                            "descricao"
                           ],
                           "additionalProperties": false
                         },
-                        "maxItems": 30
+                        "maxItems": 121
                       },
                       "numeroParcelas": {
                         "type": "number",
@@ -21046,7 +21054,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:455"
+        "x-fonte": "src/rotas/propostasObra.ts:464"
       }
     },
     "/api/com/contratos-cliente/relatorio": {
@@ -21086,7 +21094,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:254",
+        "x-fonte": "src/rotas/propostasObra.ts:263",
         "parameters": [
           {
             "name": "de",
@@ -21154,7 +21162,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:288"
+        "x-fonte": "src/rotas/propostasObra.ts:297"
       }
     },
     "/api/com/contratos-cliente": {
@@ -21193,7 +21201,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:316"
+        "x-fonte": "src/rotas/propostasObra.ts:325"
       }
     },
     "/api/com/obra-propostas/calcular": {
@@ -21306,6 +21314,16 @@
                               "minLength": 2,
                               "maxLength": 120
                             },
+                            "vencimento": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            "valor": {
+                              "type": "number",
+                              "exclusiveMinimum": true,
+                              "minimum": 0,
+                              "maximum": 1000000000
+                            },
                             "percentual": {
                               "type": "number",
                               "exclusiveMinimum": true,
@@ -21319,13 +21337,11 @@
                             }
                           },
                           "required": [
-                            "descricao",
-                            "percentual",
-                            "dias"
+                            "descricao"
                           ],
                           "additionalProperties": false
                         },
-                        "maxItems": 30
+                        "maxItems": 121
                       },
                       "numeroParcelas": {
                         "type": "number",
@@ -21447,7 +21463,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:349"
+        "x-fonte": "src/rotas/propostasObra.ts:358"
       }
     },
     "/api/com/obra-propostas/{id}": {
@@ -21496,7 +21512,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:356"
+        "x-fonte": "src/rotas/propostasObra.ts:365"
       },
       "put": {
         "requestBody": {
@@ -21638,6 +21654,16 @@
                               "minLength": 2,
                               "maxLength": 120
                             },
+                            "vencimento": {
+                              "type": "string",
+                              "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                            },
+                            "valor": {
+                              "type": "number",
+                              "exclusiveMinimum": true,
+                              "minimum": 0,
+                              "maximum": 1000000000
+                            },
                             "percentual": {
                               "type": "number",
                               "exclusiveMinimum": true,
@@ -21651,13 +21677,11 @@
                             }
                           },
                           "required": [
-                            "descricao",
-                            "percentual",
-                            "dias"
+                            "descricao"
                           ],
                           "additionalProperties": false
                         },
-                        "maxItems": 30
+                        "maxItems": 121
                       },
                       "numeroParcelas": {
                         "type": "number",
@@ -21796,7 +21820,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:461"
+        "x-fonte": "src/rotas/propostasObra.ts:470"
       }
     },
     "/api/com/obra-propostas/{id}/revisar-ia": {
@@ -21845,7 +21869,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:386"
+        "x-fonte": "src/rotas/propostasObra.ts:395"
       }
     },
     "/api/com/obra-propostas/{id}/enviar": {
@@ -21894,7 +21918,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:495"
+        "x-fonte": "src/rotas/propostasObra.ts:504"
       }
     },
     "/api/com/obra-propostas/{id}/recusar": {
@@ -21941,7 +21965,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:500"
+        "x-fonte": "src/rotas/propostasObra.ts:509"
       }
     },
     "/api/com/obra-propostas/{id}/cancelar": {
@@ -21990,7 +22014,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:507"
+        "x-fonte": "src/rotas/propostasObra.ts:516"
       }
     },
     "/api/com/obra-propostas/{id}/aceitar": {
@@ -22037,7 +22061,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:517"
+        "x-fonte": "src/rotas/propostasObra.ts:526"
       }
     },
     "/api/com/incorporacao/estudos-disponiveis": {
