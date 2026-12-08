@@ -84,6 +84,20 @@ function mesclarLeitura(f: Dados, d: DadosLidos): Dados {
   };
 }
 
+const ROTULO_LIDO: Partial<Record<keyof Dados, string>> = {
+  tipoPessoa: 'Pessoa', cnpjCpf: 'CNPJ/CPF', razaoSocial: 'Nome', nomeFantasia: 'Nome fantasia', ramo: 'Segmento', telefone: 'Telefone',
+  email: 'E-mail', endereco: 'Endereço', cidade: 'Cidade', uf: 'UF', chavePix: 'Chave PIX',
+};
+
+/** Na edição, a leitura troca o que o documento traz, mas devolve o valor anterior para conferência. Observações já escritas ficam. */
+function lerNaEdicao(f: Dados, d: DadosLidos): { dados: Dados; trocados: string[] } {
+  const dados = { ...mesclarLeitura(f, d), observacoes: f.observacoes.trim() ? f.observacoes : mesclarLeitura(f, d).observacoes };
+  const trocados = (Object.keys(ROTULO_LIDO) as (keyof Dados)[])
+    .filter((k) => String(f[k] ?? '').trim() && String(f[k]).trim().toLowerCase() !== String(dados[k] ?? '').trim().toLowerCase())
+    .map((k) => `${ROTULO_LIDO[k]} (antes: ${k === 'tipoPessoa' ? (f.tipoPessoa === 'PJ' ? 'Jurídica' : 'Física') : f[k]})`);
+  return { dados, trocados };
+}
+
 export function Fornecedores({ categoria }: { categoria: 'fornecedor' | 'credor' | 'cliente' }) {
   const t = TEXTOS[categoria];
   const base = categoria === 'cliente' ? '/adm/clientes' : '/adm/fornecedores';
@@ -96,12 +110,14 @@ export function Fornecedores({ categoria }: { categoria: 'fornecedor' | 'credor'
   // Consulta do CNPJ na Receita: ao completar os 14 dígitos, preenche os campos que ainda estão vazios.
   const [consulta, setConsulta] = useState<{ estado: 'buscando' | 'ok' | 'erro'; texto: string } | null>(null);
   const ultimoCnpj = useRef('');
+  const [trocados, setTrocados] = useState<string[]>([]);
 
   // Ao abrir ou fechar o formulário, zera o estado da consulta; o CNPJ já cadastrado não é consultado de novo.
   const formAberto = form !== null;
   const formId = form?.id;
   useEffect(() => {
     setConsulta(null);
+    setTrocados([]);
     ultimoCnpj.current = formId ? (form?.cnpjCpf ?? '').replace(/\D/g, '') : '';
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formAberto, formId]);
@@ -217,7 +233,27 @@ export function Fornecedores({ categoria }: { categoria: 'fornecedor' | 'credor'
       {form && (
         <form className="card form" onSubmit={salvar}>
           <h2>{form.id ? `Editar ${form.nomeFantasia || form.razaoSocial}` : t.novo}</h2>
-          {!form.id && <LeituraIa entidade={categoria} aoLer={(d) => setForm((f) => (f ? mesclarLeitura(f, d) : f))} />}
+          {(!form.id || categoria === 'cliente') && (
+            <LeituraIa
+              key={form.id ?? 'novo'}
+              entidade={categoria}
+              aoLer={(d) =>
+                // Se outro cadastro foi aberto durante a leitura, os dados são descartados.
+                setForm((f) => {
+                  if (!f || f.id !== form.id) return f;
+                  if (!f.id) return mesclarLeitura(f, d);
+                  const r = lerNaEdicao(f, d);
+                  setTrocados(r.trocados);
+                  return r.dados;
+                })
+              }
+            />
+          )}
+          {trocados.length > 0 && (
+            <div className="alerta alerta-aviso" role="status">
+              O documento substituiu: {trocados.join('; ')}. Confira antes de salvar, ou clique em Cancelar para manter o cadastro como estava.
+            </div>
+          )}
           <div className="campos">
             <div className="campo">
               <span className="rotulo" id="f-pessoa">Pessoa</span>
