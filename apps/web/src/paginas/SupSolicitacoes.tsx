@@ -18,6 +18,7 @@ import {
   SELO_SOLICITACAO,
   unidadeTexto,
   useCadastrosCompra,
+  CampoEscopo,
   ESCOPOS_SERVICO,
   fornecedorAtendeEscopo,
   tiposDoEscopo,
@@ -912,13 +913,7 @@ function FormServico({ inicial, aoSalvar, aoCancelar }: { inicial?: Solicitacao;
             {planos.map((p) => <option key={p.id} value={p.id}>{caminhoConta(p, contas)}</option>)}
           </select>
         </div>
-        <div className="campo">
-          <label htmlFor="serv-escopo">Escopo do serviço</label>
-          <select id="serv-escopo" value={f.escopo} onChange={(e) => { setF({ ...f, escopo: e.target.value as EscopoServico | '' }); limparAdd(); setReferencia(null); }}>
-            <option value="">Escolha…</option>
-            {ESCOPOS_SERVICO.map((e) => <option key={e.valor} value={e.valor}>{e.rotulo}</option>)}
-          </select>
-        </div>
+        <CampoEscopo valor={f.escopo} aoMudar={(escopo) => { setF((v) => ({ ...v, escopo })); limparAdd(); setReferencia(null); }} />
         {f.escopo === 'empreitada' && (
           <div className="campo">
             <label htmlFor="serv-modalidade">Modalidade da empreitada</label>

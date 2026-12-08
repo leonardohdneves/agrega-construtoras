@@ -61,16 +61,68 @@ export const ROTULO_TIPO_ITEM: Record<TipoItemServico, string> = {
   equipamento: 'Locação de equipamento (insumo)',
 };
 export const ESCOPOS_SERVICO: { valor: EscopoServico; rotulo: string }[] = [
-  { valor: 'empreitada', rotulo: 'Empreitada (serviços com fornecimento de material)' },
-  { valor: 'tecnico', rotulo: 'Serviços técnicos (consultoria, projeto, laudo, vistoria, avaliação)' },
-  { valor: 'mo', rotulo: 'Somente mão de obra' },
-  { valor: 'eq', rotulo: 'Somente locação de equipamento' },
-  { valor: 'mat', rotulo: 'Somente material' },
-  { valor: 'mat_mo', rotulo: 'Material e mão de obra' },
-  { valor: 'mat_mo_eq', rotulo: 'Material, mão de obra e equipamento' },
-  { valor: 'mo_eq', rotulo: 'Mão de obra e equipamento' },
-  { valor: 'mat_eq', rotulo: 'Material e equipamento' },
+  { valor: 'empreitada', rotulo: 'Empreitada' },
+  { valor: 'mo', rotulo: 'Mão de obra' },
+  { valor: 'mat', rotulo: 'Fornecimento de material' },
+  { valor: 'eq', rotulo: 'Locação de equipamento' },
+  { valor: 'tecnico', rotulo: 'Serviços técnicos' },
+  { valor: 'mat_mo', rotulo: 'Combinado: material e mão de obra' },
+  { valor: 'mat_mo_eq', rotulo: 'Combinado: material, mão de obra e equipamento' },
+  { valor: 'mo_eq', rotulo: 'Combinado: mão de obra e equipamento' },
+  { valor: 'mat_eq', rotulo: 'Combinado: material e equipamento' },
 ];
+
+const ESCOPOS_SIMPLES = ['empreitada', 'mo', 'mat', 'eq', 'tecnico'];
+const AJUDA_ESCOPO: Record<string, string> = {
+  empreitada: 'Serviços da obra, com o material por conta do prestador.',
+  mo: 'Só a mão de obra; o material é da construtora.',
+  mat: 'Só a entrega de material.',
+  eq: 'Aluguel de máquinas e equipamentos.',
+  tecnico: 'Consultoria, projeto, laudo, vistoria, avaliação.',
+};
+const PARTES_COMBINADO = [
+  { parte: 'mat', rotulo: 'Material' },
+  { parte: 'mo', rotulo: 'Mão de obra' },
+  { parte: 'eq', rotulo: 'Equipamento' },
+];
+
+/** Lista curta de escopos; "Combinado" abre as caixas e exige pelo menos duas. */
+export function CampoEscopo({ valor, aoMudar }: { valor: EscopoServico | ''; aoMudar: (v: EscopoServico | '') => void }) {
+  const inicial = valor && !ESCOPOS_SIMPLES.includes(valor) ? valor.split('_') : null;
+  const [partes, setPartes] = useState<string[] | null>(inicial);
+  const escolher = (v: string) => {
+    setPartes(v === 'combinado' ? [] : null);
+    aoMudar(v === 'combinado' ? '' : (v as EscopoServico | ''));
+  };
+  const marcar = (parte: string, sim: boolean) => {
+    // A ordem fixa (material, mão de obra, equipamento) é a dos valores gravados: mat_mo, mat_eq, mo_eq, mat_mo_eq.
+    const novas = PARTES_COMBINADO.map((p) => p.parte).filter((p) => (p === parte ? sim : partes?.includes(p)));
+    setPartes(novas);
+    aoMudar(novas.length > 1 ? (novas.join('_') as EscopoServico) : '');
+  };
+  return (
+    <div className="campo">
+      <label htmlFor="serv-escopo">Escopo do serviço</label>
+      <select id="serv-escopo" value={partes ? 'combinado' : valor} onChange={(e) => escolher(e.target.value)}>
+        <option value="">Escolha…</option>
+        {ESCOPOS_SERVICO.filter((e) => ESCOPOS_SIMPLES.includes(e.valor)).map((e) => <option key={e.valor} value={e.valor}>{e.rotulo}</option>)}
+        <option value="combinado">Combinado</option>
+      </select>
+      {!partes && AJUDA_ESCOPO[valor] && <span className="ajuda">{AJUDA_ESCOPO[valor]}</span>}
+      {partes && (
+        <div role="group" aria-label="O que o prestador fornece" style={{ display: 'flex', flexWrap: 'wrap', columnGap: 16 }}>
+          {PARTES_COMBINADO.map((p) => (
+            <label key={p.parte} className="marcar">
+              <input type="checkbox" checked={partes.includes(p.parte)} onChange={(e) => marcar(p.parte, e.target.checked)} />
+              {p.rotulo}
+            </label>
+          ))}
+        </div>
+      )}
+      {partes && partes.length < 2 && <span className="ajuda">Marque pelo menos dois.</span>}
+    </div>
+  );
+}
 export type Solicitacao = {
   id: string; numero: number; data: string; necessidade: string | null; obraId: string | null; obra: ObraRef | null; centroCustoId: string | null; centroCusto: string | null; tipo: TipoSolicitacao; planoContaId: string | null; escopo: EscopoServico | null; modalidade?: ModalidadeEmpreitada | null;
   observacao: string | null; status: StatusSolicitacao; finalizadaEm: string | null; solicitante: string | null; cotacoes: { id: string; numero: number; status: StatusCotacao }[];
