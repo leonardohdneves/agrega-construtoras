@@ -7,6 +7,7 @@ import type { Banco, Cliente } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { auditar } from '../auditoria.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
+import { registrarMedicaoDaNota } from './contratos.ts';
 import { conferirFaturamento, empresasDoFaturamento } from '../lib/faturamento.ts';
 import { hojeBrasil } from '../lib/frota.ts';
 import { somarDias } from '../lib/financeiro.ts';
@@ -123,7 +124,19 @@ const esquemaConfirmar = z.object({
   vencimento: dataObrig('Vencimento inválido.').optional(),
   baixa: esquemaBaixa.omit({ juros: true, desconto: true }).optional().nullable(),
   aprender: z.boolean().optional().default(true),
+  // Fornecedor com contrato vigente: lançar a nota sem ligá-la a nenhum só com esta confirmação.
+  confirmarSemContrato: z.boolean().optional(),
 });
+
+const esquemaContratoDaNota = z.object({
+  contratoId: z.string().uuid().nullable(),
+  pagamento: z.enum(['nota', 'autorizacao']).optional(),
+  autorizacaoId: z.string().uuid().nullable().optional(),
+  itens: z.array(z.object({ contratoItemId: z.string().uuid(), quantidade: z.number().min(0, 'Quantidade inválida.') })).max(200).optional().default([]),
+});
+
+/** Contratos de fornecimento: a nota paga. Nos demais, paga a autorização de pagamento. */
+const pagamentoSugerido = (escopo: string | null) => (escopo === 'mat' || escopo === 'mat_eq' ? 'nota' : 'autorizacao');
 
 // ---------- Leitura ----------
 type Nota = Record<string, any>;
@@ -175,6 +188,8 @@ async function carregarNota(c: Cliente, empresaId: string, id: string, travar = 
       `SELECT n.*, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor_nome, f.criado_automaticamente AS fornecedor_novo,
               coalesce(cl.nome_fantasia, cl.razao_social) AS cliente_nome,
               (SELECT numero FROM pedidos_compra pc WHERE pc.id = n.pedido_id) AS pedido_numero,
+              (SELECT numero FROM contratos k WHERE k.id = n.contrato_id) AS contrato_numero,
+              (SELECT numero FROM autorizacoes_pagamento a WHERE a.id = n.autorizacao_id) AS autorizacao_numero,
               (SELECT json_build_object('id', a.id, 'nome', a.nome, 'tipo', a.tipo, 'tamanho', a.tamanho) FROM notas_anexos a WHERE a.nota_id = n.id ORDER BY a.criado_em DESC LIMIT 1) AS anexo
          FROM notas_fiscais n LEFT JOIN fornecedores f ON f.id = n.fornecedor_id LEFT JOIN clientes cl ON cl.id = n.cliente_id
         WHERE n.id = $1 AND n.empresa_id = $2 AND n.excluido_em IS NULL ${travar ? 'FOR UPDATE OF n' : ''}`,
@@ -354,6 +369,15 @@ function notaPublica(n: Nota, itens: Nota[], duplicatas: Nota[], lancamento: unk
     fornecedorNome: n.fornecedor_nome ?? null,
     fornecedorNovo: n.fornecedor_novo ?? false,
     pedido: n.pedido_id ? { id: n.pedido_id as string, numero: n.pedido_numero as number } : null,
+    contrato: n.contrato_id
+      ? {
+          id: n.contrato_id as string,
+          numero: n.contrato_numero as number,
+          pagamento: n.contrato_pagamento as 'nota' | 'autorizacao',
+          autorizacao: n.autorizacao_id ? { id: n.autorizacao_id as string, numero: n.autorizacao_numero as number } : null,
+          itens: (n.contrato_itens ?? []) as { contratoItemId: string; quantidade: number }[],
+        }
+      : null,
     clienteId: n.cliente_id,
     clienteNome: n.cliente_nome ?? null,
     emitenteNome: n.emitente_nome,
@@ -550,6 +574,9 @@ function dividirProporcional(total: number, pesos: number[]): number[] {
 
 async function desfazerLancamento(c: pg.PoolClient, n: Nota, usuarioId: string) {
   await removerEntradasNota(c, n.id);
+  // A conta é da autorização de pagamento: a nota só estava anexada a ela.
+  if (n.contrato_pagamento === 'autorizacao') return;
+  await c.query("UPDATE medicoes SET status = 'cancelada', atualizado_em = now() WHERE nota_id = $1 AND status <> 'cancelada'", [n.id]);
   if (!n.lancamento_id) return;
   const pagas = (await c.query("SELECT count(*)::int AS n FROM parcelas WHERE lancamento_id = $1 AND status = 'paga'", [n.lancamento_id])).rows[0].n;
   if (pagas) throw new ErroHttp(409, 'Há parcelas desta nota já pagas. Estorne os pagamentos em Contas a pagar e receber antes.');
@@ -1143,6 +1170,9 @@ export function rotasNotas(banco: Banco) {
           desconto_centavos: d.desconto,
           outras_centavos: d.outras,
         };
+        // Trocar o fornecedor desfaz a ligação com o contrato, que era do anterior.
+        if (d.fornecedorId !== undefined && d.fornecedorId !== n.fornecedor_id)
+          Object.assign(campos, { contrato_id: null, contrato_pagamento: null, autorizacao_id: null, contrato_itens: null });
         const sets: string[] = [];
         const valores: unknown[] = [];
         for (const [col, v] of Object.entries(campos)) {
@@ -1489,6 +1519,69 @@ export function rotasNotas(banco: Banco) {
       return { nota: await detalharNota(banco, empresaId, notaId) };
     });
 
+    // ----- Contrato da nota -----
+    app.get<{ Params: { id: string } }>('/notas/:id/contratos', async (req) => {
+      const empresaId = empresaDo(req);
+      const n = await carregarNota(banco, empresaId, req.params.id);
+      if (n.direcao !== 'entrada' || !n.fornecedor_id) return { contratos: [] };
+      const itensNota = (await banco.query('SELECT id, descricao, unidade, quantidade FROM notas_itens WHERE nota_id = $1 ORDER BY numero_item, criado_em', [n.id])).rows
+        .map((x) => ({ id: x.id as string, descricao: x.descricao as string, unidade: (x.unidade ?? '') as string, quantidade: Number(x.quantidade) }));
+      const ks = (await banco.query("SELECT id, numero, objeto, escopo FROM contratos WHERE empresa_id = $1 AND fornecedor_id = $2 AND status = 'vigente' ORDER BY numero", [empresaId, n.fornecedor_id])).rows;
+      const contratos = [];
+      for (const k of ks) {
+        const itens = (
+          await banco.query(
+            `SELECT ci.id, ci.descricao, ci.unidade, ci.preco_unitario_centavos, ci.quantidade - coalesce((SELECT sum(mi.quantidade) FROM medicoes_itens mi JOIN medicoes m ON m.id = mi.medicao_id
+                                                                                                WHERE mi.contrato_item_id = ci.id AND m.status IN ('rascunho', 'aguardando_aprovacao', 'aprovada')), 0) AS saldo
+               FROM contratos_itens ci WHERE ci.contrato_id = $1 ORDER BY ci.ordem, ci.descricao`,
+            [k.id],
+          )
+        ).rows.map((x) => ({ id: x.id as string, descricao: x.descricao as string, unidade: x.unidade as string, preco: Number(x.preco_unitario_centavos) / 100, saldo: Number(x.saldo) }));
+        const sugestoes = sugerirVinculos(itensNota, itens.map((i) => ({ id: i.id, descricao: i.descricao, unidade: i.unidade, quantidade: i.saldo, recebido: 0 })));
+        const autorizacoes = (
+          await banco.query(
+            `SELECT a.id, a.numero, a.bruto_centavos, a.vencimento FROM autorizacoes_pagamento a
+              WHERE a.contrato_id = $1 AND a.status = 'aprovada' AND a.tipo = 'medicao'
+                AND NOT EXISTS (SELECT 1 FROM notas_fiscais x WHERE x.autorizacao_id = a.id AND x.id <> $2 AND x.status = 'confirmada' AND x.excluido_em IS NULL)
+              ORDER BY a.numero`,
+            [k.id, n.id],
+          )
+        ).rows.map((a) => ({ id: a.id as string, numero: a.numero as number, valor: Number(a.bruto_centavos) / 100, vencimento: a.vencimento }));
+        contratos.push({
+          id: k.id as string, numero: k.numero as number, objeto: k.objeto as string, pagamentoSugerido: pagamentoSugerido(k.escopo),
+          itens: itens.map((i) => ({ ...i, sugestao: sugestoes.filter((x) => x.pedidoItemId === i.id).reduce((t, x) => t + x.quantidade, 0) })),
+          autorizacoes,
+        });
+      }
+      return { contratos };
+    });
+
+    app.put<{ Params: { id: string } }>('/notas/:id/contrato', { schema: { body: esquemaContratoDaNota } }, async (req) => {
+      const d = esquemaContratoDaNota.parse(req.body);
+      const empresaId = empresaDo(req);
+      await emTransacao(banco, async (c) => {
+        const n = await exigirRascunho(c, empresaId, req.params.id);
+        let k: { id: string; escopo: string | null } | null = null;
+        if (d.contratoId) {
+          if (n.direcao !== 'entrada') throw new ErroHttp(400, 'Só notas de compra se ligam a contratos.');
+          if (n.pedido_id) throw new ErroHttp(409, 'Esta nota já está ligada a um pedido de compra.');
+          const r = (await c.query("SELECT id, escopo FROM contratos WHERE id = $1 AND empresa_id = $2 AND fornecedor_id = $3 AND status = 'vigente'", [d.contratoId, empresaId, n.fornecedor_id])).rows[0];
+          if (!r) throw new ErroHttp(400, 'Contrato vigente deste fornecedor não encontrado.');
+          k = r;
+          const ids = new Set((await c.query('SELECT id FROM contratos_itens WHERE contrato_id = $1', [r.id])).rows.map((x) => x.id as string));
+          if (d.itens.some((i) => !ids.has(i.contratoItemId))) throw new ErroHttp(400, 'Item não pertence ao contrato.');
+        }
+        const pagamento = k ? d.pagamento ?? pagamentoSugerido(k.escopo) : null;
+        if (pagamento === 'autorizacao' && d.autorizacaoId && !(await c.query('SELECT 1 FROM autorizacoes_pagamento WHERE id = $1 AND contrato_id = $2', [d.autorizacaoId, k!.id])).rowCount)
+          throw new ErroHttp(400, 'Autorização de outro contrato.');
+        await c.query('UPDATE notas_fiscais SET contrato_id = $2, contrato_pagamento = $3, autorizacao_id = $4, contrato_itens = $5, atualizado_em = now() WHERE id = $1', [
+          n.id, k?.id ?? null, pagamento, pagamento === 'autorizacao' ? d.autorizacaoId ?? null : null, pagamento === 'nota' ? JSON.stringify(d.itens.filter((i) => i.quantidade > 0)) : null,
+        ]);
+        await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'alterar', entidade: 'notas_fiscais', entidadeId: n.id, depois: { contratoId: k?.id ?? null, pagamento } });
+      });
+      return { nota: await detalharNota(banco, empresaId, req.params.id) };
+    });
+
     // ----- Confirmação: gera o lançamento com apropriações e parcelas -----
     app.post<{ Params: { id: string } }>('/notas/:id/confirmar', { schema: { body: esquemaConfirmar } }, async (req) => {
       const d = esquemaConfirmar.parse(req.body ?? {});
@@ -1513,6 +1606,33 @@ export function rotasNotas(banco: Banco) {
         const documento = `${nomeModelo[n.modelo] ?? 'Nota'} ${n.numero ?? 's/n'}${n.serie ? `/${n.serie}` : ''}`;
         const principal = [...itens].sort((a, b) => Number(b.valor_custo_centavos) - Number(a.valor_custo_centavos))[0];
         const descricao = `${pessoa} · ${principal.descricao}${itens.length > 1 ? ` e mais ${itens.length - 1}` : ''}`.slice(0, 200);
+        // Fornecedor com contrato vigente e nota solta é o caminho do pagamento em dobro: pede confirmação.
+        if (tipo === 'despesa' && !n.contrato_id && !n.pedido_id && !d.confirmarSemContrato) {
+          const ks = (await c.query("SELECT numero FROM contratos WHERE empresa_id = $1 AND fornecedor_id = $2 AND status = 'vigente' ORDER BY numero", [empresaId, n.fornecedor_id])).rows;
+          if (ks.length)
+            throw new ErroHttp(409, `Este fornecedor tem contrato vigente (nº ${ks.map((k) => k.numero).join(', ')}). Se a nota é de um deles, ligue a nota ao contrato para não pagar duas vezes. Lançar sem contrato?`, { codigo: 'tem_contrato' });
+        }
+        if (n.contrato_id && n.contrato_pagamento === 'autorizacao') {
+          const a = (
+            await c.query(
+              `SELECT a.id, a.numero, a.status, a.lancamento_id,
+                      EXISTS (SELECT 1 FROM notas_fiscais x WHERE x.autorizacao_id = a.id AND x.id <> $3 AND x.status = 'confirmada' AND x.excluido_em IS NULL) AS usada
+                 FROM autorizacoes_pagamento a WHERE a.id = $1 AND a.empresa_id = $2 FOR UPDATE`,
+              [n.autorizacao_id, empresaId, n.id],
+            )
+          ).rows[0];
+          if (!a || a.status !== 'aprovada' || !a.lancamento_id) throw new ErroHttp(409, 'Escolha uma autorização de pagamento aprovada para anexar esta nota.');
+          if (a.usada) throw new ErroHttp(409, `A autorização ${a.numero} já tem outra nota anexada.`);
+          if (d.baixa) throw new ErroHttp(400, 'O pagamento é o da autorização: dê a baixa em Contas a pagar.');
+          await c.query(
+            `UPDATE notas_fiscais SET status = 'confirmada', lancamento_id = $2, conferido_por_id = $3, conferido_em = now(), atualizado_em = now() WHERE id = $1`,
+            [n.id, a.lancamento_id, usuarioId],
+          );
+          await registrarEntradasNota(c, empresaId, n.id, usuarioId);
+          await registrarEntradasObra(c, empresaId, n.id, usuarioId);
+          await auditar(c, { empresaId, usuarioId, acao: 'confirmar', entidade: 'notas_fiscais', entidadeId: n.id, depois: { anexadaNaAutorizacao: a.numero } });
+          return;
+        }
         const l = (
           await c.query(
             `INSERT INTO lancamentos (empresa_id, tipo, competencia, descricao, documento, valor_total_centavos, cliente_id, fornecedor_id, nota_id, origem, status, observacoes, criado_por_id)
@@ -1606,6 +1726,7 @@ export function rotasNotas(banco: Banco) {
           await registrarEntradasNota(c, empresaId, n.id, usuarioId);
           await registrarEntradasObra(c, empresaId, n.id, usuarioId);
         }
+        if (n.contrato_id) await registrarMedicaoDaNota(c, empresaId, n, usuarioId);
         await auditar(c, { empresaId, usuarioId, acao: 'confirmar', entidade: 'notas_fiscais', entidadeId: n.id, depois: { lancamentoId: l.id, parcelas: parcelas.length, baixa: !!d.baixa } });
       });
       return { nota: await detalharNota(banco, empresaId, req.params.id) };

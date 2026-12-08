@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 477 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 479 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -358,7 +358,7 @@ Total: 477 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Financeiro
 
-71 rotas.
+73 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -413,7 +413,9 @@ Total: 477 rotas, 12 públicas, 4 do legado da concreteira.
 | `POST /api/fin/notas/{id}/apropriar` |  | Dono, Gestor, Financeiro |  | `planoContaId`, `centroCustoId`, `veiculoId`, `obraId`, `obraEstoqueId`, `somenteSemCategoria` |
 | `GET /api/fin/notas/itens/{id}/candidatos` |  | Dono, Gestor, Financeiro |  |  |
 | `PUT /api/fin/notas/itens/{id}/vinculos` |  | Dono, Gestor, Financeiro |  | `abastecimentoIds`, `osItemIds` |
-| `POST /api/fin/notas/{id}/confirmar` |  | Dono, Gestor, Financeiro |  | `confirmarFaturamento`, `faturamentoJustificativa`, `vencimento`, `baixa`, `aprender` |
+| `GET /api/fin/notas/{id}/contratos` |  | Dono, Gestor, Financeiro |  |  |
+| `PUT /api/fin/notas/{id}/contrato` |  | Dono, Gestor, Financeiro |  | `contratoId`*, `pagamento`, `autorizacaoId`, `itens` |
+| `POST /api/fin/notas/{id}/confirmar` |  | Dono, Gestor, Financeiro |  | `confirmarFaturamento`, `faturamentoJustificativa`, `vencimento`, `baixa`, `aprender`, `confirmarSemContrato` |
 | `POST /api/fin/notas/{id}/reabrir` |  | Dono, Gestor, Financeiro |  |  |
 | `POST /api/fin/notas/{id}/cancelar` | Cancelamento: a nota foi cancelada pelo emitente. Fica no histórico, sem valor. | Dono, Gestor, Financeiro |  |  |
 | `GET /api/fin/regras-apropriacao` |  | Dono, Gestor, Financeiro |  |  |

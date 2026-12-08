@@ -22,11 +22,13 @@ import {
   type Insumo,
   type ItemNota,
   type ModeloNota,
+  ErroApi,
   type NotaFiscal,
   type TipoLanc,
 } from '../api';
 import { SelectUnidade } from '../componentes/SelectUnidade';
 import { comFaturamento, SelectFaturado } from '../componentes/FaturadoPara';
+import { ContratoDaNota } from '../componentes/ContratoDaNota';
 import { SeletorBusca } from '../componentes/SeletorBusca';
 import { opcoesEap } from '../componentes/eapOpcoes';
 import { OpcoesCategoria, useCadastros, type Cadastros } from './Lancamento';
@@ -928,16 +930,22 @@ function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
     if (nota.estoqueAvisos?.length && !window.confirm(`Atenção: a nota tem itens que não vão entrar no estoque.\n\n${nota.estoqueAvisos.join('\n')}\n\nLançar mesmo assim?`)) return;
     const ok = await executar(
       () =>
-        comFaturamento((extra) =>
-          api(`/fin/notas/${id}/confirmar`, {
-            corpo: {
-              vencimento: nota.duplicatas.length ? undefined : conf.vencimento,
-              baixa: conf.paga ? { data: conf.data, contaId: conf.contaId, forma: conf.forma || null } : null,
-              aprender: conf.aprender,
-              ...extra,
-            },
-          }),
-        ),
+        comFaturamento((extra) => {
+          const enviar = (confirmarSemContrato?: boolean) =>
+            api(`/fin/notas/${id}/confirmar`, {
+              corpo: {
+                vencimento: nota.duplicatas.length ? undefined : conf.vencimento,
+                baixa: conf.paga ? { data: conf.data, contaId: conf.contaId, forma: conf.forma || null } : null,
+                aprender: conf.aprender,
+                confirmarSemContrato,
+                ...extra,
+              },
+            });
+          return enviar().catch((e) => {
+            if (e instanceof ErroApi && e.dados?.codigo === 'tem_contrato' && window.confirm(e.message)) return enviar(true);
+            throw e;
+          });
+        }),
       nota.tipo === 'despesa' ? 'Nota lançada. As parcelas já estão em Contas a pagar.' : 'Nota lançada. As parcelas já estão em Contas a receber.',
     );
     if (ok) window.scrollTo({ top: 0 });
@@ -1150,6 +1158,13 @@ function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
             >
               Aplicar
             </button>
+          </div>
+        )}
+        {editavel && nota.direcao === 'entrada' && !nota.pedido && <ContratoDaNota key={`${nota.id}-${nota.fornecedorId}`} nota={nota} aoMudar={carregar} />}
+        {!editavel && nota.contrato && (
+          <div className="alerta alerta-info">
+            Contrato <Link to={`/sup/contratos/${nota.contrato.id}`}>nº {nota.contrato.numero}</Link>:{' '}
+            {nota.contrato.pagamento === 'nota' ? 'esta nota gerou a conta a pagar e a medição.' : <>anexada à <Link to={`/sup/autorizacoes/${nota.contrato.autorizacao?.id}`}>autorização nº {nota.contrato.autorizacao?.numero}</Link>, que é a conta a pagar.</>}
           </div>
         )}
         {editavel && nota.direcao === 'entrada' && <PedidosParaNota key={nota.itens.map((i) => i.id + (i.pedidoItemId ?? '')).join()} nota={nota} aoLigado={carregar} />}
