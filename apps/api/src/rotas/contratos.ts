@@ -88,7 +88,7 @@ async function detalharContrato(c: Cliente, empresaId: string, id: string, usuar
   ).rows;
   const medicoes = (
     await c.query(
-      `SELECT m.id, m.numero, m.sequencia, m.periodo_inicio, m.periodo_fim, m.data, m.valor_centavos, m.status,
+      `SELECT m.id, m.numero, m.sequencia, m.periodo_inicio, m.periodo_fim, m.data, m.valor_centavos, m.status, m.nota_id,
               (SELECT json_build_object('id', a.id, 'numero', a.numero, 'status', a.status) FROM autorizacoes_pagamento a
                 WHERE a.medicao_id = m.id AND a.status IN ('aguardando_aprovacao', 'aprovada') LIMIT 1) AS autorizacao
          FROM medicoes m WHERE m.contrato_id = $1 ORDER BY m.sequencia`,
@@ -105,6 +105,15 @@ async function detalharContrato(c: Cliente, empresaId: string, id: string, usuar
       [k.id],
     )
   ).rows;
+  const pagoPorNota = Number(
+    (
+      await c.query(
+        `SELECT coalesce(sum(p.valor_pago_centavos), 0) AS v FROM medicoes m JOIN notas_fiscais n ON n.id = m.nota_id JOIN parcelas p ON p.lancamento_id = n.lancamento_id
+          WHERE m.contrato_id = $1 AND m.status = 'aprovada' AND p.status = 'paga'`,
+        [k.id],
+      )
+    ).rows[0].v,
+  );
   const linhas = itens.map((i) => {
     const q = Number(i.quantidade);
     const pu = Number(i.preco_unitario_centavos);
@@ -196,6 +205,7 @@ async function detalharContrato(c: Cliente, empresaId: string, id: string, usuar
       valor: reais(m.valor_centavos),
       status: m.status,
       autorizacao: m.autorizacao,
+      notaId: (m.nota_id ?? null) as string | null,
     })),
     autorizacoes: autorizacoes.map((a) => ({
       id: a.id,
@@ -219,13 +229,13 @@ async function detalharContrato(c: Cliente, empresaId: string, id: string, usuar
       percentualMedido: valorContrato > 0 ? Math.round((medido / valorContrato) * 10000) / 10000 : 0,
       autorizado: reais(autAprov.filter((a) => a.tipo === 'medicao').reduce((s, a) => s + Number(a.bruto_centavos), 0))!,
       liquidoAutorizado: reais(autAprov.reduce((s, a) => s + Number(a.liquido_centavos), 0))!,
-      pago: reais(autAprov.reduce((s, a) => s + Number(a.pago), 0))!,
+      pago: reais(autAprov.reduce((s, a) => s + Number(a.pago), 0) + pagoPorNota)!,
       impostosRetidos: reais(autAprov.reduce((s, a) => s + Number(a.impostos), 0))!,
       caucaoRetida: reais(caucaoRetida)!,
       caucaoLiberada: reais(caucaoLiberada)!,
       caucaoALiberar: reais(Math.max(caucaoRetida - caucaoLiberada - caucaoEmLiberacao, 0))!,
       medicoesPendentes: medicoes.filter((m) => ['rascunho', 'aguardando_aprovacao'].includes(m.status)).length,
-      medicoesSemAutorizacao: medicoes.filter((m) => m.status === 'aprovada' && !m.autorizacao).length,
+      medicoesSemAutorizacao: medicoes.filter((m) => m.status === 'aprovada' && !m.autorizacao && !m.nota_id).length,
     },
   };
 }
@@ -380,7 +390,7 @@ async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuari
     numero: m.numero as number,
     sequencia: m.sequencia as number,
     contratoId: k.id,
-    contrato: { numero: k.numero, objeto: k.objeto, tipo: k.tipo, fornecedor: k.fornecedor, retencoes: k.retencoes, valor: k.resumo.valorContrato, status: k.status, prazoPagamentoDias: k.prazoPagamentoDias, formaPagamento: k.formaPagamento },
+    contrato: { numero: k.numero, objeto: k.objeto, tipo: k.tipo, escopo: k.escopo, fornecedor: k.fornecedor, retencoes: k.retencoes, valor: k.resumo.valorContrato, status: k.status, prazoPagamentoDias: k.prazoPagamentoDias, formaPagamento: k.formaPagamento },
     periodoInicio: m.periodo_inicio as string,
     periodoFim: m.periodo_fim as string,
     data: m.data as string,
@@ -410,6 +420,7 @@ async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuari
       const x = calcularRetencoes({ caucao_pct: k.retencoes.caucao, iss_pct: k.retencoes.iss, inss_pct: k.retencoes.inss, ir_pct: k.retencoes.ir, pcc_pct: k.retencoes.pcc }, valorAtual);
       return { caucao: reais(x.caucao)!, iss: reais(x.iss)!, inss: reais(x.inss)!, ir: reais(x.ir)!, pcc: reais(x.pcc)!, liquido: reais(x.liquido)!, descontos: reais(totalDescontos)!, liquidoAPagar: reais(x.liquido - totalDescontos)! };
     })(),
+    notaId: (m.nota_id ?? null) as string | null,
     autorizacao: aut ? { id: aut.id as string, numero: aut.numero as number, status: aut.status as string } : null,
     podeAprovar: usuario ? podeAprovar(usuario, valorAtual, regras) : false,
     regrasAprovacao: textoRegras(regras),
@@ -549,6 +560,31 @@ async function gravarMedicao(c: Cliente, empresaId: string, medicaoId: string, k
   const base = porItens ? (k.tipo === 'itens' && d.percentual !== null ? 'percentual' : 'quantidades') : d.valor !== null ? 'valor' : d.percentual !== null ? 'percentual' : null;
   await c.query('UPDATE medicoes SET valor_centavos = $2, base = $3, percentual = $4, atualizado_em = now() WHERE id = $1', [medicaoId, total, base, base === 'quantidades' ? null : d.percentual]);
   return total;
+}
+
+/** Nota de fornecimento confirmada: a entrega vira medição aprovada do contrato, sem autorização de pagamento. */
+export async function registrarMedicaoDaNota(c: Cliente, empresaId: string, n: Record<string, any>, usuarioId: string) {
+  const k = await carregarContrato(c, empresaId, n.contrato_id, true);
+  if (k.status !== 'vigente') throw new ErroHttp(409, `O contrato ${k.numero} não está vigente.`);
+  const itens = ((n.contrato_itens ?? []) as { contratoItemId: string; quantidade: number }[]).filter((i) => i.quantidade > 0);
+  const temItens = (await c.query('SELECT 1 FROM contratos_itens WHERE contrato_id = $1 LIMIT 1', [k.id])).rowCount;
+  if (temItens && !itens.length) throw new ErroHttp(400, 'Informe as quantidades do contrato entregues nesta nota.');
+  const numero = await proximoNumero(c, 'medicoes', empresaId);
+  const sequencia = Number((await c.query('SELECT coalesce(max(sequencia), 0) + 1 AS n FROM medicoes WHERE contrato_id = $1', [k.id])).rows[0].n);
+  const data = String(n.data_emissao instanceof Date ? n.data_emissao.toISOString() : n.data_emissao ?? hojeBrasil()).slice(0, 10);
+  const documento = `Nota ${n.numero ?? 's/n'}`;
+  const m = (
+    await c.query(
+      'INSERT INTO medicoes (empresa_id, numero, contrato_id, sequencia, periodo_inicio, periodo_fim, data, observacao, criado_por_id, nota_id) VALUES ($1,$2,$3,$4,$5,$5,$5,$6,$7,$8) RETURNING id',
+      [empresaId, numero, k.id, sequencia, data, `Entrega registrada pela ${documento}. O pagamento é o da nota.`, usuarioId, n.id],
+    )
+  ).rows[0];
+  await gravarMedicao(c, empresaId, m.id, k, {
+    contratoId: k.id, periodoInicio: data, periodoFim: data, data, observacao: null,
+    itens: temItens ? itens : [], valor: temItens ? null : Number(n.total_centavos) / 100, percentual: null, descontos: [],
+  });
+  await c.query("UPDATE medicoes SET status = 'aprovada', aprovado_em = now(), aprovado_por_id = $2 WHERE id = $1", [m.id, usuarioId]);
+  await auditar(c, { empresaId, usuarioId, acao: 'criar', entidade: 'medicoes', entidadeId: m.id, depois: { numero, origem: documento } });
 }
 
 // ---------------------------------------------------------------- autorização de pagamento
@@ -887,7 +923,7 @@ export function rotasContratos(banco: Banco) {
       const empresaId = empresaDo(req);
       const st = lerQuery({ status: opcaoQuery('status', ['aprovacao', 'autorizar', 'aprovadas', 'canceladas'] as const) }, req.query).status ?? '';
       const r = await banco.query(
-        `SELECT m.id, m.numero, m.sequencia, m.periodo_inicio, m.periodo_fim, m.data, m.valor_centavos, m.status, k.numero AS contrato_numero, k.objeto,
+        `SELECT m.id, m.numero, m.sequencia, m.periodo_inicio, m.periodo_fim, m.data, m.valor_centavos, m.status, m.nota_id, k.numero AS contrato_numero, k.objeto,
                 coalesce(f.nome_fantasia, f.razao_social) AS fornecedor,
                 (SELECT json_build_object('id', a.id, 'numero', a.numero, 'status', a.status) FROM autorizacoes_pagamento a
                   WHERE a.medicao_id = m.id AND a.status IN ('aguardando_aprovacao', 'aprovada') LIMIT 1) AS autorizacao
@@ -896,7 +932,7 @@ export function rotasContratos(banco: Banco) {
             AND ($3::uuid[] IS NULL OR k.centro_custo_id = ANY($3::uuid[]))
             AND CASE $2
                   WHEN 'aprovacao' THEN m.status = 'aguardando_aprovacao'
-                  WHEN 'autorizar' THEN m.status = 'aprovada' AND NOT EXISTS (SELECT 1 FROM autorizacoes_pagamento a WHERE a.medicao_id = m.id AND a.status IN ('aguardando_aprovacao', 'aprovada'))
+                  WHEN 'autorizar' THEN m.status = 'aprovada' AND m.nota_id IS NULL AND NOT EXISTS (SELECT 1 FROM autorizacoes_pagamento a WHERE a.medicao_id = m.id AND a.status IN ('aguardando_aprovacao', 'aprovada'))
                   WHEN 'aprovadas' THEN m.status = 'aprovada'
                   WHEN 'canceladas' THEN m.status IN ('cancelada', 'reprovada')
                   ELSE m.status <> 'cancelada' AND (m.status <> 'aprovada' OR m.data > current_date - 180)
@@ -907,7 +943,7 @@ export function rotasContratos(banco: Banco) {
       return {
         medicoes: r.rows.map((m) => ({
           id: m.id, numero: m.numero, sequencia: m.sequencia, periodoInicio: m.periodo_inicio, periodoFim: m.periodo_fim, data: m.data, valor: reais(m.valor_centavos),
-          status: m.status, contratoNumero: m.contrato_numero, objeto: m.objeto, fornecedor: m.fornecedor, autorizacao: m.autorizacao,
+          status: m.status, notaId: m.nota_id ?? null, contratoNumero: m.contrato_numero, objeto: m.objeto, fornecedor: m.fornecedor, autorizacao: m.autorizacao,
         })),
       };
     });
@@ -1038,6 +1074,7 @@ export function rotasContratos(banco: Banco) {
       await emTransacao(banco, async (c) => {
         const m = await medicaoPara(c, empresaId, req.params.id);
         if (m.status === 'cancelada') throw new ErroHttp(409, 'Esta medição já está cancelada.');
+        if (m.nota_id) throw new ErroHttp(409, 'Esta medição veio de uma nota fiscal. Reabra ou cancele a nota.');
         if ((await c.query("SELECT 1 FROM autorizacoes_pagamento WHERE medicao_id = $1 AND status IN ('aguardando_aprovacao', 'aprovada')", [m.id])).rowCount)
           throw new ErroHttp(409, 'Há autorização de pagamento desta medição. Cancele a autorização antes.');
         await c.query("UPDATE medicoes SET status = 'cancelada', atualizado_em = now() WHERE id = $1", [m.id]);
@@ -1132,6 +1169,7 @@ export function rotasContratos(banco: Banco) {
           if (!d.medicaoId) throw new ErroHttp(400, 'Escolha a medição.');
           const m = await medicaoPara(c, empresaId, d.medicaoId);
           if (m.status !== 'aprovada') throw new ErroHttp(409, 'A medição precisa estar aprovada para autorizar o pagamento.');
+          if (m.nota_id) throw new ErroHttp(409, 'Esta medição veio de uma nota fiscal e é paga pela própria nota.');
           if ((await c.query("SELECT 1 FROM autorizacoes_pagamento WHERE medicao_id = $1 AND status IN ('aguardando_aprovacao', 'aprovada')", [m.id])).rowCount)
             throw new ErroHttp(409, 'Esta medição já tem autorização de pagamento.');
           k = await carregarContrato(c, empresaId, m.contrato_id, true);
@@ -1222,6 +1260,8 @@ export function rotasContratos(banco: Banco) {
       await emTransacao(banco, async (c) => {
         const a = await autorizacaoPara(c, empresaId, req.params.id);
         if (['cancelada', 'reprovada'].includes(a.status)) throw new ErroHttp(409, 'Esta autorização já foi cancelada ou reprovada.');
+        const nota = (await c.query("SELECT numero FROM notas_fiscais WHERE autorizacao_id = $1 AND status = 'confirmada' AND excluido_em IS NULL", [a.id])).rows[0];
+        if (nota) throw new ErroHttp(409, `A nota ${nota.numero ?? 's/n'} está anexada a esta autorização. Reabra a nota antes de cancelar.`);
         await cancelarContasAPagar(c, a, u.id);
         await c.query("UPDATE autorizacoes_pagamento SET status = 'cancelada', atualizado_em = now() WHERE id = $1", [a.id]);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'autorizacoes_pagamento', entidadeId: a.id, antes: { status: a.status }, depois: { status: 'cancelada' } });

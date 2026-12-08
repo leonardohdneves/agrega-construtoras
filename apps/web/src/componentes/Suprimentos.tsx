@@ -236,7 +236,7 @@ export type Contrato = {
   /** Material por conta do prestador: as OS deste contrato não esperam saída do estoque. */
   materialDoPrestador?: boolean;
   itens: { id: string; codigo: string | null; descricao: string; unidade: string; quantidade: number; precoUnitario: number; total: number; medido: number; pendente: number; saldo: number; valorMedido: number }[];
-  medicoes: { id: string; numero: number; sequencia: number; periodoInicio: string; periodoFim: string; data: string; valor: number; status: StatusMedicao; autorizacao: { id: string; numero: number; status: StatusAutorizacao } | null }[];
+  medicoes: { id: string; numero: number; sequencia: number; periodoInicio: string; periodoFim: string; data: string; valor: number; status: StatusMedicao; autorizacao: { id: string; numero: number; status: StatusAutorizacao } | null; notaId?: string | null }[];
   autorizacoes: { id: string; numero: number; tipo: 'medicao' | 'caucao'; data: string; vencimento: string; bruto: number; caucao: number; impostos: number; liquido: number; pago: number; status: StatusAutorizacao; medicaoSequencia: number | null }[];
   resumo: {
     valorContrato: number; medido: number; pendente: number; saldo: number; percentualMedido: number; autorizado: number; liquidoAutorizado: number; pago: number;
@@ -249,7 +249,7 @@ export type ContratoResumo = {
 };
 export type Medicao = {
   id: string; numero: number; sequencia: number; contratoId: string;
-  contrato: { numero: number; objeto: string; tipo: 'itens' | 'global'; fornecedor: FornecedorDoc; retencoes: Retencoes; valor: number; status: StatusContrato; prazoPagamentoDias: number; formaPagamento: string | null };
+  contrato: { numero: number; objeto: string; tipo: 'itens' | 'global'; escopo?: string | null; fornecedor: FornecedorDoc; retencoes: Retencoes; valor: number; status: StatusContrato; prazoPagamentoDias: number; formaPagamento: string | null };
   periodoInicio: string; periodoFim: string; data: string; valor: number; observacao: string | null; status: StatusMedicao; criadoPor: string | null;
   base: 'quantidades' | 'percentual' | 'valor' | null; percentual: number | null;
   descontos: { id: string; descricao: string; valor: number }[]; totalDescontos: number;
@@ -258,11 +258,13 @@ export type Medicao = {
   totais: { contrato: number; anterior: number; atual: number; acumulado: number; saldo: number; percentualAcumulado: number };
   retencoesPrevistas: Retencoes & { liquido: number; descontos: number; liquidoAPagar: number };
   autorizacao: { id: string; numero: number; status: StatusAutorizacao } | null;
+  /** Medição registrada por uma nota de fornecimento: já está paga por ela. */
+  notaId?: string | null;
   podeAprovar: boolean; regrasAprovacao: string;
 };
 export type MedicaoResumo = {
   id: string; numero: number; sequencia: number; periodoInicio: string; periodoFim: string; data: string; valor: number; status: StatusMedicao; contratoNumero: number;
-  objeto: string; fornecedor: string; autorizacao: { id: string; numero: number; status: StatusAutorizacao } | null;
+  objeto: string; fornecedor: string; autorizacao: { id: string; numero: number; status: StatusAutorizacao } | null; notaId?: string | null;
 };
 export type ParcelaAut = { numero: number; vencimento: string; valor: number; status: string; pagoEm: string | null; observacao: string | null };
 export type Autorizacao = {

@@ -670,6 +670,7 @@ export type ItemNota = {
   os: { quantidade: number; valor: number; ordens: string | null } | null;
 };
 export type NotaFiscal = {
+  contrato: { id: string; numero: number; pagamento: 'nota' | 'autorizacao'; autorizacao: { id: string; numero: number } | null; itens: { contratoItemId: string; quantidade: number }[] } | null;
   faturadoDocumento?: string | null;
   faturamentoJustificativa?: string | null;
   id: string;

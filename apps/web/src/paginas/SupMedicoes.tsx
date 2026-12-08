@@ -79,7 +79,7 @@ export function SupMedicoes() {
                   <td className="mono" style={{ textAlign: 'right' }}>{formatarMoeda(m.valor)}</td>
                   <td><Selo s={SELO_MEDICAO[m.status]} /></td>
                   <td className="small">
-                    {m.autorizacao ? <Link to={`/sup/autorizacoes/${m.autorizacao.id}`}>AP nº {numeroDoc(m.autorizacao.numero)}</Link> : m.status === 'aprovada' ? <span className="tom-aviso">falta autorizar</span> : '—'}
+                    {m.notaId ? <Link to={`/fin/notas/${m.notaId}`}>pela nota fiscal</Link> : m.autorizacao ? <Link to={`/sup/autorizacoes/${m.autorizacao.id}`}>AP nº {numeroDoc(m.autorizacao.numero)}</Link> : m.status === 'aprovada' ? <span className="tom-aviso">falta autorizar</span> : '—'}
                   </td>
                 </tr>
               ))}
@@ -446,6 +446,9 @@ function FormAutorizacao({ m, aoCriar, aoFechar }: { m: Medicao; aoCriar: (id: s
       <h2>Autorização de pagamento</h2>
       <span className="small muted">As retenções vêm das % do contrato. Ajuste se a nota de serviço trouxer valores diferentes.</span>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
+      {(m.contrato.escopo === 'mat' || m.contrato.escopo === 'mat_eq') && (
+        <div className="alerta alerta-aviso">Contrato de fornecimento: o normal é pagar pela nota fiscal (ligue a nota ao contrato). Emitir aqui e lançar a nota solta paga duas vezes.</div>
+      )}
       <LeituraIa caminhoLeitura="/sup/autorizacoes/leitura" rotulo="Preencher pela nota de serviço (foto ou PDF)" aoLer={aplicarLeitura} />
       {avisoLeitura && <div className="alerta" role="status">{avisoLeitura}</div>}
       <div className="campos">
@@ -641,6 +644,10 @@ export function MedicaoDetalhe() {
             </div>
           )}
 
+          {m.notaId && (
+            <div className="alerta alerta-info nao-imprimir">Entrega registrada por <Link to={`/fin/notas/${m.notaId}`}>nota fiscal</Link>, que já gerou a conta a pagar.</div>
+          )}
+
           {modo === 'autorizar' && <FormAutorizacao m={m} aoCriar={(aid) => navegar(`/sup/autorizacoes/${aid}`)} aoFechar={() => setModo(null)} />}
 
           {modo === 'reprovar' && (
@@ -672,8 +679,8 @@ export function MedicaoDetalhe() {
                   <button className="btn btn-secundario" type="button" onClick={() => setModo('reprovar')}>Reprovar</button>
                 </>
               )}
-              {m.status === 'aprovada' && !m.autorizacao && <button className="btn btn-primario" type="button" onClick={() => setModo('autorizar')}>Gerar autorização de pagamento</button>}
-              {m.status !== 'cancelada' && !m.autorizacao && <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar('cancelar', 'Medição cancelada.')}>Cancelar medição</button>}
+              {m.status === 'aprovada' && !m.autorizacao && !m.notaId && <button className="btn btn-primario" type="button" onClick={() => setModo('autorizar')}>Gerar autorização de pagamento</button>}
+              {m.status !== 'cancelada' && !m.autorizacao && !m.notaId && <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar('cancelar', 'Medição cancelada.')}>Cancelar medição</button>}
             </div>
           )}
 

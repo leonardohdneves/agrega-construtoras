@@ -1090,9 +1090,10 @@ export async function ligarNotaAoPedido(c: Cliente, empresaId: string, usuarioId
   const p = (await c.query('SELECT * FROM pedidos_compra WHERE id = $1 AND empresa_id = $2 FOR UPDATE', [pedidoId, empresaId])).rows[0];
   if (!p) throw naoEncontrado('Pedido');
   if (!['aprovado', 'enviado', 'parcial', 'recebido'].includes(p.status)) throw new ErroHttp(409, 'O pedido precisa estar aprovado para receber.');
-  const n = (await c.query("SELECT id, fornecedor_id, pedido_id, direcao, status FROM notas_fiscais WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL FOR UPDATE", [d.notaId, empresaId])).rows[0];
+  const n = (await c.query("SELECT id, fornecedor_id, pedido_id, contrato_id, direcao, status FROM notas_fiscais WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL FOR UPDATE", [d.notaId, empresaId])).rows[0];
   if (!n || n.direcao !== 'entrada' || n.status === 'cancelada') throw new ErroHttp(400, 'Nota não encontrada.');
   if (n.fornecedor_id !== p.fornecedor_id) throw new ErroHttp(400, 'A nota é de outro fornecedor.');
+  if (n.contrato_id) throw new ErroHttp(409, 'Esta nota está ligada a um contrato. Tire o contrato da nota antes de ligar o pedido.');
   if (n.pedido_id && n.pedido_id !== p.id) throw new ErroHttp(409, 'Esta nota já está ligada a outro pedido.');
   const itensPedido = new Set((await c.query('SELECT id FROM pedidos_itens WHERE pedido_id = $1', [p.id])).rows.map((x) => x.id as string));
   const itensNota = new Set((await c.query('SELECT id FROM notas_itens WHERE nota_id = $1', [n.id])).rows.map((x) => x.id as string));

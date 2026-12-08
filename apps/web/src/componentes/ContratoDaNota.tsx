@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react';
+import { api, formatarData, formatarMoeda, lerNumero, type NotaFiscal } from '../api';
+import { campoNumero, numeroDoc, qtd } from './Suprimentos';
+
+type Candidato = {
+  id: string;
+  numero: number;
+  objeto: string;
+  pagamentoSugerido: 'nota' | 'autorizacao';
+  itens: { id: string; descricao: string; unidade: string; preco: number; saldo: number; sugestao: number }[];
+  autorizacoes: { id: string; numero: number; valor: number; vencimento: string }[];
+};
+
+/** Nota de fornecedor com contrato: liga os dois e diz qual gera a conta a pagar, para não pagar duas vezes. */
+export function ContratoDaNota({ nota, aoMudar }: { nota: NotaFiscal; aoMudar: () => void }) {
+  const [contratos, setContratos] = useState<Candidato[]>([]);
+  const [contratoId, setContratoId] = useState(nota.contrato?.id ?? '');
+  const [pagamento, setPagamento] = useState<'nota' | 'autorizacao'>(nota.contrato?.pagamento ?? 'autorizacao');
+  const [autorizacaoId, setAutorizacaoId] = useState(nota.contrato?.autorizacao?.id ?? '');
+  const [qs, setQs] = useState<Record<string, string>>(() => Object.fromEntries((nota.contrato?.itens ?? []).map((i) => [i.contratoItemId, campoNumero(i.quantidade)])));
+  const [erro, setErro] = useState('');
+  const [aviso, setAviso] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+
+  useEffect(() => {
+    api<{ contratos: Candidato[] }>(`/fin/notas/${nota.id}/contratos`).then((r) => setContratos(r.contratos)).catch(() => setContratos([]));
+  }, [nota.id, nota.fornecedorId]);
+
+  if (!contratos.length && !nota.contrato) return null;
+  const k = contratos.find((x) => x.id === contratoId);
+
+  function escolher(id: string) {
+    const novo = contratos.find((x) => x.id === id);
+    setContratoId(id);
+    setAviso('');
+    setErro('');
+    setPagamento(novo?.pagamentoSugerido ?? 'autorizacao');
+    setAutorizacaoId(novo?.autorizacoes.find((a) => Math.abs(a.valor - nota.totais.total) < 0.01)?.id ?? '');
+    setQs(Object.fromEntries((novo?.itens ?? []).filter((i) => i.sugestao > 0).map((i) => [i.id, campoNumero(i.sugestao)])));
+  }
+
+  async function salvar() {
+    setErro('');
+    setAviso('');
+    setOcupado(true);
+    try {
+      await api(`/fin/notas/${nota.id}/contrato`, {
+        metodo: 'PUT',
+        corpo: {
+          contratoId: contratoId || null,
+          pagamento,
+          autorizacaoId: autorizacaoId || null,
+          itens: (k?.itens ?? []).map((i) => ({ contratoItemId: i.id, quantidade: lerNumero(qs[i.id] ?? '') ?? 0 })).filter((i) => i.quantidade > 0),
+        },
+      });
+      setAviso(contratoId ? 'Contrato ligado à nota.' : 'Nota sem contrato.');
+      aoMudar();
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+    setOcupado(false);
+  }
+
+  return (
+    <div className="card form" style={{ marginBottom: 12 }}>
+      <h3 style={{ margin: 0 }}>Contrato deste fornecedor</h3>
+      {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
+      {!nota.contrato && <div className="alerta alerta-aviso">Há contrato vigente. Se a nota é dele, ligue aqui para não pagar duas vezes.</div>}
+      <div className="campos">
+        <div className="campo">
+          <label htmlFor="nc-ct">Contrato</label>
+          <select id="nc-ct" value={contratoId} onChange={(e) => escolher(e.target.value)}>
+            <option value="">Nota sem contrato</option>
+            {contratos.map((x) => <option key={x.id} value={x.id}>{numeroDoc(x.numero)} · {x.objeto}</option>)}
+          </select>
+        </div>
+        {k && (
+          <div className="campo">
+            <label htmlFor="nc-pg">Quem gera a conta a pagar</label>
+            <select id="nc-pg" value={pagamento} onChange={(e) => setPagamento(e.target.value as 'nota' | 'autorizacao')}>
+              <option value="nota">Esta nota (material)</option>
+              <option value="autorizacao">A autorização (serviço)</option>
+            </select>
+          </div>
+        )}
+        {k && pagamento === 'autorizacao' && (
+          <div className="campo">
+            <label htmlFor="nc-ap">Autorização aprovada</label>
+            <select id="nc-ap" value={autorizacaoId} onChange={(e) => setAutorizacaoId(e.target.value)}>
+              <option value="">Escolha a autorização</option>
+              {k.autorizacoes.map((a) => <option key={a.id} value={a.id}>AP {numeroDoc(a.numero)} · {formatarMoeda(a.valor)} · vence {formatarData(a.vencimento)}</option>)}
+            </select>
+            {!k.autorizacoes.length && <span className="small tom-aviso">Nenhuma autorização aprovada sem nota. Meça e autorize em Suprimentos antes.</span>}
+          </div>
+        )}
+      </div>
+      {k && pagamento === 'nota' && k.itens.length > 0 && (
+        <div className="tabela-caixa">
+          <table className="tabela tabela-compacta medir-linhas">
+            <thead><tr><th>Item do contrato</th><th style={{ textAlign: 'right' }}>Saldo</th><th style={{ textAlign: 'right' }}>Entregue nesta nota</th></tr></thead>
+            <tbody>
+              {k.itens.map((i) => (
+                <tr key={i.id}>
+                  <td>{i.descricao}</td>
+                  <td className="mono" style={{ textAlign: 'right' }}>{qtd(i.saldo, i.unidade)}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <input aria-label={`Entregue de ${i.descricao}`} className="mono" inputMode="decimal" style={{ width: 110 }} value={qs[i.id] ?? ''} onChange={(e) => setQs({ ...qs, [i.id]: e.target.value })} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {k && (
+        <span className="small muted">
+          {pagamento === 'nota' ? 'Ao confirmar, a nota gera a conta a pagar e a entrega entra como medição aprovada do contrato.' : 'Ao confirmar, a nota fica anexada à autorização e não gera conta nova.'}
+        </span>
+      )}
+      <div className="acoes">
+        <button type="button" className="btn btn-secundario" disabled={ocupado} onClick={salvar}>Salvar contrato</button>
+        {aviso && <span className="small" role="status">{aviso}</span>}
+      </div>
+    </div>
+  );
+}
