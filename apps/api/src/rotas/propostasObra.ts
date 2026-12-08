@@ -27,7 +27,16 @@ const esquemaItem = z.object({
   precoUnitario: z.number({ invalid_type_error: 'Preço inválido.' }).min(0, 'Preço inválido.').max(10_000_000),
 });
 
-const esquemaMarco = z.object({ descricao: z.string().trim().min(2, 'Descreva cada marco de pagamento.').max(120), percentual: z.number().gt(0, "Cada marco precisa de percentual maior que zero.").max(100), dias: z.number().int().min(0).max(3650) });
+const esquemaMarco = z
+  .object({
+    descricao: z.string().trim().min(2, 'Descreva cada parcela.').max(120),
+    // Parcela em reais e com data; percentual e dias ficam para quem ainda envia no formato antigo.
+    vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Marque o vencimento de cada parcela.').optional(),
+    valor: z.number().gt(0, 'Cada parcela precisa de valor maior que zero.').max(1_000_000_000).optional(),
+    percentual: z.number().gt(0, 'Cada marco precisa de percentual maior que zero.').max(100).optional(),
+    dias: z.number().int().min(0).max(3650).optional(),
+  })
+  .refine((m) => (m.valor !== undefined && !!m.vencimento) || (m.percentual !== undefined && m.dias !== undefined), 'Informe o valor e o vencimento de cada parcela.');
 
 const esquemaProposta = z.object({
   tipo: z.enum(TIPOS_PROPOSTA),
@@ -54,7 +63,7 @@ const esquemaProposta = z.object({
     numeroMedicoes: numOpc,
     modoPagamento: z.enum(['entrada_saldo', 'intermediarios', 'cronograma']).optional(),
     numeroIntermediarios: numOpc,
-    marcos: z.array(esquemaMarco).max(30).optional(),
+    marcos: z.array(esquemaMarco).max(121).optional(),
     numeroParcelas: numOpc,
     entradaPct: numOpc,
     prazoEntregaDias: numOpc,

@@ -16,7 +16,8 @@ export const NOMES_TIPO: Record<TipoProposta, string> = {
 };
 
 export type ItemProposta = { descricao: string; unidade: string; quantidade: number; precoUnitario: number; obraItemId?: string | null };
-export type Marco = { descricao: string; percentual: number; dias: number };
+/** Parcela do cronograma: valor em reais e data (atual) ou percentual e dias após o início (propostas antigas). */
+export type Marco = { descricao: string; percentual?: number; dias?: number; vencimento?: string; valor?: number };
 export type Parametros = {
   dataInicio: string; // AAAA-MM-DD: primeiro vencimento (ou início do prazo)
   meses?: number; // acompanhamento e administração
@@ -77,11 +78,30 @@ export function calcularProposta(tipo: TipoProposta, origemPreco: 'orcamento' | 
   const pct = dec(p.descontoPct ?? null) ?? 0;
   exigir(pct >= 0 && pct < 100, 'O desconto deve estar entre 0 e 99,99%.');
   const totalC = cent(base.valorTotal);
-  if (pct === 0 || totalC === 0) return base;
   const novoC = Math.round(totalC * (1 - pct / 100));
+  if (porValor(tipo, p)) return comParcelasInformadas(p.marcos!, base, totalC, novoC);
+  if (pct === 0 || totalC === 0) return base;
   const valores = base.parcelas.map((x) => Math.round(cent(x.valor) * (novoC / totalC)));
   if (valores.length) valores[valores.length - 1] += novoC - valores.reduce((t, v) => t + v, 0);
   return { valorTotal: reais(novoC), parcelas: base.parcelas.map((x, i) => ({ ...x, valor: reais(valores[i]) })), itens: base.itens, valorSemDesconto: reais(totalC), descontoValor: reais(totalC - novoC) };
+}
+
+const usaCronograma = (tipo: TipoProposta, p: Parametros) =>
+  (tipo === 'preco_global' && p.formaPagamento !== 'medicao') || (tipo === 'servicos_tecnicos' && p.modoPagamento === 'cronograma');
+const porValor = (tipo: TipoProposta, p: Parametros) => usaCronograma(tipo, p) && !!p.marcos?.length && p.marcos.every((m) => m.valor !== undefined);
+
+/** Parcelas digitadas em reais já são as finais (com desconto): só precisam fechar com o total. */
+function comParcelasInformadas(marcos: Marco[], base: Resultado, totalC: number, novoC: number): Resultado {
+  for (const m of marcos) exigir(m.vencimento, `Marque o vencimento de "${m.descricao}".`);
+  const soma = marcos.reduce((s, m) => s + cent(m.valor!), 0);
+  const moeda = (c: number) => reais(c).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  exigir(soma === novoC, `As parcelas somam ${moeda(soma)} e o total da proposta é ${moeda(novoC)}.`);
+  return {
+    valorTotal: reais(novoC),
+    parcelas: marcos.map((m) => ({ descricao: m.descricao, vencimento: m.vencimento!, valor: m.valor! })),
+    itens: base.itens,
+    ...(novoC !== totalC && { valorSemDesconto: reais(totalC), descontoValor: reais(totalC - novoC) }),
+  };
 }
 
 function calcularBase(tipo: TipoProposta, origemPreco: 'orcamento' | 'informado', p: Parametros, itens: ItemProposta[], ctx: Contexto | null): Resultado {
@@ -131,11 +151,12 @@ function calcularBase(tipo: TipoProposta, origemPreco: 'orcamento' | 'informado'
     }
     const marcos = p.marcos ?? [];
     exigir(marcos.length >= 1, 'Informe ao menos um marco de pagamento.');
-    const soma = marcos.reduce((s, m) => s + m.percentual, 0);
+    if (porValor(tipo, p)) return { valorTotal: reais(cent(total)), parcelas: [], itens: [] };
+    const soma = marcos.reduce((s, m) => s + (m.percentual ?? 0), 0);
     exigir(Math.abs(soma - 100) < 0.001, `Os marcos de pagamento somam ${soma.toLocaleString('pt-BR')}%; precisam somar 100%.`);
-    const valores = marcos.map((m) => Math.round(cent(total) * (m.percentual / 100)));
+    const valores = marcos.map((m) => Math.round(cent(total) * ((m.percentual ?? 0) / 100)));
     valores[valores.length - 1] += cent(total) - valores.reduce((s, v) => s + v, 0);
-    const parcelas = marcos.map((m, i) => ({ descricao: m.descricao, vencimento: somarDias(p.dataInicio, m.dias), valor: reais(valores[i]) }));
+    const parcelas = marcos.map((m, i) => ({ descricao: m.descricao, vencimento: somarDias(p.dataInicio, m.dias ?? 0), valor: reais(valores[i]) }));
     return { valorTotal: reais(cent(total)), parcelas, itens: [] };
   }
 
@@ -159,11 +180,12 @@ function calcularBase(tipo: TipoProposta, origemPreco: 'orcamento' | 'informado'
   if (tipo === 'servicos_tecnicos' && p.modoPagamento === 'cronograma') {
     const marcos = p.marcos ?? [];
     exigir(marcos.length >= 1, 'Informe ao menos uma parcela no cronograma.');
-    const soma = marcos.reduce((s, m) => s + m.percentual, 0);
+    if (porValor(tipo, p)) return { valorTotal: reais(totalC), parcelas: [], itens: itensCalc };
+    const soma = marcos.reduce((s, m) => s + (m.percentual ?? 0), 0);
     exigir(Math.abs(soma - 100) < 0.001, `As parcelas do cronograma somam ${soma.toLocaleString('pt-BR')}%; precisam somar 100%.`);
-    const valores = marcos.map((m) => Math.round(totalC * (m.percentual / 100)));
+    const valores = marcos.map((m) => Math.round(totalC * ((m.percentual ?? 0) / 100)));
     valores[valores.length - 1] += totalC - valores.reduce((s, v) => s + v, 0);
-    const parcelas = marcos.map((m, i) => ({ descricao: m.descricao, vencimento: somarDias(p.dataInicio, m.dias), valor: reais(valores[i]) }));
+    const parcelas = marcos.map((m, i) => ({ descricao: m.descricao, vencimento: somarDias(p.dataInicio, m.dias ?? 0), valor: reais(valores[i]) }));
     return { valorTotal: reais(totalC), parcelas, itens: itensCalc };
   }
   if (tipo === 'servicos_tecnicos' && p.modoPagamento === 'intermediarios') {

@@ -133,3 +133,15 @@ test('desconto: a proposta guarda o valor sem desconto e o valor descontado', ()
   assert.equal(r.descontoValor, 100);
   assert.equal(r.valorTotal, 900);
 });
+
+test('cronograma em reais e com data: fecha com o total já com desconto', () => {
+  const itens = [{ descricao: 'Projeto', unidade: 'un', quantidade: 1, precoUnitario: 1000 }];
+  const marcos = [{ descricao: 'Entrada', vencimento: '2026-12-10', valor: 300 }, { descricao: 'Saldo', vencimento: '2027-02-25', valor: 600 }];
+  const p = { dataInicio: '2026-12-08', modoPagamento: 'cronograma' as const, descontoPct: 10, marcos };
+  const r = calcularProposta('servicos_tecnicos', 'informado', p, itens, null);
+  assert.deepEqual([r.valorTotal, r.descontoValor], [900, 100]);
+  assert.deepEqual(r.parcelas, marcos);
+  assert.throws(() => calcularProposta('servicos_tecnicos', 'informado', { ...p, descontoPct: 0 }, itens, null), /somam.*900,00.*1.000,00/);
+  const g = calcularProposta('preco_global', 'informado', { dataInicio: '2026-12-08', valorInformado: 900, marcos }, [], null);
+  assert.deepEqual(g.parcelas, marcos);
+});

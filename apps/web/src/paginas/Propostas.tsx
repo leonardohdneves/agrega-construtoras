@@ -9,6 +9,7 @@ import { CabecalhoDocumento } from '../componentes/Documento';
 import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
 import { valorExtenso } from '../componentes/extenso';
 import { Assinatura } from '../componentes/Suprimentos';
+import { dinheiro, ParcelasProposta, type ParcelaForm } from '../componentes/ParcelasProposta';
 
 type Tipo = 'acompanhamento' | 'administracao' | 'preco_global' | 'preco_unitario' | 'laudo' | 'servicos_tecnicos';
 type Origem = 'orcamento' | 'informado';
@@ -32,9 +33,9 @@ const TIPOS: { id: Tipo; nome: string; ajuda: string; origens: Origem[]; dataLab
   {
     id: 'preco_global',
     nome: 'Contrato de preço global',
-    ajuda: 'Valor fechado para a obra inteira, recebido por marcos de medição. Os percentuais dos marcos precisam somar 100%.',
+    ajuda: 'Valor fechado para a obra inteira, recebido em parcelas com data ou por medições mensais.',
     origens: ['orcamento', 'informado'],
-    dataLabel: 'Data de assinatura (base dos marcos)',
+    dataLabel: 'Data de assinatura',
   },
   {
     id: 'preco_unitario',
@@ -85,11 +86,10 @@ type Servico = { id: string; codigo: string; descricao: string; unidade: string;
 type Parcela = { descricao: string; vencimento: string; valor: number };
 type Previa = { valorTotal: number; parcelas: Parcela[] };
 type Linha = { obraItemId: string | null; descricao: string; unidade: string; quantidade: string; precoUnitario: string };
-type Marco = { descricao: string; percentual: string; dias: string };
 type Form = {
   tipo: Tipo; clienteId: string; obraId: string; titulo: string; objeto: string; endereco: string; prazoDias: string; validadeDias: string;
   origemPreco: Origem; dataInicio: string; meses: string; modo: 'valor_mensal' | 'percentual_obra'; honorarioMensal: string; percentualObra: string;
-  taxaPct: string; baseAdm: 'custo_direto' | 'valor_obra'; valorBaseInformado: string; valorInformado: string; marcos: Marco[];
+  taxaPct: string; baseAdm: 'custo_direto' | 'valor_obra'; valorBaseInformado: string; valorInformado: string; marcos: ParcelaForm[];
   formaPagamento: 'marcos' | 'medicao'; numeroMedicoes: string;
   modoPagamento: 'entrada_saldo' | 'intermediarios' | 'cronograma'; numeroIntermediarios: string;
   numeroParcelas: string; entradaPct: string; prazoEntregaDias: string; itens: Linha[]; condicoes: string;
@@ -107,7 +107,7 @@ type Detalhe = {
 const FORM_VAZIO: Form = {
   tipo: 'acompanhamento', clienteId: '', obraId: '', titulo: '', objeto: '', endereco: '', prazoDias: '', validadeDias: '30',
   origemPreco: 'informado', dataInicio: '', meses: '', modo: 'valor_mensal', honorarioMensal: '', percentualObra: '', taxaPct: '',
-  baseAdm: 'custo_direto', valorBaseInformado: '', valorInformado: '', marcos: [{ descricao: '', percentual: '', dias: '' }],
+  baseAdm: 'custo_direto', valorBaseInformado: '', valorInformado: '', marcos: [],
   formaPagamento: 'marcos', numeroMedicoes: '',
   modoPagamento: 'entrada_saldo', numeroIntermediarios: '',
   numeroParcelas: '', entradaPct: '50', prazoEntregaDias: '', itens: [], condicoes: '', campos: {}, descontoPct: '', observacoes: '',
@@ -135,7 +135,8 @@ function deProposta(p: Detalhe): Form {
     baseAdm: q.baseAdm ?? 'custo_direto',
     valorBaseInformado: campo(q.valorBaseInformado),
     valorInformado: campo(q.valorInformado),
-    marcos: Array.isArray(q.marcos) ? q.marcos.map((m: any) => ({ descricao: m.descricao, percentual: campo(m.percentual), dias: campo(m.dias) })) : FORM_VAZIO.marcos,
+    // As parcelas salvas já vêm calculadas em reais e com data, inclusive as de propostas antigas (percentual e dias).
+    marcos: Array.isArray(q.marcos) ? p.parcelas.map((x) => ({ descricao: x.descricao, vencimento: x.vencimento, valor: dinheiro(Math.round(x.valor * 100)) })) : [],
     formaPagamento: q.formaPagamento ?? 'marcos',
     numeroMedicoes: campo(q.numeroMedicoes),
     modoPagamento: q.modoPagamento ?? 'entrada_saldo',
@@ -175,7 +176,7 @@ function corpoDe(f: Form) {
       valorBaseInformado: n(f.valorBaseInformado),
       valorInformado: n(f.valorInformado),
       // Marcos só valem para preço global; nos outros tipos a linha vazia não deve travar a prévia.
-      marcos: (f.tipo === 'preco_global' && f.formaPagamento === 'marcos') || (f.tipo === 'servicos_tecnicos' && f.modoPagamento === 'cronograma') ? f.marcos.map((m) => ({ descricao: m.descricao, percentual: n(m.percentual) ?? 0, dias: n(m.dias) ?? 0 })) : undefined,
+      marcos: (f.tipo === 'preco_global' && f.formaPagamento === 'marcos') || (f.tipo === 'servicos_tecnicos' && f.modoPagamento === 'cronograma') ? f.marcos.map((m) => ({ descricao: m.descricao, vencimento: m.vencimento || undefined, valor: n(m.valor) ?? 0 })) : undefined,
       modoPagamento: f.tipo === 'servicos_tecnicos' ? f.modoPagamento : undefined,
       numeroIntermediarios: f.tipo === 'servicos_tecnicos' ? n(f.numeroIntermediarios) : undefined,
       formaPagamento: f.tipo === 'preco_global' ? f.formaPagamento : undefined,
@@ -349,12 +350,6 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
     setF((x) => ({ ...x, itens: x.itens.filter((_, k) => k !== i) }));
   }
 
-  // Marcos (preço global)
-  function atualizarMarco(i: number, parcial: Partial<Marco>) {
-    setF((x) => ({ ...x, marcos: x.marcos.map((m, k) => (k === i ? { ...m, ...parcial } : m)) }));
-  }
-  const somaMarcos = f.marcos.reduce((s, m) => s + (lerNumero(m.percentual) ?? 0), 0);
-
   async function salvar(e: FormEvent) {
     e.preventDefault();
     setErro('');
@@ -374,6 +369,16 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
 
   const mostraItens = f.tipo === 'preco_unitario' || f.tipo === 'laudo' || f.tipo === 'servicos_tecnicos';
   const precoDoOrcamento = usaOrcamento && f.tipo === 'preco_unitario';
+  const porParcelas = (f.tipo === 'preco_global' && f.formaPagamento === 'marcos') || (f.tipo === 'servicos_tecnicos' && f.modoPagamento === 'cronograma');
+  // Total já com o desconto, na mesma conta do servidor; os tipos mensais usam o da prévia.
+  const bruto =
+    f.tipo === 'preco_global'
+      ? (usaOrcamento ? obra?.valorObra ?? 0 : lerNumero(f.valorInformado) ?? 0)
+      : mostraItens
+        ? f.itens.reduce((s, i) => s + Math.round((lerNumero(i.quantidade) ?? 0) * (lerNumero(i.precoUnitario) ?? 0) * 100), 0) / 100
+        : null;
+  const totalCentavos = bruto === null ? Math.round((previa?.valorTotal ?? 0) * 100) : Math.round(Math.round(bruto * 100) * (1 - (lerNumero(f.descontoPct) ?? 0) / 100));
+  const temPagamento = f.tipo !== 'acompanhamento' && f.tipo !== 'administracao';
 
   return (
     <>
@@ -383,7 +388,7 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
           <span className="muted">{info.ajuda}</span>
         </div>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(260px, 340px)', gap: 16, alignItems: 'start' }}>
+      <div className="proposta-colunas">
         <form className="card form" onSubmit={salvar}>
           <ErroCampo erro={erro} />
 
@@ -466,7 +471,7 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
             </div>
           )}
 
-          <h2 style={{ fontSize: 16, margin: '20px 0 8px' }}>3. Condições do tipo</h2>
+          <h2 style={{ fontSize: 16, margin: '20px 0 8px' }}>3. Valor da proposta</h2>
           <div className="campos">
             {f.tipo === 'acompanhamento' && (
               <>
@@ -535,113 +540,9 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
                     <input id="p-valor" inputMode="decimal" value={f.valorInformado} onChange={(e) => set('valorInformado', e.target.value)} />
                   )}
                 </div>
-                <div className="campo" style={{ gridColumn: '1 / -1' }}>
-                  <span className="small muted">Forma de pagamento</span>
-                  <div className="segmentado" role="group" aria-label="Forma de pagamento" style={{ maxWidth: 480 }}>
-                    <button type="button" aria-pressed={f.formaPagamento === 'marcos'} className={f.formaPagamento === 'marcos' ? 'ativo' : ''} onClick={() => set('formaPagamento', 'marcos')}>Marcos de pagamento</button>
-                    <button type="button" aria-pressed={f.formaPagamento === 'medicao'} className={f.formaPagamento === 'medicao' ? 'ativo' : ''} onClick={() => set('formaPagamento', 'medicao')}>Medição</button>
-                  </div>
-                </div>
-                {f.formaPagamento === 'medicao' && (
-                  <div className="campo">
-                    <label htmlFor="p-nmed">Número de medições mensais</label>
-                    <input id="p-nmed" inputMode="numeric" value={f.numeroMedicoes} onChange={(e) => set('numeroMedicoes', e.target.value)} />
-                  </div>
-                )}
-              </>
-            )}
-
-            {f.tipo === 'preco_unitario' && (
-              <div className="campo">
-                <label htmlFor="p-nparc">Número de parcelas mensais</label>
-                <input id="p-nparc" inputMode="numeric" value={f.numeroParcelas} onChange={(e) => set('numeroParcelas', e.target.value)} />
-              </div>
-            )}
-
-            {f.tipo === 'servicos_tecnicos' && (
-              <>
-                <div className="campo" style={{ gridColumn: '1 / -1' }}>
-                  <span className="small muted">Forma de pagamento</span>
-                  <div className="segmentado" role="group" aria-label="Forma de pagamento dos serviços" style={{ maxWidth: 560 }}>
-                    <button type="button" aria-pressed={f.modoPagamento === 'entrada_saldo'} className={f.modoPagamento === 'entrada_saldo' ? 'ativo' : ''} onClick={() => set('modoPagamento', 'entrada_saldo')}>Entrada e saldo</button>
-                    <button type="button" aria-pressed={f.modoPagamento === 'intermediarios'} className={f.modoPagamento === 'intermediarios' ? 'ativo' : ''} onClick={() => set('modoPagamento', 'intermediarios')}>Com pagamentos intermediários</button>
-                    <button type="button" aria-pressed={f.modoPagamento === 'cronograma'} className={f.modoPagamento === 'cronograma' ? 'ativo' : ''} onClick={() => set('modoPagamento', 'cronograma')}>Conforme cronograma</button>
-                  </div>
-                </div>
-                {f.modoPagamento === 'intermediarios' && (
-                  <div className="campo">
-                    <label htmlFor="p-nint">Pagamentos intermediários previstos</label>
-                    <input id="p-nint" inputMode="numeric" value={f.numeroIntermediarios} onChange={(e) => set('numeroIntermediarios', e.target.value)} />
-                  </div>
-                )}
-              </>
-            )}
-            {(f.tipo === 'laudo' || (f.tipo === 'servicos_tecnicos' && f.modoPagamento !== 'cronograma')) && (
-              <>
-                <div className="campo">
-                  <label htmlFor="p-entrada">Entrada na aceitação (%)</label>
-                  <input id="p-entrada" inputMode="decimal" value={f.entradaPct} onChange={(e) => set('entradaPct', e.target.value)} />
-                </div>
-                <div className="campo">
-                  <label htmlFor="p-prazoent">{f.tipo === 'laudo' ? 'Prazo de entrega dos laudos (dias)' : 'Prazo de entrega dos trabalhos (dias)'}</label>
-                  <input id="p-prazoent" inputMode="numeric" value={f.prazoEntregaDias} onChange={(e) => set('prazoEntregaDias', e.target.value)} />
-                </div>
-                <p className="small muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
-                  {(() => {
-                    const ent = Math.min(100, Math.max(0, lerNumero(f.entradaPct) ?? 0));
-                    if (f.tipo === 'servicos_tecnicos' && f.modoPagamento === 'intermediarios') {
-                      return `Pagamento: ${ent.toLocaleString('pt-BR')}% na aceitação, o restante dividido em ${lerNumero(f.numeroIntermediarios) ?? 0} pagamentos intermediários iguais e o saldo na entrega dos trabalhos.`;
-                    }
-                    return `Pagamento: ${ent.toLocaleString('pt-BR')}% na aceitação e ${(100 - ent).toLocaleString('pt-BR')}% na entrega. Padrão: 50% + 50%.`;
-                  })()}
-                </p>
               </>
             )}
           </div>
-
-          {f.tipo === 'laudo' && (
-            <div className="card" style={{ marginTop: 16 }}>
-              <h3 style={{ fontSize: 14, margin: '0 0 4px' }}>Textos da proposta</h3>
-              <p className="small muted" style={{ margin: '0 0 10px' }}>Preencha o que deve aparecer na impressão. Campo vazio sai como linha em branco para escrever à mão.</p>
-              <div className="campos">
-                {CAMPOS_LAUDO.map((c) => (
-                  <div className="campo" key={c.id} style={c.largo ? { gridColumn: '1 / -1' } : undefined}>
-                    <label htmlFor={`cl-${c.id}`}>{c.rotulo}</label>
-                    <input id={`cl-${c.id}`} value={f.campos[c.id] ?? ''} placeholder={c.exemplo} onChange={(e) => set('campos', { ...f.campos, [c.id]: e.target.value })} />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {((f.tipo === 'preco_global' && f.formaPagamento === 'marcos') || (f.tipo === 'servicos_tecnicos' && f.modoPagamento === 'cronograma')) && (
-            <>
-              <h3 style={{ fontSize: 14, margin: '16px 0 6px' }}>{f.tipo === 'servicos_tecnicos' ? 'Cronograma de pagamento' : 'Marcos de pagamento'}</h3>
-              {f.marcos.map((m, i) => (
-                <div key={i} className="editor-linha" style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 110px 120px auto', gap: 8, alignItems: 'end', marginBottom: 8 }}>
-                  <div className="campo">
-                    <label htmlFor={`m-d-${i}`}>Marco</label>
-                    <input id={`m-d-${i}`} value={m.descricao} onChange={(e) => atualizarMarco(i, { descricao: e.target.value })} placeholder="Ex.: Fundação concluída" />
-                  </div>
-                  <div className="campo">
-                    <label htmlFor={`m-p-${i}`}>% do valor</label>
-                    <input id={`m-p-${i}`} inputMode="decimal" value={m.percentual} onChange={(e) => atualizarMarco(i, { percentual: e.target.value })} />
-                  </div>
-                  <div className="campo">
-                    <label htmlFor={`m-n-${i}`}>Dias após o início</label>
-                    <input id={`m-n-${i}`} inputMode="numeric" value={m.dias} onChange={(e) => atualizarMarco(i, { dias: e.target.value })} />
-                  </div>
-                  <button type="button" className="btn btn-link" onClick={() => set('marcos', f.marcos.filter((_, k) => k !== i))} disabled={f.marcos.length === 1}>Remover</button>
-                </div>
-              ))}
-              <div className="acoes" style={{ justifyContent: 'space-between' }}>
-                <button type="button" className="btn btn-secundario" onClick={() => set('marcos', [...f.marcos, { descricao: '', percentual: '', dias: '' }])}>Adicionar marco</button>
-                <span className="small" style={{ color: Math.abs(somaMarcos - 100) < 0.001 ? undefined : 'var(--erro, #b42318)' }}>
-                  Soma dos marcos: {somaMarcos.toLocaleString('pt-BR')}% (precisa ser 100%)
-                </span>
-              </div>
-            </>
-          )}
 
           {mostraItens && (
             <>
@@ -691,14 +592,105 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
             </>
           )}
 
-          <h2 style={{ fontSize: 16, margin: '20px 0 8px' }}>4. Condições gerais</h2>
-          <div className="campos">
+          <div className="campos" style={{ marginTop: 14 }}>
             <div className="campo">
               <label htmlFor="p-desc">Desconto sobre o preço proposto (%)</label>
               <input id="p-desc" inputMode="decimal" value={f.descontoPct} onChange={(e) => set('descontoPct', e.target.value)} placeholder="Ex.: 5" />
-              <span className="ajuda">Reduz o total e cada parcela na mesma proporção.</span>
+              <span className="ajuda">{porParcelas ? 'Reduz o total; as parcelas precisam fechar com o novo valor.' : 'Reduz o total e cada parcela na mesma proporção.'}</span>
+            </div>
+            <div className="campo" role="status">
+              <span className="small muted">Valor total da proposta</span>
+              <strong className="mono" style={{ fontSize: 22 }}>{formatarMoeda(totalCentavos / 100)}</strong>
             </div>
           </div>
+
+          {temPagamento && (
+            <>
+          <h2 style={{ fontSize: 16, margin: '20px 0 8px' }}>4. Forma de pagamento</h2>
+          <div className="campos">
+            {f.tipo === 'preco_global' && (
+              <>
+                <div className="campo" style={{ gridColumn: '1 / -1' }}>
+                  <div className="segmentado" role="group" aria-label="Forma de pagamento" style={{ maxWidth: 480 }}>
+                    <button type="button" aria-pressed={f.formaPagamento === 'marcos'} className={f.formaPagamento === 'marcos' ? 'ativo' : ''} onClick={() => set('formaPagamento', 'marcos')}>Marcos de pagamento</button>
+                    <button type="button" aria-pressed={f.formaPagamento === 'medicao'} className={f.formaPagamento === 'medicao' ? 'ativo' : ''} onClick={() => set('formaPagamento', 'medicao')}>Medição</button>
+                  </div>
+                </div>
+                {f.formaPagamento === 'medicao' && (
+                  <div className="campo">
+                    <label htmlFor="p-nmed">Número de medições mensais</label>
+                    <input id="p-nmed" inputMode="numeric" value={f.numeroMedicoes} onChange={(e) => set('numeroMedicoes', e.target.value)} />
+                  </div>
+                )}
+              </>
+            )}
+
+            {f.tipo === 'preco_unitario' && (
+              <div className="campo">
+                <label htmlFor="p-nparc">Número de parcelas mensais</label>
+                <input id="p-nparc" inputMode="numeric" value={f.numeroParcelas} onChange={(e) => set('numeroParcelas', e.target.value)} />
+              </div>
+            )}
+
+            {f.tipo === 'servicos_tecnicos' && (
+              <>
+                <div className="campo" style={{ gridColumn: '1 / -1' }}>
+                  <div className="segmentado" role="group" aria-label="Forma de pagamento dos serviços" style={{ maxWidth: 560 }}>
+                    <button type="button" aria-pressed={f.modoPagamento === 'entrada_saldo'} className={f.modoPagamento === 'entrada_saldo' ? 'ativo' : ''} onClick={() => set('modoPagamento', 'entrada_saldo')}>Entrada e saldo</button>
+                    <button type="button" aria-pressed={f.modoPagamento === 'intermediarios'} className={f.modoPagamento === 'intermediarios' ? 'ativo' : ''} onClick={() => set('modoPagamento', 'intermediarios')}>Com pagamentos intermediários</button>
+                    <button type="button" aria-pressed={f.modoPagamento === 'cronograma'} className={f.modoPagamento === 'cronograma' ? 'ativo' : ''} onClick={() => set('modoPagamento', 'cronograma')}>Conforme cronograma</button>
+                  </div>
+                </div>
+                {f.modoPagamento === 'intermediarios' && (
+                  <div className="campo">
+                    <label htmlFor="p-nint">Pagamentos intermediários previstos</label>
+                    <input id="p-nint" inputMode="numeric" value={f.numeroIntermediarios} onChange={(e) => set('numeroIntermediarios', e.target.value)} />
+                  </div>
+                )}
+              </>
+            )}
+            {(f.tipo === 'laudo' || (f.tipo === 'servicos_tecnicos' && f.modoPagamento !== 'cronograma')) && (
+              <>
+                <div className="campo">
+                  <label htmlFor="p-entrada">Entrada na aceitação (%)</label>
+                  <input id="p-entrada" inputMode="decimal" value={f.entradaPct} onChange={(e) => set('entradaPct', e.target.value)} />
+                </div>
+                <div className="campo">
+                  <label htmlFor="p-prazoent">{f.tipo === 'laudo' ? 'Prazo de entrega dos laudos (dias)' : 'Prazo de entrega dos trabalhos (dias)'}</label>
+                  <input id="p-prazoent" inputMode="numeric" value={f.prazoEntregaDias} onChange={(e) => set('prazoEntregaDias', e.target.value)} />
+                </div>
+                <p className="small muted" style={{ gridColumn: '1 / -1', margin: 0 }}>
+                  {(() => {
+                    const ent = Math.min(100, Math.max(0, lerNumero(f.entradaPct) ?? 0));
+                    if (f.tipo === 'servicos_tecnicos' && f.modoPagamento === 'intermediarios') {
+                      return `Pagamento: ${ent.toLocaleString('pt-BR')}% na aceitação, o restante dividido em ${lerNumero(f.numeroIntermediarios) ?? 0} pagamentos intermediários iguais e o saldo na entrega dos trabalhos.`;
+                    }
+                    return `Pagamento: ${ent.toLocaleString('pt-BR')}% na aceitação e ${(100 - ent).toLocaleString('pt-BR')}% na entrega. Padrão: 50% + 50%.`;
+                  })()}
+                </p>
+              </>
+            )}
+          </div>
+          {porParcelas && <ParcelasProposta parcelas={f.marcos} totalCentavos={totalCentavos} dataBase={f.dataInicio} aoMudar={(marcos) => set('marcos', marcos)} />}
+            </>
+          )}
+
+          <h2 style={{ fontSize: 16, margin: '20px 0 8px' }}>{temPagamento ? 5 : 4}. Condições gerais</h2>
+          {f.tipo === 'laudo' && (
+            <div className="card" style={{ marginTop: 16 }}>
+              <h3 style={{ fontSize: 14, margin: '0 0 4px' }}>Textos da proposta</h3>
+              <p className="small muted" style={{ margin: '0 0 10px' }}>Preencha o que deve aparecer na impressão. Campo vazio sai como linha em branco para escrever à mão.</p>
+              <div className="campos">
+                {CAMPOS_LAUDO.map((c) => (
+                  <div className="campo" key={c.id} style={c.largo ? { gridColumn: '1 / -1' } : undefined}>
+                    <label htmlFor={`cl-${c.id}`}>{c.rotulo}</label>
+                    <input id={`cl-${c.id}`} value={f.campos[c.id] ?? ''} placeholder={c.exemplo} onChange={(e) => set('campos', { ...f.campos, [c.id]: e.target.value })} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="campo" style={{ marginTop: 8 }}>
             <label htmlFor="p-obs">Observações</label>
             <textarea id="p-obs" rows={3} value={f.observacoes} onChange={(e) => set('observacoes', e.target.value)} placeholder="Observações para o cliente: premissas, condições especiais, o que não está incluído." />
@@ -714,7 +706,7 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
           </div>
         </form>
 
-        <aside className="card" style={{ position: 'sticky', top: 16 }}>
+        <aside className="card">
           <h2 style={{ fontSize: 16, margin: '0 0 8px' }}>Prévia do cálculo</h2>
           {erroPrevia && <div className="alerta alerta-aviso" style={{ marginBottom: 8 }}>{erroPrevia}</div>}
           {previa ? (
@@ -722,7 +714,8 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
               <div className="small muted">Valor total da proposta</div>
               <div style={{ fontSize: 24, fontWeight: 600, marginBottom: 12 }}>{formatarMoeda(previa.valorTotal)}</div>
               {previa.parcelas.length > 0 && (
-                <table className="tabela">
+                <div className="tabela-caixa">
+                <table className="tabela tabela-compacta small">
                   <thead>
                     <tr>
                       <th>Parcela</th>
@@ -740,6 +733,7 @@ function PropostaForm({ editando }: { editando?: Detalhe }) {
                     ))}
                   </tbody>
                 </table>
+                </div>
               )}
               <p className="small muted" style={{ marginTop: 10 }}>
                 Ao ser aceita pelo cliente, a proposta gera o contrato e estes lançamentos em contas a receber.

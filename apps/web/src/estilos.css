@@ -1189,3 +1189,11 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
 .medir-linhas input:disabled { background: var(--surface-sunken); color: var(--ink-muted); }
 .medir-linhas td:first-child { min-width: 130px; }
 .medir-todos input { width: 90px; text-align: right; }
+
+/* Proposta: formulário e prévia lado a lado só quando cabem; em tela menor a prévia desce. */
+.proposta-colunas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 16px; align-items: start; }
+.proposta-colunas > aside { position: sticky; top: 16px; }
+@media (max-width: 1100px) {
+  .proposta-colunas { grid-template-columns: minmax(0, 1fr); }
+  .proposta-colunas > aside { position: static; }
+}
