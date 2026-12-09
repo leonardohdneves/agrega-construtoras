@@ -108,14 +108,27 @@ test('o financeiro vê a fila de medições aprovadas (sem abrir contratos) e ac
   const fila = async () => (await ctx.pedir('financeiro', 'GET', '/api/fin/medicoes-aprovadas')).corpo.medicoes.find((x: { id: string }) => x.id === m.id);
   // Aguardando o gestor aprovar a medição: ainda não é do financeiro.
   assert.equal(await fila(), undefined);
+  const contador = async () => (await ctx.pedir('financeiro', 'GET', '/api/fin/resumo')).corpo.medicoesAprovadas as number;
+  const antes = await contador();
   await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${m.id}/aprovar`);
   const a = await fila();
   assert.deepEqual([a.etapa, a.valor, a.autorizacao], ['pedir_autorizacao', 300, null]);
   assert.equal('retencoes' in a, false);
-  const ap = (await ctx.pedir('dono', 'POST', '/api/sup/autorizacoes', { corpo: { medicaoId: m.id, vencimento: '2027-01-10' } })).corpo.autorizacao;
+  // O painel do financeiro conta a mesma fila.
+  assert.equal(await contador(), antes + 1);
+  // Quem pede a autorização é o financeiro; o gestor decide (alçada da empresa).
+  const pedido = await ctx.pedir('financeiro', 'POST', `/api/fin/medicoes-aprovadas/${m.id}/pedir-autorizacao`, { corpo: { vencimento: '2027-01-10' } });
+  assert.equal(pedido.status, 201);
+  assert.equal(pedido.corpo.autorizacao.status, 'aguardando_aprovacao');
+  const ap = pedido.corpo.autorizacao;
   assert.equal((await fila()).etapa, 'aguardando_gestor');
+  // Pedir de novo não duplica.
+  assert.equal((await ctx.pedir('financeiro', 'POST', `/api/fin/medicoes-aprovadas/${m.id}/pedir-autorizacao`, { corpo: {} })).status, 409);
+  // O financeiro não aprova a própria autorização.
+  assert.equal((await ctx.pedir('financeiro', 'POST', `/api/sup/autorizacoes/${ap.id}/aprovar`)).status, 403);
   await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${ap.id}/aprovar`);
   assert.equal((await fila()).etapa, 'aguardando_nota');
+  assert.equal(await contador(), antes + 1);
   // A fila é só desta tela: o financeiro continua sem abrir as medições e os contratos de Suprimentos.
   assert.equal((await ctx.pedir('financeiro', 'GET', '/api/sup/medicoes')).status, 403);
   assert.equal((await ctx.pedir('financeiro', 'GET', '/api/sup/contratos')).status, 403);

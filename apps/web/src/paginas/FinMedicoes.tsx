@@ -32,9 +32,27 @@ export function FinMedicoes() {
   const [lista, setLista] = useState<Linha[] | null>(null);
   const [erro, setErro] = useState('');
   const [etapa, setEtapa] = useState<Etapa | ''>('');
+  const [pedindo, setPedindo] = useState<string | null>(null);
+  const [aviso, setAviso] = useState('');
+  const carregar = () => api<{ medicoes: Linha[] }>('/fin/medicoes-aprovadas').then((r) => setLista(r.medicoes)).catch((e) => setErro((e as Error).message));
   useEffect(() => {
-    api<{ medicoes: Linha[] }>('/fin/medicoes-aprovadas').then((r) => setLista(r.medicoes)).catch((e) => setErro((e as Error).message));
+    void carregar();
   }, []);
+  // O financeiro pede a autorização; a alçada da empresa decide se ela já nasce aprovada ou vai ao gestor.
+  async function pedir(m: Linha) {
+    setErro('');
+    setAviso('');
+    setPedindo(m.id);
+    try {
+      const r = await api<{ autorizacao: { numero: number; status: string } }>(`/fin/medicoes-aprovadas/${m.id}/pedir-autorizacao`, { corpo: {} });
+      setAviso(r.autorizacao.status === 'aprovada' ? `AP nº ${numeroDoc(r.autorizacao.numero)} aprovada pela alçada: lance a nota.` : `AP nº ${numeroDoc(r.autorizacao.numero)} enviada ao gestor para aprovar.`);
+      await carregar();
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setPedindo(null);
+    }
+  }
   const visiveis = (lista ?? []).filter((m) => !etapa || m.etapa === etapa);
   const conta = (e: Etapa | '') => (lista ?? []).filter((m) => !e || m.etapa === e).length;
 
@@ -43,10 +61,11 @@ export function FinMedicoes() {
       <div className="cabecalho">
         <div className="titulo">
           <h1>Medições aprovadas</h1>
-          <span className="muted">Serviços aprovados pelo gestor que esperam o pedido de autorização e o lançamento da nota.</span>
+          <span className="muted">Serviços aprovados pelo gestor. O financeiro pede a autorização de pagamento; o gestor aprova conforme a alçada; depois sai a nota.</span>
         </div>
       </div>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
+      {aviso && <div className="alerta" role="status">{aviso}</div>}
       <div className="abas" role="tablist">
         {ETAPAS.map((e) => (
           <button key={e.id} type="button" role="tab" aria-selected={etapa === e.id} className={etapa === e.id ? 'ativa' : ''} onClick={() => setEtapa(e.id)}>
@@ -76,7 +95,9 @@ export function FinMedicoes() {
                   <td className="mono" style={{ textAlign: 'right' }}>{formatarMoeda(m.valor)}</td>
                   <td><span className={`selo ${SELO[m.etapa].classe}`}>{SELO[m.etapa].texto}</span></td>
                   <td className="small">
-                    {m.etapa === 'pedir_autorizacao' && (gestao ? <Link to={`/sup/medicoes/${m.id}`}>Pedir autorização de pagamento</Link> : 'O gestor pede a autorização de pagamento.')}
+                    {m.etapa === 'pedir_autorizacao' && (
+                      <button type="button" className="btn btn-secundario" disabled={pedindo === m.id} onClick={() => void pedir(m)}>{pedindo === m.id ? 'Pedindo…' : 'Pedir autorização de pagamento'}</button>
+                    )}
                     {m.etapa === 'aguardando_gestor' && m.autorizacao && (gestao ? <Link to={`/sup/autorizacoes/${m.autorizacao.id}`}>AP nº {numeroDoc(m.autorizacao.numero)}: aprovar</Link> : `AP nº ${numeroDoc(m.autorizacao.numero)} espera a aprovação do gestor.`)}
                     {m.etapa === 'aguardando_nota' && m.autorizacao && (
                       <>

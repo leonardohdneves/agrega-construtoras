@@ -49,7 +49,7 @@ type ConsumoAlto = { veiculoId: string; codigo: string; piora: number; ultimo: {
 type ResumoFrota = { alertas: Alerta[]; consumoAlto: ConsumoAlto[]; manutencao: ItemManutencao[]; osAbertas: number; frota: { disponivel: number; manutencao: number; parado: number; inativo: number } };
 type Bloco = { quantidade: number; valor: number };
 type LadoFin = { vencidas: Bloco; hoje: Bloco; semana: Bloco; aberto: number; realizadoMes: number };
-type ResumoFin = { financeiroVisivel?: boolean; saldoTotal: number | null; contas: ContaFinanceira[]; pagar: LadoFin | null; receber: LadoFin | null; configurado: { planoContas: boolean; contas: boolean }; notasParaConferir: number; extratoPendente: number; estoqueBaixo?: number; qualidade?: { cpsAtrasados: number; calibracoesVencidas: number; abaixoFck: number } };
+type ResumoFin = { financeiroVisivel?: boolean; saldoTotal: number | null; contas: ContaFinanceira[]; pagar: LadoFin | null; receber: LadoFin | null; configurado: { planoContas: boolean; contas: boolean }; notasParaConferir: number; medicoesAprovadas?: number; extratoPendente: number; estoqueBaixo?: number; qualidade?: { cpsAtrasados: number; calibracoesVencidas: number; abaixoFck: number } };
 type ResumoFinVisivel = ResumoFin & { saldoTotal: number; pagar: LadoFin; receber: LadoFin };
 type CustoManut = { veiculoId: string; codigo: string; ordens: number; total: number; pecas: number };
 type Dados = { frota: ResumoFrota | null; fin: ResumoFin | null; consumo: ConsumoVeiculo[]; manut: CustoManut[]; erro: string; carregado?: boolean };
@@ -147,6 +147,7 @@ function AbaGeral({ d }: { d: Dados }) {
   const atencao: { chave: string; para: string; titulo: string; sub?: string; valor: string; tom: 'perigo' | 'aviso' }[] = [];
   if (fin) {
     if (fc?.notasParaConferir) atencao.push({ chave: 'notas', para: '/fin/notas?situacao=rascunho', titulo: plural(fin.notasParaConferir, 'nota fiscal para conferir', 'notas fiscais para conferir'), valor: 'Conferir', tom: 'aviso' });
+    if (fc?.medicoesAprovadas) atencao.push({ chave: 'medicoes', para: '/fin/medicoes-aprovadas', titulo: plural(fin.medicoesAprovadas ?? 0, 'medição aprovada para pagar', 'medições aprovadas para pagar'), valor: 'Ver fila', tom: 'aviso' });
     if (fc?.pagar.vencidas.quantidade) atencao.push({ chave: 'pv', para: '/fin/pagar-receber?tipo=despesa&situacao=vencidas', titulo: plural(fc.pagar.vencidas.quantidade, 'conta a pagar vencida', 'contas a pagar vencidas'), valor: formatarMoeda(fc.pagar.vencidas.valor), tom: 'perigo' });
     if (fc?.pagar.hoje.quantidade) atencao.push({ chave: 'ph', para: '/fin/pagar-receber?tipo=despesa&situacao=hoje', titulo: plural(fc.pagar.hoje.quantidade, 'conta a pagar hoje', 'contas a pagar hoje'), valor: formatarMoeda(fc.pagar.hoje.valor), tom: 'aviso' });
     if (fin.qualidade?.abaixoFck) atencao.push({ chave: 'fck', para: '/qual/amostras', titulo: plural(fin.qualidade.abaixoFck, 'resultado abaixo do fck (60 dias)', 'resultados abaixo do fck (60 dias)'), valor: 'Analisar', tom: 'perigo' });
@@ -444,6 +445,11 @@ function AbaFinanceiro({ d }: { d: Dados }) {
       {fin.notasParaConferir > 0 && (
         <Link to="/fin/notas?situacao=rascunho" className="alerta alerta-aviso" style={{ textDecoration: 'none' }}>
           {fin.notasParaConferir === 1 ? '1 nota fiscal esperando conferência ›' : `${fin.notasParaConferir} notas fiscais esperando conferência ›`}
+        </Link>
+      )}
+      {!!fin.medicoesAprovadas && (
+        <Link to="/fin/medicoes-aprovadas" className="alerta alerta-aviso" style={{ textDecoration: 'none' }}>
+          {fin.medicoesAprovadas === 1 ? '1 medição de serviço aprovada esperando autorização ou nota ›' : `${fin.medicoesAprovadas} medições de serviço aprovadas esperando autorização ou nota ›`}
         </Link>
       )}
       <div className="kpis">
