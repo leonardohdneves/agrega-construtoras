@@ -1250,6 +1250,17 @@ export function rotasFinanceiro(banco: Banco) {
       const notasParaConferir = (
         await banco.query("SELECT count(*)::int AS n FROM notas_fiscais WHERE empresa_id = $1 AND excluido_em IS NULL AND status IN ('rascunho', 'aguardando_conferencia')", [empresaId])
       ).rows[0].n;
+      // Medições de serviço aprovadas que ainda esperam autorização de pagamento ou o lançamento da nota (fila do financeiro).
+      const medicoesAprovadas = (
+        await banco.query(
+          `SELECT count(*)::int AS n
+             FROM medicoes m
+             LEFT JOIN LATERAL (SELECT x.id FROM autorizacoes_pagamento x WHERE x.medicao_id = m.id AND x.status IN ('aguardando_aprovacao', 'aprovada') ORDER BY x.numero DESC LIMIT 1) a ON true
+            WHERE m.empresa_id = $1 AND m.status = 'aprovada' AND m.nota_id IS NULL
+              AND NOT EXISTS (SELECT 1 FROM notas_fiscais n WHERE n.autorizacao_id = a.id AND n.status = 'confirmada' AND n.excluido_em IS NULL)`,
+          [empresaId],
+        )
+      ).rows[0].n;
       // Insumos abaixo do estoque mínimo (saldo teórico de hoje).
       const estoqueBaixo = (
         await banco.query(
@@ -1284,6 +1295,7 @@ export function rotasFinanceiro(banco: Banco) {
         receber: ve ? bloco('receita') : null,
         configurado: { planoContas: temPlano, contas: contas.length > 0 },
         notasParaConferir,
+        medicoesAprovadas,
         extratoPendente,
       };
     });
