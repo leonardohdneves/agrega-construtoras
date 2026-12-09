@@ -133,6 +133,8 @@ const esquemaContratoDaNota = z.object({
   contratoId: z.string().uuid().nullable(),
   pagamento: z.enum(['nota', 'autorizacao']).optional(),
   autorizacaoId: z.string().uuid().nullable().optional(),
+  // Serviço: a medição aprovada que esta nota recebe. A autorização de pagamento nasce (ou é reaproveitada) pela alçada da empresa.
+  medicaoId: z.string().uuid().nullable().optional(),
   itens: z.array(z.object({ contratoItemId: z.string().uuid(), quantidade: z.number().min(0, 'Quantidade inválida.') })).max(200).optional().default([]),
 });
 
@@ -1585,7 +1587,24 @@ export function rotasNotas(banco: Banco) {
             [k.id, n.id],
           )
         ).rows.map((a) => ({ id: a.id as string, numero: a.numero as number, valor: Number(a.bruto_centavos) / 100, vencimento: a.vencimento }));
+        // Medições aprovadas ainda sem nota: o financeiro escolhe qual esta nota recebe (a autorização acompanha a escolha).
+        const medicoes = (
+          await banco.query(
+            `SELECT m.id, m.numero, m.sequencia, m.periodo_inicio, m.periodo_fim, m.valor_centavos, a.id AS ap_id, a.numero AS ap_numero, a.status AS ap_status, a.liquido_centavos
+               FROM medicoes m
+               LEFT JOIN LATERAL (SELECT x.* FROM autorizacoes_pagamento x WHERE x.medicao_id = m.id AND x.status IN ('aguardando_aprovacao', 'aprovada') ORDER BY x.numero DESC LIMIT 1) a ON true
+              WHERE m.contrato_id = $1 AND m.status = 'aprovada' AND m.nota_id IS NULL
+                AND NOT EXISTS (SELECT 1 FROM notas_fiscais x WHERE x.autorizacao_id = a.id AND x.id <> $2 AND x.status = 'confirmada' AND x.excluido_em IS NULL)
+              ORDER BY m.numero`,
+            [k.id, n.id],
+          )
+        ).rows.map((m) => ({
+          id: m.id as string, numero: m.numero as number, sequencia: (m.sequencia ?? null) as number | null, periodoInicio: m.periodo_inicio as string, periodoFim: m.periodo_fim as string,
+          valor: Number(m.valor_centavos) / 100,
+          autorizacao: m.ap_id ? { id: m.ap_id as string, numero: m.ap_numero as number, status: m.ap_status as 'aguardando_aprovacao' | 'aprovada', liquido: Number(m.liquido_centavos) / 100 } : null,
+        }));
         contratos.push({
+          medicoes,
           id: k.id as string, numero: k.numero as number, objeto: k.objeto as string, pagamentoSugerido: pagamentoSugerido(k.escopo),
           itens: itens.map((i) => ({ ...i, sugestao: sugestoes.filter((x) => x.pedidoItemId === i.id).reduce((t, x) => t + x.quantidade, 0) })),
           autorizacoes,
@@ -1597,6 +1616,19 @@ export function rotasNotas(banco: Banco) {
     app.put<{ Params: { id: string } }>('/notas/:id/contrato', { schema: { body: esquemaContratoDaNota } }, async (req) => {
       const d = esquemaContratoDaNota.parse(req.body);
       const empresaId = empresaDo(req);
+      // Serviço com medição escolhida: usa a autorização ativa dela ou pede uma agora, pela alçada da empresa.
+      let autorizacaoId = d.autorizacaoId ?? null;
+      if (d.contratoId && d.medicaoId && !autorizacaoId && d.pagamento !== 'nota') {
+        const nota = (await banco.query('SELECT status FROM notas_fiscais WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL', [req.params.id, empresaId])).rows[0];
+        if (!nota) throw naoEncontrado('Nota');
+        if (!['rascunho', 'aguardando_conferencia'].includes(nota.status)) throw new ErroHttp(409, 'Só nota em rascunho pode mudar de contrato.');
+        const m = (await banco.query('SELECT id, status, nota_id FROM medicoes WHERE id = $1 AND empresa_id = $2 AND contrato_id = $3', [d.medicaoId, empresaId, d.contratoId])).rows[0];
+        if (!m) throw new ErroHttp(400, 'Medição não pertence a este contrato.');
+        const ativa = (await banco.query("SELECT id FROM autorizacoes_pagamento WHERE medicao_id = $1 AND status IN ('aguardando_aprovacao', 'aprovada') ORDER BY numero DESC LIMIT 1", [m.id])).rows[0];
+        autorizacaoId = ativa
+          ? (ativa.id as string)
+          : (await criarAutorizacaoPagamento(banco, empresaId, req.usuario!, corpoPostAutorizacoes.parse({ tipo: 'medicao', medicaoId: m.id }))).id;
+      }
       await emTransacao(banco, async (c) => {
         const n = await exigirRascunho(c, empresaId, req.params.id);
         let k: { id: string; escopo: string | null } | null = null;
@@ -1610,10 +1642,10 @@ export function rotasNotas(banco: Banco) {
           if (d.itens.some((i) => !ids.has(i.contratoItemId))) throw new ErroHttp(400, 'Item não pertence ao contrato.');
         }
         const pagamento = k ? d.pagamento ?? pagamentoSugerido(k.escopo) : null;
-        if (pagamento === 'autorizacao' && d.autorizacaoId && !(await c.query('SELECT 1 FROM autorizacoes_pagamento WHERE id = $1 AND contrato_id = $2', [d.autorizacaoId, k!.id])).rowCount)
+        if (pagamento === 'autorizacao' && autorizacaoId && !(await c.query('SELECT 1 FROM autorizacoes_pagamento WHERE id = $1 AND contrato_id = $2', [autorizacaoId, k!.id])).rowCount)
           throw new ErroHttp(400, 'Autorização de outro contrato.');
         await c.query('UPDATE notas_fiscais SET contrato_id = $2, contrato_pagamento = $3, autorizacao_id = $4, contrato_itens = $5, atualizado_em = now() WHERE id = $1', [
-          n.id, k?.id ?? null, pagamento, pagamento === 'autorizacao' ? d.autorizacaoId ?? null : null, pagamento === 'nota' ? JSON.stringify(d.itens.filter((i) => i.quantidade > 0)) : null,
+          n.id, k?.id ?? null, pagamento, pagamento === 'autorizacao' ? autorizacaoId : null, pagamento === 'nota' ? JSON.stringify(d.itens.filter((i) => i.quantidade > 0)) : null,
         ]);
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'alterar', entidade: 'notas_fiscais', entidadeId: n.id, depois: { contratoId: k?.id ?? null, pagamento } });
       });
@@ -1659,7 +1691,8 @@ export function rotasNotas(banco: Banco) {
               [n.autorizacao_id, empresaId, n.id],
             )
           ).rows[0];
-          if (!a || a.status !== 'aprovada' || !a.lancamento_id) throw new ErroHttp(409, 'Escolha uma autorização de pagamento aprovada para anexar esta nota.');
+          if (a && a.status === 'aguardando_aprovacao') throw new ErroHttp(409, `A autorização ${a.numero} espera a aprovação do gestor. Confirme a nota depois que ela for aprovada.`);
+          if (!a || a.status !== 'aprovada' || !a.lancamento_id) throw new ErroHttp(409, 'Escolha uma medição aprovada, com autorização de pagamento aprovada, para anexar esta nota.');
           if (a.usada) throw new ErroHttp(409, `A autorização ${a.numero} já tem outra nota anexada.`);
           if (d.baixa) throw new ErroHttp(400, 'O pagamento é o da autorização: dê a baixa em Contas a pagar.');
           await c.query(

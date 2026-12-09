@@ -507,6 +507,8 @@ function FormAutorizacao({ m, aoCriar, aoFechar }: { m: Medicao; aoCriar: (id: s
 
 // ---------- Detalhe: boletim de medição ----------
 export function MedicaoDetalhe() {
+  const { usuario } = useSessao();
+  const liberaSemAfericao = usuario?.perfil === 'dono' || usuario?.perfil === 'gestor' || usuario?.perfilSecundario === 'gestor';
   const { id } = useParams();
   const navegar = useNavigate();
   const [m, setM] = useState<Medicao | null>(null);
@@ -693,7 +695,19 @@ export function MedicaoDetalhe() {
                   <button className="btn btn-secundario" type="button" onClick={() => setModo('reprovar')}>Reprovar</button>
                 </>
               )}
-              {m.status === 'aprovada' && !m.autorizacao && !m.notaId && <button className="btn btn-primario" type="button" onClick={() => setModo('autorizar')}>Receber com Nota Fiscal</button>}
+              {m.status === 'aprovada' && !m.autorizacao && !m.notaId && (
+                <>
+                  {/* Como nos insumos: a nota é lançada pelo financeiro, que escolhe a medição; a autorização nasce pela alçada. */}
+                  {liberaSemAfericao ? (
+                    <>
+                      <Link className="btn btn-primario" to="/fin/notas/nova">Receber com Nota Fiscal</Link>
+                      <button className="btn btn-secundario" type="button" onClick={() => setModo('autorizar')}>Só pedir a autorização</button>
+                    </>
+                  ) : (
+                    <button className="btn btn-primario" type="button" onClick={() => setModo('autorizar')}>Receber com Nota Fiscal</button>
+                  )}
+                </>
+              )}
               {m.status !== 'cancelada' && !m.autorizacao && !m.notaId && <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar('cancelar', 'Medição cancelada.')}>Cancelar medição</button>}
             </div>
           )}

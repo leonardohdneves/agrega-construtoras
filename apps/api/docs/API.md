@@ -415,7 +415,7 @@ Total: 480 rotas, 12 públicas, 4 do legado da concreteira.
 | `GET /api/fin/notas/itens/{id}/candidatos` |  | Dono, Gestor, Financeiro |  |  |
 | `PUT /api/fin/notas/itens/{id}/vinculos` |  | Dono, Gestor, Financeiro |  | `abastecimentoIds`, `osItemIds` |
 | `GET /api/fin/notas/{id}/contratos` |  | Dono, Gestor, Financeiro |  |  |
-| `PUT /api/fin/notas/{id}/contrato` |  | Dono, Gestor, Financeiro |  | `contratoId`*, `pagamento`, `autorizacaoId`, `itens` |
+| `PUT /api/fin/notas/{id}/contrato` |  | Dono, Gestor, Financeiro |  | `contratoId`*, `pagamento`, `autorizacaoId`, `medicaoId`, `itens` |
 | `POST /api/fin/notas/{id}/confirmar` |  | Dono, Gestor, Financeiro |  | `confirmarFaturamento`, `faturamentoJustificativa`, `vencimento`, `baixa`, `aprender`, `confirmarSemContrato` |
 | `POST /api/fin/notas/{id}/reabrir` |  | Dono, Gestor, Financeiro |  |  |
 | `POST /api/fin/notas/{id}/cancelar` | Cancelamento: a nota foi cancelada pelo emitente. Fica no histórico, sem valor. | Dono, Gestor, Financeiro |  |  |

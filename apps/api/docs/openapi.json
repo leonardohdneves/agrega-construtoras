@@ -7162,7 +7162,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:717"
+        "x-fonte": "src/rotas/notas.ts:719"
       }
     },
     "/api/fin/medicoes-aprovadas/{id}/pedir-autorizacao": {
@@ -7228,7 +7228,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:743"
+        "x-fonte": "src/rotas/notas.ts:745"
       }
     },
     "/api/fin/notas": {
@@ -7266,7 +7266,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:751"
+        "x-fonte": "src/rotas/notas.ts:753"
       },
       "post": {
         "requestBody": {
@@ -7589,7 +7589,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1134"
+        "x-fonte": "src/rotas/notas.ts:1136"
       }
     },
     "/api/fin/notas/{id}": {
@@ -7637,7 +7637,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:797"
+        "x-fonte": "src/rotas/notas.ts:799"
       },
       "patch": {
         "requestBody": {
@@ -7857,7 +7857,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1184"
+        "x-fonte": "src/rotas/notas.ts:1186"
       },
       "delete": {
         "parameters": [
@@ -7904,7 +7904,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1802"
+        "x-fonte": "src/rotas/notas.ts:1835"
       }
     },
     "/api/fin/notas/{id}/pedido": {
@@ -8026,7 +8026,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:802"
+        "x-fonte": "src/rotas/notas.ts:804"
       }
     },
     "/api/fin/notas/{id}/pedidos-candidatos": {
@@ -8075,7 +8075,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:810"
+        "x-fonte": "src/rotas/notas.ts:812"
       }
     },
     "/api/fin/notas/{id}/xml": {
@@ -8123,7 +8123,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:884"
+        "x-fonte": "src/rotas/notas.ts:886"
       }
     },
     "/api/fin/notas/xml": {
@@ -8182,7 +8182,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:894"
+        "x-fonte": "src/rotas/notas.ts:896"
       }
     },
     "/api/fin/notas/{id}/arquivo": {
@@ -8230,7 +8230,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:974"
+        "x-fonte": "src/rotas/notas.ts:976"
       }
     },
     "/api/fin/notas/leitura": {
@@ -8268,7 +8268,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:986"
+        "x-fonte": "src/rotas/notas.ts:988"
       }
     },
     "/api/fin/notas/pdf": {
@@ -8350,7 +8350,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:996"
+        "x-fonte": "src/rotas/notas.ts:998"
       }
     },
     "/api/fin/notas/{id}/reler": {
@@ -8398,7 +8398,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1080"
+        "x-fonte": "src/rotas/notas.ts:1082"
       }
     },
     "/api/fin/notas/chave": {
@@ -8455,7 +8455,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1114"
+        "x-fonte": "src/rotas/notas.ts:1116"
       }
     },
     "/api/fin/notas/{id}/itens": {
@@ -8602,7 +8602,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1234"
+        "x-fonte": "src/rotas/notas.ts:1236"
       }
     },
     "/api/fin/notas/itens/{id}/dividir": {
@@ -8671,7 +8671,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1258"
+        "x-fonte": "src/rotas/notas.ts:1260"
       }
     },
     "/api/fin/notas/itens/{id}": {
@@ -8965,7 +8965,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1295"
+        "x-fonte": "src/rotas/notas.ts:1297"
       },
       "delete": {
         "parameters": [
@@ -9011,7 +9011,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1426"
+        "x-fonte": "src/rotas/notas.ts:1428"
       }
     },
     "/api/fin/notas/{id}/apropriar": {
@@ -9171,7 +9171,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1389"
+        "x-fonte": "src/rotas/notas.ts:1391"
       }
     },
     "/api/fin/notas/itens/{id}/candidatos": {
@@ -9219,7 +9219,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1442"
+        "x-fonte": "src/rotas/notas.ts:1444"
       }
     },
     "/api/fin/notas/itens/{id}/vinculos": {
@@ -9298,7 +9298,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1512"
+        "x-fonte": "src/rotas/notas.ts:1514"
       }
     },
     "/api/fin/notas/{id}/contratos": {
@@ -9346,7 +9346,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1561"
+        "x-fonte": "src/rotas/notas.ts:1563"
       }
     },
     "/api/fin/notas/{id}/contrato": {
@@ -9371,6 +9371,11 @@
                     ]
                   },
                   "autorizacaoId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
+                  },
+                  "medicaoId": {
                     "type": "string",
                     "format": "uuid",
                     "nullable": true
@@ -9450,7 +9455,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1597"
+        "x-fonte": "src/rotas/notas.ts:1616"
       }
     },
     "/api/fin/notas/{id}/confirmar": {
@@ -9583,7 +9588,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1624"
+        "x-fonte": "src/rotas/notas.ts:1656"
       }
     },
     "/api/fin/notas/{id}/reabrir": {
@@ -9631,7 +9636,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1773"
+        "x-fonte": "src/rotas/notas.ts:1806"
       }
     },
     "/api/fin/notas/{id}/cancelar": {
@@ -9680,7 +9685,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1786"
+        "x-fonte": "src/rotas/notas.ts:1819"
       }
     },
     "/api/fin/regras-apropriacao": {
@@ -9718,7 +9723,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1819"
+        "x-fonte": "src/rotas/notas.ts:1852"
       },
       "post": {
         "requestBody": {
@@ -9843,7 +9848,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1857"
+        "x-fonte": "src/rotas/notas.ts:1890"
       }
     },
     "/api/fin/regras-apropriacao/{id}": {
@@ -9910,7 +9915,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1877"
+        "x-fonte": "src/rotas/notas.ts:1910"
       }
     },
     "/api/fin/conciliacao/resumo": {
