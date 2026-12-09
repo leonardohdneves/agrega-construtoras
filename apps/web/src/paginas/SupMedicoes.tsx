@@ -693,7 +693,7 @@ export function MedicaoDetalhe() {
                   <button className="btn btn-secundario" type="button" onClick={() => setModo('reprovar')}>Reprovar</button>
                 </>
               )}
-              {m.status === 'aprovada' && !m.autorizacao && !m.notaId && <button className="btn btn-primario" type="button" onClick={() => setModo('autorizar')}>Pedir autorização de pagamento</button>}
+              {m.status === 'aprovada' && !m.autorizacao && !m.notaId && <button className="btn btn-primario" type="button" onClick={() => setModo('autorizar')}>Receber com Nota Fiscal</button>}
               {m.status !== 'cancelada' && !m.autorizacao && !m.notaId && <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar('cancelar', 'Medição cancelada.')}>Cancelar medição</button>}
             </div>
           )}
