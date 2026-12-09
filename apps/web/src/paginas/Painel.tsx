@@ -419,27 +419,8 @@ function LadoCartao({ titulo, lado, tipo }: { titulo: string; lado: LadoFin; tip
   );
 }
 
-function AbaFinanceiro({ d }: { d: Dados }) {
-  const { fin } = d;
-  if (!fin) return carregando;
-  // Quem recebe o módulo Financeiro sem ser dono nem do perfil Financeiro não vê saldos nem contas (P15).
-  if (!fin.pagar || !fin.receber)
-    return (
-      <div className="card">
-        <p className="muted" style={{ margin: 0 }}>Saldos, contas a pagar e a receber são vistos só pelo dono e pelo perfil Financeiro.</p>
-      </div>
-    );
-  if (!fin.configurado.planoContas || !fin.configurado.contas)
-    return (
-      <div className="card">
-        <p className="muted" style={{ margin: 0 }}>
-          Para começar, {!fin.configurado.planoContas ? <Link to="/fin/plano-contas">aplique o plano de contas</Link> : null}
-          {!fin.configurado.planoContas && !fin.configurado.contas ? ' e ' : ''}
-          {!fin.configurado.contas ? <Link to="/fin/contas">cadastre o banco e o caixa</Link> : null}.
-        </p>
-      </div>
-    );
-  const resultadoMes = fin.receber.realizadoMes - fin.pagar.realizadoMes;
+// Filas de trabalho do financeiro: aparecem mesmo antes de cadastrar banco e caixa, ou sem permissão para ver saldos.
+function AvisosFilaFinanceiro({ fin }: { fin: ResumoFin }) {
   return (
     <>
       {fin.notasParaConferir > 0 && (
@@ -452,6 +433,40 @@ function AbaFinanceiro({ d }: { d: Dados }) {
           {fin.medicoesAprovadas === 1 ? '1 medição de serviço aprovada esperando autorização ou nota ›' : `${fin.medicoesAprovadas} medições de serviço aprovadas esperando autorização ou nota ›`}
         </Link>
       )}
+    </>
+  );
+}
+
+function AbaFinanceiro({ d }: { d: Dados }) {
+  const { fin } = d;
+  if (!fin) return carregando;
+  // Quem recebe o módulo Financeiro sem ser dono nem do perfil Financeiro não vê saldos nem contas (P15).
+  if (!fin.pagar || !fin.receber)
+    return (
+      <>
+        <AvisosFilaFinanceiro fin={fin} />
+        <div className="card">
+          <p className="muted" style={{ margin: 0 }}>Saldos, contas a pagar e a receber são vistos só pelo dono e pelo perfil Financeiro.</p>
+        </div>
+      </>
+    );
+  if (!fin.configurado.planoContas || !fin.configurado.contas)
+    return (
+      <>
+        <AvisosFilaFinanceiro fin={fin} />
+        <div className="card">
+          <p className="muted" style={{ margin: 0 }}>
+            Para começar, {!fin.configurado.planoContas ? <Link to="/fin/plano-contas">aplique o plano de contas</Link> : null}
+            {!fin.configurado.planoContas && !fin.configurado.contas ? ' e ' : ''}
+            {!fin.configurado.contas ? <Link to="/fin/contas">cadastre o banco e o caixa</Link> : null}.
+          </p>
+        </div>
+      </>
+    );
+  const resultadoMes = fin.receber.realizadoMes - fin.pagar.realizadoMes;
+  return (
+    <>
+      <AvisosFilaFinanceiro fin={fin} />
       <div className="kpis">
         <Kpi rotulo="Saldo em bancos e caixa" valor={formatarMoeda(fin.saldoTotal)} para="/fin/contas" tom={(fin.saldoTotal ?? 0) < 0 ? 'perigo' : undefined} />
         <Kpi rotulo="A pagar em aberto" valor={formatarMoeda(fin.pagar.aberto)} detalhe={fin.pagar.vencidas.quantidade ? `${formatarMoeda(fin.pagar.vencidas.valor)} vencido` : 'nada vencido'} para="/fin/pagar-receber?tipo=despesa" tom={fin.pagar.vencidas.quantidade ? 'perigo' : undefined} />
