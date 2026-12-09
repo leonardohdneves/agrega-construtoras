@@ -27,6 +27,7 @@ import { MinhaEscala } from './ProdMotoristas';
 import { InicioLaboratorio } from './Qualidade';
 import { CardAprovacoes } from './SupAprovacoes';
 import { CardAutorizacoes } from '../componentes/CardAutorizacoes';
+import { CardEntregas, resumoCompras } from '../componentes/CardEntregas';
 import { CardCotar } from '../componentes/CardCotar';
 import { PainelEngenheiro } from '../componentes/PainelEngenheiro';
 import { lerEscolha } from '../componentes/EscolhaTipo';
@@ -54,12 +55,13 @@ type ResumoFinVisivel = ResumoFin & { saldoTotal: number; pagar: LadoFin; recebe
 type CustoManut = { veiculoId: string; codigo: string; ordens: number; total: number; pecas: number };
 type Dados = { frota: ResumoFrota | null; fin: ResumoFin | null; consumo: ConsumoVeiculo[]; manut: CustoManut[]; erro: string; carregado?: boolean };
 
-type Aba = 'geral' | 'frota' | 'financeiro' | 'indicadores' | 'obras' | 'suprimentos' | 'canteiro';
+type Aba = 'geral' | 'compras' | 'frota' | 'financeiro' | 'indicadores' | 'obras' | 'suprimentos' | 'canteiro';
 const ABAS: { id: Aba; texto: string; soDono?: boolean; soConstrutora?: boolean }[] = [
   { id: 'geral', texto: 'Geral', soDono: true },
   { id: 'obras', texto: 'Obras', soDono: true, soConstrutora: true },
   { id: 'suprimentos', texto: 'Suprimentos', soDono: true },
   { id: 'canteiro', texto: 'Canteiro de obra', soDono: true },
+  { id: 'compras', texto: 'Compras' },
   { id: 'frota', texto: 'Frota' },
   { id: 'financeiro', texto: 'Financeiro' },
   { id: 'indicadores', texto: 'Indicadores', soDono: true },
@@ -593,6 +595,26 @@ function AbaIndicadores() {
   );
 }
 
+/** Quem acumula Comprador e Financeiro ganha uma aba para cada perfil (quem tem um só segue com o painel de sempre). */
+function compraEFinanceiro(usuario: ReturnType<typeof useSessao>['usuario']): boolean {
+  return temPerfil(usuario, 'comprador') && temPerfil(usuario, 'financeiro') && temModulo(usuario, 'suprimentos');
+}
+
+/** Aba Compras: o que o comprador tem a fazer (cotar) e o que espera entrega, com os atrasos. */
+function AbaCompras() {
+  return (
+    <>
+      <CardCotar />
+      <CardEntregas />
+      <div className="acoes nao-imprimir">
+        <Link className="btn btn-secundario" to="/sup/solicitacoes">Solicitações</Link>
+        <Link className="btn btn-secundario" to="/sup/cotacoes">Cotações</Link>
+        <Link className="btn btn-secundario" to="/sup/pedidos">Pedidos</Link>
+      </div>
+    </>
+  );
+}
+
 // ---------- Painel do dono e do gestor ----------
 function PainelGestao() {
   const [params, setParams] = useSearchParams();
@@ -606,11 +628,24 @@ function PainelGestao() {
   const engOk = construtora && temModulo(usuario, 'engenharia');
   // Aba Financeiro: só dono, gestor e perfil Financeiro (principal ou segundo).
   const finOk = temModulo(usuario, 'financeiro') && temPerfil(usuario, 'dono', 'gestor', 'financeiro');
-  const abas = ABAS.filter((a) => (!a.soDono || dono) && (!a.soConstrutora || engOk) && (a.id !== 'frota' || frotaOk) && (a.id !== 'financeiro' || finOk) && (a.id !== 'suprimentos' || temModulo(usuario, 'suprimentos')) && (a.id !== 'canteiro' || canteiroOk));
-  const padrao: Aba = engOk ? 'obras' : 'geral';
+  const duplo = compraEFinanceiro(usuario);
+  const abas = ABAS.filter((a) => (!a.soDono || dono) && (!a.soConstrutora || engOk) && (a.id !== 'frota' || frotaOk) && (a.id !== 'financeiro' || finOk) && (a.id !== 'compras' || duplo) && (a.id !== 'suprimentos' || temModulo(usuario, 'suprimentos')) && (a.id !== 'canteiro' || canteiroOk));
+  // Com dois perfis, abre na aba do perfil principal.
+  const padrao: Aba = duplo ? (usuario?.perfil === 'financeiro' ? 'financeiro' : 'compras') : engOk ? 'obras' : 'geral';
   // Quem não tem a aba padrão abre na primeira que pode ver; sem nenhuma, o painel fica só com os avisos.
   const aba = (abas.find((a) => a.id === params.get('aba')) ?? abas.find((a) => a.id === padrao) ?? abas[0])?.id;
   const [d, setD] = useState<Dados>({ frota: null, fin: null, consumo: [], manut: [], erro: '' });
+  const [compras, setCompras] = useState<{ cotar: number; atrasados: number } | null>(null);
+  useEffect(() => {
+    if (!duplo) return;
+    const atualizar = () => void resumoCompras().then(setCompras);
+    atualizar();
+    window.addEventListener('focus', atualizar);
+    return () => window.removeEventListener('focus', atualizar);
+  }, [duplo]);
+  // Aviso em cada aba: o que espera quem está olhando a outra.
+  const pendencias = (id: Aba): number =>
+    id === 'compras' ? (compras?.cotar ?? 0) + (compras?.atrasados ?? 0) : id === 'financeiro' && duplo ? (d.fin?.notasParaConferir ?? 0) + (d.fin?.medicoesAprovadas ?? 0) : 0;
 
   const carregar = useCallback(async () => {
     const erros: string[] = [];
@@ -639,6 +674,7 @@ function PainelGestao() {
             onClick={() => setParams(a.id === padrao ? {} : { aba: a.id }, { replace: true })}
           >
             {a.texto}
+            {duplo && pendencias(a.id) > 0 && <span className="selo selo-aviso" style={{ marginLeft: 6 }}>{pendencias(a.id)}</span>}
           </button>
         ))}
       </div>}
@@ -646,6 +682,7 @@ function PainelGestao() {
       {aba === 'geral' && (dono || usuario?.perfil === 'gestor' || usuario?.administrador) && temModulo(usuario, 'gerencial') && <CardAprovacoes />}
       {aba === 'geral' && (dono || usuario?.perfil === 'gestor' || usuario?.administrador) && temModulo(usuario, 'suprimentos') && <CardAutorizacoes />}
       {aba === 'geral' && <AbaGeral d={d} />}
+      {aba === 'compras' && duplo && <AbaCompras />}
       {aba === 'frota' && <AbaFrota d={d} />}
       {aba === 'financeiro' && <AbaFinanceiro d={d} />}
       {aba === 'indicadores' && dono && <AbaIndicadores />}
@@ -772,7 +809,7 @@ export function Painel() {
 
       {usuario.perfil === 'motorista' && <MinhasCargas compacta />}
       <CardMural />
-      {temPerfil(usuario, 'comprador') && temModulo(usuario, 'suprimentos') && <CardCotar />}
+      {temPerfil(usuario, 'comprador') && temModulo(usuario, 'suprimentos') && !compraEFinanceiro(usuario) && <CardCotar />}
       {usuario.perfil === 'engenheiro_obra' && temModulo(usuario, 'engenharia') && <PainelEngenheiro />}
 
       {usuario.perfil === 'motorista' ? (
