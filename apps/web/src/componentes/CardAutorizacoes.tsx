@@ -7,10 +7,13 @@ import { SELO_AUTORIZACAO, numeroDoc, type AutorizacaoResumo } from './Supriment
 
 export function CardAutorizacoes() {
   const [itens, setItens] = useState<AutorizacaoResumo[] | null>(null);
+  const [semNota, setSemNota] = useState(0);
   useEffect(() => {
     api<{ autorizacoes: AutorizacaoResumo[] }>('/sup/autorizacoes')
       .then((r) => setItens(r.autorizacoes.filter((a) => a.status === 'aguardando_aprovacao' || (a.status === 'aprovada' && !a.pago))))
       .catch(() => setItens(null));
+    // Medições aprovadas que esperam a nota e o pedido de autorização do pagamento.
+    api<{ medicoes: unknown[] }>('/sup/medicoes?status=autorizar').then((r) => setSemNota(r.medicoes.length)).catch(() => setSemNota(0));
   }, []);
   if (!itens) return null;
   const aprovar = itens.filter((a) => a.status === 'aguardando_aprovacao');
@@ -25,6 +28,11 @@ export function CardAutorizacoes() {
         </h2>
         <Link to="/sup/autorizacoes" className="small">Ver todas</Link>
       </div>
+      {semNota > 0 && (
+        <p className="small" style={{ marginTop: 0 }}>
+          <Link to="/sup/medicoes?status=autorizar"><b>{semNota} medição{semNota > 1 ? 'ões aprovadas aguardam' : ' aprovada aguarda'} nota e pedido de autorização de pagamento</b></Link>
+        </p>
+      )}
       {itens.length === 0 ? (
         <p className="small muted" style={{ margin: 0 }}>Nenhuma autorização esperando aprovação ou pagamento.</p>
       ) : (

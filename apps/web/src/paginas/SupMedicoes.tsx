@@ -25,7 +25,7 @@ import {
 const FILTROS = [
   { id: '', texto: 'Recentes' },
   { id: 'aprovacao', texto: 'Para aprovar' },
-  { id: 'autorizar', texto: 'Falta autorizar pagamento' },
+  { id: 'autorizar', texto: 'Aguardando nota e autorização' },
   { id: 'aprovadas', texto: 'Aprovadas' },
   { id: 'canceladas', texto: 'Reprovadas e canceladas' },
 ];
@@ -349,7 +349,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
         <textarea id="md-obs" rows={2} maxLength={1000} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} placeholder="Frentes de serviço, ocorrências, fotos arquivadas…" />
       </div>
       <div className="acoes">
-        <button className="btn btn-primario" type="submit" disabled={ocupado}>{ocupado ? 'Salvando…' : inicial ? 'Salvar alterações' : 'Salvar medição'}</button>
+        <button className="btn btn-primario" type="submit" disabled={ocupado}>{ocupado ? 'Salvando…' : inicial ? 'Salvar e enviar ao gestor' : 'Lançar e enviar ao gestor'}</button>
         {aoCancelar && <button className="btn btn-secundario" type="button" onClick={aoCancelar}>Cancelar</button>}
       </div>
     </form>
@@ -542,6 +542,8 @@ export function MedicaoDetalhe() {
 
   if (!m) return erro ? <div className="alerta alerta-erro">{erro}</div> : <p className="muted">Carregando…</p>;
   const editavel = m.status === 'rascunho' || m.status === 'reprovada';
+  // Aguardando o gestor, ainda dá para corrigir: ao salvar, a medição volta para a aprovação.
+  const corrigivel = editavel || m.status === 'aguardando_aprovacao';
   const k = m.contrato;
 
   return (
@@ -575,7 +577,7 @@ export function MedicaoDetalhe() {
       {m.status === 'aguardando_aprovacao' && <div className="alerta alerta-info nao-imprimir">Aguardando aprovação desde {formatarDataHora(m.enviadoAprovacaoEm)}. {m.regrasAprovacao}</div>}
 
       {modo === 'editar' ? (
-        contrato ? <FormMedicao contrato={contrato} inicial={m} aoSalvar={(n) => { setM(n); setModo(null); setAviso('Medição alterada.'); }} aoCancelar={() => setModo(null)} /> : <p className="muted">Carregando…</p>
+        contrato ? <FormMedicao contrato={contrato} inicial={m} aoSalvar={(n) => { setM(n); setModo(null); setAviso(n.status === 'aprovada' ? 'Medição alterada e aprovada automaticamente.' : 'Medição alterada e enviada de novo ao gestor para aprovação.'); }} aoCancelar={() => setModo(null)} /> : <p className="muted">Carregando…</p>
       ) : (
         <>
           <div className="card doc-partes">
@@ -679,20 +681,18 @@ export function MedicaoDetalhe() {
           {!modo && (
             <div className="acoes nao-imprimir">
               {editavel && (
-                <>
-                  <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar('enviar-aprovacao', 'Medição enviada para aprovação. Ela aparece em Gerencial › Aprovações e no painel do dono.')}>
-                    Enviar para aprovação
-                  </button>
-                  <button className="btn btn-secundario" type="button" onClick={() => setModo('editar')}>Editar</button>
-                </>
+                <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar('enviar-aprovacao', 'Medição enviada para aprovação. Ela aparece em Gerencial › Aprovações e no painel do dono.')}>
+                  Enviar para aprovação
+                </button>
               )}
+              {corrigivel && <button className="btn btn-secundario" type="button" onClick={() => setModo('editar')}>Editar</button>}
               {m.status === 'aguardando_aprovacao' && m.podeAprovar && (
                 <>
                   <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar('aprovar', 'Medição aprovada.')}>Aprovar</button>
                   <button className="btn btn-secundario" type="button" onClick={() => setModo('reprovar')}>Reprovar</button>
                 </>
               )}
-              {m.status === 'aprovada' && !m.autorizacao && !m.notaId && <button className="btn btn-primario" type="button" onClick={() => setModo('autorizar')}>Gerar autorização de pagamento</button>}
+              {m.status === 'aprovada' && !m.autorizacao && !m.notaId && <button className="btn btn-primario" type="button" onClick={() => setModo('autorizar')}>Pedir autorização de pagamento</button>}
               {m.status !== 'cancelada' && !m.autorizacao && !m.notaId && <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar('cancelar', 'Medição cancelada.')}>Cancelar medição</button>}
             </div>
           )}
