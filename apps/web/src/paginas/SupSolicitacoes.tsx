@@ -1224,6 +1224,11 @@ export function SolicitacaoDetalhe() {
       <CabecalhoDocumento
         modulo="Suprimentos"
         titulo={`${servico ? 'Solicitação de serviços' : 'Solicitação de compra'} nº ${numeroDoc(s.numero)}`}
+        folha
+        retrato
+        folhaTipo={servico ? 'Solicitação de serviços' : 'Solicitação de compra'}
+        folhaNumero={`nº ${numeroDoc(s.numero)}`}
+        folhaTitulo={servico ? 'Solicitação de serviços' : 'Solicitação de compra'}
         descricao={s.obra ? `Obra ${s.obra.codigo} · ${s.obra.nome}` : undefined}
         filtros={[`Data: ${formatarData(s.data)}`, s.necessidade ? `Precisa até: ${formatarData(s.necessidade)}` : '', `Situação: ${SELO_SOLICITACAO[s.status].texto}`]}
         logoDireita

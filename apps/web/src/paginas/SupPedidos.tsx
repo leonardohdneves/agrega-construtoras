@@ -432,6 +432,12 @@ export function PedidoDetalhe() {
       <CabecalhoDocumento
         modulo="Suprimentos"
         titulo={`Pedido de compra nº ${numeroDoc(p.numero)}`}
+        folha
+        retrato
+        folhaTipo="Pedido de compra"
+        folhaNumero={`nº ${numeroDoc(p.numero)}`}
+        folhaTitulo="Pedido de compra"
+        folhaResumo={[['Total do pedido', formatarMoeda(p.total)], ['Entrega prevista', p.previsaoEntrega ? formatarData(p.previsaoEntrega) : '—'], ['Situação', SELO_PEDIDO[p.status].texto]]}
         filtros={[
           `Data: ${formatarData(p.data)}`,
           p.previsaoEntrega ? `Entrega prevista: ${formatarData(p.previsaoEntrega)}` : '',

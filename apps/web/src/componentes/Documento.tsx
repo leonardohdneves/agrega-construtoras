@@ -111,6 +111,8 @@ export function CabecalhoDocumento({
   folhaResumo,
   folhaTipo,
   folhaNumero,
+  folhaTitulo,
+  retrato,
 }: {
   modulo: string;
   titulo: string;
@@ -132,14 +134,19 @@ export function CabecalhoDocumento({
   /** Canto direito da folha: por padrão o módulo e a palavra "Relatório". */
   folhaTipo?: string;
   folhaNumero?: string;
+  /** Título impresso na folha, quando o da tela leva o número (que já sai no canto). */
+  folhaTitulo?: string;
+  /** Folha em retrato (documentos curtos: pedido, recibo, ordem). Sem isto, segue a folha padrão (paisagem). */
+  retrato?: boolean;
 }) {
   const { usuario, empresa } = useSessao();
   const [painel, setPainel] = useState(false);
   useEffect(() => {
     if (!folha) return;
     document.body.classList.add('folha-padrao');
-    return () => document.body.classList.remove('folha-padrao');
-  }, [folha]);
+    if (retrato) document.body.classList.add('folha-retrato');
+    return () => document.body.classList.remove('folha-padrao', 'folha-retrato');
+  }, [folha, retrato]);
   const [pagina, setPagina] = usePaginaImpressao();
   const agora = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   // Rodapé de cada folha impressa: marca, empresa, CNPJ e quem emitiu em que dia.
@@ -153,7 +160,7 @@ export function CabecalhoDocumento({
         tipo={folhaTipo ?? modulo}
         numero={folhaNumero ?? 'Relatório'}
         data={new Date().toLocaleDateString('pt-BR')}
-        titulo={titulo}
+        titulo={folhaTitulo ?? titulo}
         sub={[descricao, periodo ? `Período: ${periodo}` : '', ...filtros].filter(Boolean).join(' · ')}
         resumo={folhaResumo}
       />

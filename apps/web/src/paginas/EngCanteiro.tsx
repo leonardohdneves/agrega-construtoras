@@ -434,6 +434,10 @@ export function EngCanteiroBoletimImprimir() {
       <CabecalhoDocumento
         modulo="Engenharia · Canteiro de obra"
         titulo={`Boletim de produção nº ${b.numero} · ${b.nome}`}
+        folha
+        folhaTipo="Boletim de produção"
+        folhaNumero={`nº ${b.numero}`}
+        folhaTitulo={`Boletim de produção · ${b.nome}`}
         descricao={`Obra ${obra.codigo} · ${obra.nome}`}
         periodo={periodo(b)}
         filtros={[`Gerado em ${formatarData(b.criadoEm)}${b.criadoPor ? ` por ${b.criadoPor}` : ''}`]}

@@ -1165,3 +1165,21 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
   .proposta-colunas { grid-template-columns: minmax(0, 1fr); }
   .proposta-colunas > aside { position: static; }
 }
+
+/* Aparência única dos relatórios impressos (padrão aprovado no desenho): números na mesma fonte do texto, com algarismos
+   de largura fixa para alinhar as colunas, e textos de apoio menores que o corpo da tabela. Vale para todo documento
+   que usa a folha padrão (".rel-doc" ou "body.folha-padrao"). */
+@media print {
+  .rel-doc .mono, body.folha-padrao .mono { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+  .rel-doc .small, .rel-doc .muted, body.folha-padrao .small, body.folha-padrao .muted { font-size: 8pt; line-height: 1.35; }
+  .rel-doc .tabela .small, body.folha-padrao .tabela .small { font-size: 7.5pt; color: #5b616b; }
+}
+
+/* Documentos curtos em retrato (pedido, recibo, ordem de pagamento): a folha padrão é paisagem. */
+@media print {
+  body.folha-retrato { page: relatorio-retrato; }
+}
+@media print {
+  /* html e body têm 100% de altura (medida na folha padrão): num documento curto isso empurra uma folha extra em branco. */
+  html:has(body.folha-padrao), body.folha-padrao { height: auto !important; }
+}

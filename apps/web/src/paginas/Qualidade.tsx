@@ -272,6 +272,7 @@ export function Amostras() {
       <CabecalhoDocumento
         modulo="Qualidade"
         titulo="Amostras e resultados"
+        folha
         descricao="Slump e resistência de cada carga: os corpos de prova de cada idade e o exemplar (maior resultado)."
         periodo={textoDias(periodo)}
       />
@@ -463,6 +464,7 @@ export function Resistencia() {
       <CabecalhoDocumento
         modulo="Qualidade"
         titulo="Resistência e fck estimado"
+        folha
         descricao={`Resultados aos ${d?.idadeControle ?? 28} dias. Amostragem total (todas as cargas): até 20 exemplares, o fck estimado é o menor resultado; acima de 20, o de ordem 0,05·n (NBR 12655).`}
         periodo={textoDias(periodo)}
       />
@@ -521,6 +523,8 @@ export function Laudo() {
       <CabecalhoDocumento
         modulo="Qualidade"
         titulo="Laudo de controle tecnológico do concreto"
+        folha
+        folhaNumero="Laudo"
         descricao={d ? `${d.cliente.razaoSocial}${d.cliente.documento ? ` · ${formatarDocumento(d.cliente.documento)}` : ''}${d.obra ? ` · Obra: ${d.obra}` : ''}` : 'Escolha a obra e o período.'}
         periodo={textoDias(periodo)}
       />
