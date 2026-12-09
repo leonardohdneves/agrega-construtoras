@@ -129,6 +129,11 @@ export function AutorizacaoDetalhe() {
       <CabecalhoDocumento
         modulo="Suprimentos"
         titulo={`Ordem de pagamento nº ${numeroDoc(a.numero)}`}
+        folha
+        retrato
+        folhaTipo="Ordem de pagamento"
+        folhaNumero={`nº ${numeroDoc(a.numero)}`}
+        folhaTitulo="Ordem de pagamento"
         descricao={`Autorização de pagamento referente à ${ref}.`}
         filtros={[`Emissão: ${formatarData(a.data)}`, `Vencimento: ${formatarData(a.vencimento)}`, a.documento ? `Documento: ${a.documento}` : '', `Situação: ${SELO_AUTORIZACAO[a.status].texto}`]}
       />

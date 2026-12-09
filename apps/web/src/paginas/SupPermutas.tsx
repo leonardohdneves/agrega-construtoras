@@ -249,6 +249,11 @@ export function PermutaDetalhe() {
       <CabecalhoDocumento
         modulo="Suprimentos"
         titulo={`Permuta nº ${numeroPermuta(p.numero)} · ${p.fornecedor.nome}`}
+        folha
+        retrato
+        folhaTipo="Permuta"
+        folhaNumero={`nº ${numeroPermuta(p.numero)}`}
+        folhaTitulo={`Permuta · ${p.fornecedor.nome}`}
         filtros={[`Obra: ${p.obra.codigo} · ${p.obra.nome}`, `Data: ${formatarData(p.data)}`, `Situação: ${SELO_PERMUTA[p.status].texto}`]}
       />
       <div className="nao-imprimir" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
@@ -339,6 +344,11 @@ export function PermutaRomaneio() {
       <CabecalhoDocumento
         modulo="Suprimentos"
         titulo={`Romaneio de permuta nº ${numeroPermuta(p.numero)}`}
+        folha
+        retrato
+        folhaTipo="Romaneio de permuta"
+        folhaNumero={`nº ${numeroPermuta(p.numero)}`}
+        folhaTitulo="Romaneio de permuta"
         descricao="Comunicação com o fornecedor: material recebido em troca de serviços prestados, pelo preço acordado no contrato."
         filtros={[`Obra: ${p.obra.codigo} · ${p.obra.nome}`, `Data: ${formatarData(p.data)}`, `Fornecedor: ${p.fornecedor.razaoSocial}${p.fornecedor.documento ? ` · ${p.fornecedor.documento}` : ''}`]}
       />

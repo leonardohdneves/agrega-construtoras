@@ -515,6 +515,11 @@ function PedidoDeCotacao({ c, f, aoVoltar }: { c: Cotacao; f: FornecedorCotacao;
       <CabecalhoDocumento
         modulo="Suprimentos"
         titulo={`Pedido de cotação nº ${numeroDoc(c.numero)}`}
+        folha
+        retrato
+        folhaTipo="Pedido de cotação"
+        folhaNumero={`nº ${numeroDoc(c.numero)}`}
+        folhaTitulo="Pedido de cotação"
         descricao={`Solicitamos proposta para os itens abaixo${c.prazoResposta ? `, com resposta até ${formatarData(c.prazoResposta)}` : ''}.`}
         filtros={[`Data: ${formatarData(c.data)}`]}
       />
@@ -673,6 +678,10 @@ export function CotacaoDetalhe() {
       <CabecalhoDocumento
         modulo="Suprimentos"
         titulo={`Mapa de cotação nº ${numeroDoc(c.numero)}`}
+        folha
+        folhaTipo="Mapa de cotação"
+        folhaNumero={`nº ${numeroDoc(c.numero)}`}
+        folhaTitulo="Mapa de cotação"
         descricao="Preços de cada fornecedor lado a lado. Em destaque, o menor preço de cada item; marcado, o fornecedor escolhido."
         filtros={[
           `Data: ${formatarData(c.data)}`,

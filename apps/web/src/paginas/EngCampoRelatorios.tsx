@@ -99,6 +99,7 @@ function RelatorioOs({ obra }: { obra: Obra }) {
       <CabecalhoDocumento
         modulo="Engenharia · Campo"
         titulo="Relatório de ordens de serviço"
+        folha
         descricao={`Obra ${obra.codigo} · ${obra.nome}`}
         filtros={[`${filtrada.length} OS`, destino ? `Quadro: ${NOMES_DESTINO[destino]}` : '', executor ? `Executor: ${executor}` : ''].filter(Boolean)}
       />
@@ -161,7 +162,7 @@ function AnaliseOs({ obra }: { obra: Obra }) {
   }
   return (
     <>
-      <CabecalhoDocumento modulo="Engenharia · Campo" titulo="Análise das ordens de serviço" descricao={`Obra ${obra.codigo} · ${obra.nome}`} />
+      <CabecalhoDocumento modulo="Engenharia · Campo" titulo="Análise das ordens de serviço" folha descricao={`Obra ${obra.codigo} · ${obra.nome}`} />
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Avisos do sistema</h2>
         <AvisosFluxo obraId={obra.id} sempre />
@@ -219,7 +220,7 @@ export function EngCanteiroOsImprimir() {
       <div className="acoes nao-imprimir">
         <Link to={`/eng/canteiro/${obraId}`} className="small">← Canteiro da obra</Link>
       </div>
-      <CabecalhoDocumento modulo="Engenharia · Campo" titulo={`Ordem de serviço ${o.codigo}`} descricao={`Obra ${dados.obra.codigo} · ${dados.obra.nome}`} />
+      <CabecalhoDocumento modulo="Engenharia · Campo" titulo={`Ordem de serviço ${o.codigo}`} folha retrato folhaTipo="Ordem de serviço" folhaNumero={o.codigo} folhaTitulo="Ordem de serviço" descricao={`Obra ${dados.obra.codigo} · ${dados.obra.nome}`} />
       <div className="card">
         <table className="tabela">
           <tbody>

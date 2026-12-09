@@ -35,6 +35,11 @@ export function ReciboRecebimento() {
       <CabecalhoDocumento
         modulo="Financeiro"
         titulo="Recibo de recebimento"
+        folha
+        retrato
+        folhaTipo="Financeiro"
+        folhaNumero="Recibo"
+        folhaResumo={[['Valor recebido', formatarMoeda(r.valor)]]}
         filtros={[`Parcela ${r.parcela}`, `Data do pagamento: ${formatarData(r.dataPagamento)}`, r.conta ? `Conta: ${r.conta}` : '']}
       />
       <div className="nao-imprimir" style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
