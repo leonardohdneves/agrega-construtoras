@@ -82,6 +82,7 @@ export const MODULOS: Modulo[] = [
       { rotulo: 'Laudo de GLP', para: '/laudos/glp' },
       { rotulo: 'Laudo de Avaliações', para: '/laudos/avaliacoes' },
       { rotulo: 'Laudo de Patologias', para: '/laudos/patologias' },
+      { rotulo: 'Laudo Estrutural', para: '/laudos/estruturais' },
     ],
   },
   {

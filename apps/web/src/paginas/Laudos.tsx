@@ -1,12 +1,16 @@
 // Módulo Laudos. Laudo de GLP: rede e central de gás (instalação em PEX ou galvanizado), com campos
 // extraídos de um laudo modelo. Dados do proprietário e do endereço podem vir da leitura do PDF pela IA.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, formatarData } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
-import { Assinatura } from '../componentes/Suprimentos';
-import { marcarPaginasDoSumario } from '../componentes/paginacaoLaudo';
-import { useSessao } from '../sessao';
+import { AnexosLaudo, ARQUIVO_BASE64, useAnexosLaudo } from '../componentes/AnexosLaudo';
+import { FolhaLaudo, QuadroLaudo, TextoLaudo } from '../componentes/FolhaLaudo';
+import { BotaoImportarLaudo, CartaoImportarLaudo, type TipoLaudo } from '../componentes/ImportarLaudo';
+
+/** Mensagem na abertura de um laudo recém-importado pela lista. */
+const AVISO_IMPORTADO = 'Laudo importado. Confira os campos antes de salvar.';
+const useAvisoImportado = () => (useLocation().state as { importado?: boolean } | null)?.importado ? AVISO_IMPORTADO : '';
 
 type Instalacao = 'pex' | 'galvanizado';
 type Glp = {
@@ -21,12 +25,6 @@ type ResumoLaudo = { id: string; numero: number; titulo: string; proprietario: s
 const KGF_POR_PSI = 0.070307;
 const kgf = (psi: number) => (Math.round(psi * KGF_POR_PSI * 100) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
 const num = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-const dataExtenso = (iso: string) => {
-  if (!iso) return '';
-  const [a, m, d] = iso.split('-').map(Number);
-  const meses = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
-  return `${d} de ${meses[m - 1]} de ${a}`;
-};
 
 /** Notas gerais do modelo. Pex traz o parágrafo de pintura, vedação e torofita; galvanizado não traz. */
 export function notasPadrao(d: Glp): string {
@@ -65,171 +63,11 @@ export function conclusaoPadrao(d: Glp): string {
   return `Foi utilizado para aferir a pressão interna um manômetro de ${num(d.manometroKgf)} Kgf/cm², o qual não registrou nenhuma queda de pressão durante o período submetido a esta pressão. Não foi detectado nenhum vazamento nas tubulações, onde concluímos que toda a rede se encontra em perfeitas condições de uso e segurança.`;
 }
 
-const ARQUIVO_BASE64 = (arquivo: File) =>
-  new Promise<string>((resolve, reject) => {
-    const leitor = new FileReader();
-    leitor.onload = () => resolve(String(leitor.result).split(',')[1] ?? '');
-    leitor.onerror = () => reject(new Error('Não foi possível ler o arquivo.'));
-    leitor.readAsDataURL(arquivo);
-  });
 
-// ----- Anexos do laudo: ART (PDF ou foto), fotos da obra e outros documentos. Enviar e remover só na tela;
-// na impressão, os PDFs são citados e as fotos saem no registro fotográfico.
-type Anexo = { id: string; nome: string; tipo: string; categoria: 'art' | 'foto' | 'outro'; legenda: string; tamanho: number; criadoEm: string };
-const ROTULO_CATEGORIA: Record<Anexo['categoria'], string> = { art: 'ART', foto: 'Foto', outro: 'Documento' };
-const TIPOS_ANEXO = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
-const LIMITE_ANEXO = 10 * 1024 * 1024;
-const tamanhoAnexo = (bytes: number) =>
-  bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+const ROTA_TIPO = { glp: 'glp', avaliacao: 'avaliacoes', patologia: 'patologias', estrutural: 'estruturais' } as const;
 
-/** Lista de anexos do laudo, recarregada depois de enviar ou remover um arquivo. */
-function useAnexosLaudo(laudoId: string) {
-  const [anexos, setAnexos] = useState<Anexo[] | null>(null);
-  const [erroCarga, setErroCarga] = useState('');
-  const recarregar = useCallback(() => {
-    api<{ anexos: Anexo[] }>(`/laudos/${laudoId}/anexos`)
-      .then((r) => {
-        setAnexos(r.anexos);
-        setErroCarga('');
-      })
-      .catch((e) => setErroCarga((e as Error).message));
-  }, [laudoId]);
-  useEffect(() => {
-    recarregar();
-  }, [recarregar]);
-  return { anexos, recarregar, erroCarga };
-}
-
-/** Envio e remoção de anexos, na tela do laudo. Não aparece na impressão. */
-function AnexosLaudo({ laudoId, anexos, recarregar, erroCarga }: { laudoId: string; anexos: Anexo[] | null; recarregar: () => void; erroCarga: string }) {
-  const [categoria, setCategoria] = useState<Anexo['categoria']>('art');
-  const [legenda, setLegenda] = useState('');
-  const [enviando, setEnviando] = useState(false);
-  const [erro, setErro] = useState('');
-  const caminho = (anexoId: string) => `/api/laudos/${laudoId}/anexos/${anexoId}`;
-
-  async function enviar(arquivos: File[]) {
-    if (!arquivos.length) return;
-    setEnviando(true);
-    setErro('');
-    const falhas: string[] = [];
-    for (const arquivo of arquivos) {
-      if (!TIPOS_ANEXO.includes(arquivo.type)) {
-        falhas.push(`${arquivo.name}: envie um PDF ou uma foto (JPG, PNG ou WEBP).`);
-        continue;
-      }
-      if (arquivo.size > LIMITE_ANEXO) {
-        falhas.push(`${arquivo.name}: arquivo grande demais (máximo 10 MB).`);
-        continue;
-      }
-      try {
-        const base64 = await ARQUIVO_BASE64(arquivo);
-        await api(`/laudos/${laudoId}/anexos`, { metodo: 'POST', corpo: { nome: arquivo.name, tipo: arquivo.type, categoria, legenda, arquivo: base64 } });
-      } catch (e) {
-        falhas.push(`${arquivo.name}: ${(e as Error).message}`);
-      }
-    }
-    setEnviando(false);
-    if (falhas.length) setErro(falhas.join(' '));
-    recarregar();
-  }
-
-  async function remover(a: Anexo) {
-    if (!window.confirm(`Remover o anexo "${a.nome}"?`)) return;
-    setErro('');
-    try {
-      await api(`/laudos/${laudoId}/anexos/${a.id}`, { metodo: 'DELETE' });
-      recarregar();
-    } catch (e) {
-      setErro((e as Error).message);
-    }
-  }
-
-  return (
-    <div className="card nao-imprimir">
-      <h2>Anexos</h2>
-      <p className="small muted">ART em PDF ou foto, fotos da obra e outros documentos. Ficam guardados com o laudo. Na impressão, os PDFs são citados e as fotos saem em registro fotográfico, depois da assinatura.</p>
-      {(erro || erroCarga) && <div className="alerta alerta-erro" role="alert">{erro || erroCarga}</div>}
-      <div className="campos">
-        <div className="campo">
-          <label htmlFor="an-cat">Tipo do anexo</label>
-          <select id="an-cat" value={categoria} onChange={(e) => setCategoria(e.target.value as Anexo['categoria'])}>
-            <option value="art">ART</option>
-            <option value="foto">Foto</option>
-            <option value="outro">Outro documento</option>
-          </select>
-        </div>
-        <div className="campo">
-          <label htmlFor="an-leg">Legenda (opcional)</label>
-          <input id="an-leg" value={legenda} onChange={(e) => setLegenda(e.target.value)} placeholder="Ex.: Central de GLP, vista frontal" />
-        </div>
-      </div>
-      <label className="btn btn-secundario" style={{ cursor: enviando ? 'progress' : 'pointer', alignSelf: 'flex-start' }}>
-        {enviando ? 'Enviando…' : 'Escolher arquivos'}
-        <input
-          type="file"
-          accept={TIPOS_ANEXO.join(',')}
-          multiple
-          hidden
-          disabled={enviando}
-          onChange={(e) => {
-            const lista = Array.from(e.target.files ?? []);
-            e.target.value = '';
-            enviar(lista);
-          }}
-        />
-      </label>
-      {anexos === null ? (
-        <p className="small muted">Carregando anexos…</p>
-      ) : anexos.length === 0 ? (
-        <p className="small muted">Nenhum anexo neste laudo.</p>
-      ) : (
-        <ul style={{ listStyle: 'none', padding: 0, margin: '12px 0 0', display: 'grid', gap: 10 }}>
-          {anexos.map((a) => (
-            <li key={a.id} style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              {a.tipo.startsWith('image/') && <img src={caminho(a.id)} alt="" width={56} height={56} style={{ objectFit: 'cover', borderRadius: 6, flexShrink: 0 }} />}
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <a href={caminho(a.id)} target="_blank" rel="noreferrer">{a.nome}</a>
-                <div className="small muted">{ROTULO_CATEGORIA[a.categoria]}{a.legenda ? ` · ${a.legenda}` : ''} · {tamanhoAnexo(a.tamanho)}</div>
-              </div>
-              <button type="button" className="btn btn-link" disabled={enviando} onClick={() => remover(a)}>Remover</button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-/** Anexos na impressão: os PDFs são citados (o arquivo fica no laudo digital); as imagens saem no registro fotográfico. */
-function AnexosImpressao({ laudoId, anexos, numero }: { laudoId: string; anexos: Anexo[] | null; numero?: string }) {
-  if (!anexos?.length) return null;
-  const pdfs = anexos.filter((a) => a.tipo === 'application/pdf');
-  const imagens = anexos.filter((a) => a.tipo !== 'application/pdf');
-  return (
-    <div className="laudo-anexos">
-      <h2 className="laudo-secao">{numero ? `${numero} ` : ''}Anexos</h2>
-      {pdfs.map((a) => (
-        <p key={a.id}>{ROTULO_CATEGORIA[a.categoria]}: {a.legenda || a.nome} (PDF anexado ao arquivo digital do laudo)</p>
-      ))}
-      {imagens.length > 0 && (
-        <div className="laudo-fotos">
-          {imagens.map((a, i) => (
-            <figure key={a.id} className="laudo-foto">
-              <img src={`/api/laudos/${laudoId}/anexos/${a.id}`} alt={a.legenda || a.nome} />
-              <figcaption>Figura {i + 1} – {a.legenda || ROTULO_CATEGORIA[a.categoria]}</figcaption>
-            </figure>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-const ROTA_TIPO = { glp: 'glp', avaliacao: 'avaliacoes', patologia: 'patologias' } as const;
-
-/** Lista de laudos de um tipo. Avaliações e patologias ainda não têm modelo cadastrado. */
-export function LaudosLista({ tipo, titulo, descricao }: { tipo: 'glp' | 'avaliacao' | 'patologia'; titulo: string; descricao: string }) {
+/** Lista de laudos de um tipo, com a criação de um laudo em branco e a importação de um arquivo. */
+export function LaudosLista({ tipo, titulo, descricao }: { tipo: TipoLaudo; titulo: string; descricao: string }) {
   const navegar = useNavigate();
   const [laudos, setLaudos] = useState<ResumoLaudo[] | null>(null);
   const [erro, setErro] = useState('');
@@ -249,12 +87,27 @@ export function LaudosLista({ tipo, titulo, descricao }: { tipo: 'glp' | 'avalia
     }
   }
 
+  /** O arquivo já foi lido pela IA: cria o laudo com os dados e guarda o original (PDF ou foto) como anexo. */
+  async function importar(dados: Record<string, unknown>, arquivo: File) {
+    const r = await api<{ id: string }>('/laudos', { metodo: 'POST', corpo: { tipo } });
+    await api(`/laudos/${r.id}`, { metodo: 'PUT', corpo: { titulo: '', dados } });
+    if (/^(application\/pdf|image\/(jpeg|png|webp))$/.test(arquivo.type)) {
+      try {
+        await api(`/laudos/${r.id}/anexos`, { metodo: 'POST', corpo: { nome: arquivo.name, tipo: arquivo.type, categoria: 'outro', legenda: 'Arquivo original importado', arquivo: await ARQUIVO_BASE64(arquivo) } });
+      } catch {
+        // O laudo já foi criado; o anexo do original é só uma cópia de segurança.
+      }
+    }
+    navegar(`/laudos/${ROTA_TIPO[tipo]}/${r.id}`, { state: { importado: true } });
+  }
+
   return (
     <>
       <CabecalhoDocumento modulo="Laudos" titulo={titulo} descricao={descricao} />
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
-      <div className="acoes nao-imprimir">
+      <div className="acoes nao-imprimir" style={{ alignItems: 'flex-start' }}>
         <button className="btn btn-primario" type="button" onClick={novo} disabled={ocupado}>Novo laudo</button>
+        <BotaoImportarLaudo tipo={tipo} rotulo="Importar laudo (PDF, Word, HTML…)" onLido={importar} />
       </div>
       <div className="card tabela-caixa">
         {!laudos ? (
@@ -280,62 +133,15 @@ export function LaudosLista({ tipo, titulo, descricao }: { tipo: 'glp' | 'avalia
   );
 }
 
-/** Laudo de GLP: formulário com os campos do modelo, leitura de PDF pela IA e impressão no formato do laudo. */
-/** Seções do laudo de GLP, na ordem do impresso (o sumário sai daqui). */
-const SECOES_GLP = ['Dados da edificação', 'Notas gerais', 'Materiais utilizados', 'Especificações', 'A central de gás', 'Pontos de consumo', 'Conclusão'];
-
-/** Capa e sumário do laudo impresso, no padrão dos laudos da Neves. Só aparecem na impressão. */
-function CapaLaudo({ titulo, cliente, local, responsavel, registro }: { titulo: string; cliente: string; local: string; responsavel: string; registro: string }) {
-  const { empresa } = useSessao();
-  return (
-    <>
-      <div className="laudo-capa">
-        {empresa?.temLogo && <img className="laudo-capa-logo" src={`/api/empresa/logo?v=${empresa.logoVersao ?? 0}`} alt={empresa.nomeFantasia || empresa.razaoSocial} />}
-        <div className="laudo-capa-rodape">
-          <h1>{titulo}</h1>
-          {cliente && <p>{cliente}{local ? ` /${local}` : ''}</p>}
-          {responsavel && (
-            <p className="laudo-capa-resp">
-              {responsavel}
-              {registro && <><br /><small>{registro}</small></>}
-            </p>
-          )}
-        </div>
-      </div>
-      <div className="laudo-sumario">
-        <h2>Sumário</h2>
-        <ol>
-          {SECOES_GLP.map((s, i) => (
-            <li key={s}>
-              <span className="laudo-sumario-num">{i + 1}</span>
-              <span>{s}</span>
-              <span className="laudo-sumario-pag" data-secao={i} />
-            </li>
-          ))}
-        </ol>
-      </div>
-    </>
-  );
-}
-
+/** Laudo de GLP: formulário com os campos do modelo, importação de arquivo pela IA e impressão no padrão da proposta. */
 export function LaudoGlp() {
   const { id = '' } = useParams();
   const { anexos, recarregar, erroCarga } = useAnexosLaudo(id);
-  // O sumário recebe os números de página na hora de imprimir (o Chrome não tem target-counter).
-  const blocoImpresso = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const antesDeImprimir = () => {
-      if (blocoImpresso.current) marcarPaginasDoSumario(blocoImpresso.current);
-    };
-    window.addEventListener('beforeprint', antesDeImprimir);
-    return () => window.removeEventListener('beforeprint', antesDeImprimir);
-  }, []);
   const [dados, setDados] = useState<Glp | null>(null);
   const [numero, setNumero] = useState<number | null>(null);
   const [erro, setErro] = useState('');
-  const [ok, setOk] = useState('');
+  const [ok, setOk] = useState(useAvisoImportado());
   const [ocupado, setOcupado] = useState(false);
-  const [lendo, setLendo] = useState(false);
 
   useEffect(() => {
     api<{ numero?: number; dados: Glp }>(`/laudos/${id}`)
@@ -344,23 +150,6 @@ export function LaudoGlp() {
   }, [id]);
 
   const alterar = (campo: Partial<Glp>) => setDados((d) => (d ? { ...d, ...campo } : d));
-
-  async function lerPdf(arquivo: File | undefined) {
-    if (!arquivo) return;
-    setLendo(true);
-    setErro('');
-    setOk('');
-    try {
-      const base64 = await ARQUIVO_BASE64(arquivo);
-      const r = await api<{ dados: Partial<Glp> }>('/laudos/ler-glp', { metodo: 'POST', corpo: { arquivo: base64, nome: arquivo.name } });
-      alterar(r.dados);
-      setOk('Dados lidos do PDF. Confira os campos antes de salvar.');
-    } catch (e) {
-      setErro((e as Error).message);
-    } finally {
-      setLendo(false);
-    }
-  }
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
@@ -397,14 +186,7 @@ export function LaudoGlp() {
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {ok && <div className="alerta alerta-ok" role="status">{ok}</div>}
 
-      <div className="card nao-imprimir">
-        <h2>Preencher pela leitura de um laudo (PDF)</h2>
-        <p className="small muted">Envie um laudo anterior (Pex ou galvanizado). A IA preenche proprietário, endereço e os valores do ensaio. Confira antes de salvar.</p>
-        <label className="btn btn-secundario" style={{ cursor: lendo ? 'progress' : 'pointer', alignSelf: 'flex-start' }}>
-          {lendo ? 'Lendo o PDF…' : 'Escolher PDF'}
-          <input type="file" accept="application/pdf" hidden disabled={lendo} onChange={(e) => lerPdf(e.target.files?.[0])} />
-        </label>
-      </div>
+      <CartaoImportarLaudo tipo="glp" onPreencher={(lidos) => { setErro(''); setOk(''); alterar(lidos as Partial<Glp>); }} />
 
       <form className="card form nao-imprimir" onSubmit={salvar}>
         <h2>Identificação da edificação</h2>
@@ -486,66 +268,49 @@ export function LaudoGlp() {
 
       <AnexosLaudo laudoId={id} anexos={anexos} recarregar={recarregar} erroCarga={erroCarga} />
 
-      <div className="so-imprimir laudo-impresso" ref={blocoImpresso}>
-        <div className="laudo-barra" aria-hidden="true" />
-        <div className="laudo-quadrado" aria-hidden="true" />
-        <CapaLaudo
-          titulo="Laudo de rede de GLP"
-          cliente={dados.proprietarioNome.toUpperCase()}
-          local={dados.cidade ? `${dados.cidade.toUpperCase()}${dados.uf ? `-${dados.uf}` : ''}` : ''}
-          responsavel={dados.responsavelNome.toUpperCase()}
-          registro={dados.responsavelRegistro}
-        />
-        {/* Cada seção começa num bloco com o título e o primeiro trecho: o título não fica sozinho no fim da folha. */}
-        <div className="laudo-bloco">
-          <h2 className="laudo-secao laudo-primeira">1 Dados da edificação</h2>
-          <p>Proprietário: {dados.proprietarioNome}{dados.proprietarioDocumento ? `; CNPJ/CPF: ${dados.proprietarioDocumento}` : ''}</p>
-        </div>
-        <p>Endereço: {dados.enderecoObra}{dados.cep ? `; CEP: ${dados.cep}` : ''}{dados.cidade ? `; ${dados.cidade}${dados.uf ? ` - ${dados.uf}` : ''}` : ''}</p>
-
-        <div className="laudo-bloco">
-          <h2 className="laudo-secao">2 Notas gerais</h2>
-          <p className="texto-justificado">{notas.split('\n\n')[0]}</p>
-        </div>
-        {notas.split('\n\n').slice(1).map((p, i) => <p key={i} className="texto-justificado">{p}</p>)}
-
-        <div className="laudo-bloco">
-          <h2 className="laudo-secao">3 Materiais utilizados</h2>
-          <p>3.1 {ehPex ? 'Tubos e conexões Pex.' : 'Tubos e conexões Galvanizadas.'}</p>
-        </div>
-        <ul>
-          <li>Locais de aplicação: {dados.locaisAplicacao}</li>
-          {dados.bitola && <li>Bitola(s) utilizada(s): {dados.bitola}</li>}
-        </ul>
-
-        <div className="laudo-bloco">
-          <h2 className="laudo-secao">4 Especificações</h2>
-          <p>4.1 {ehPex ? 'Pex' : 'Tubos e conexões galvanizadas'}</p>
-        </div>
-        {especificacoes.split('\n\n').map((p, i) => <p key={i} className="texto-justificado">{p}</p>)}
-
-        <div className="laudo-bloco">
-          <h2 className="laudo-secao">5 A central de gás</h2>
-          <p>Central de GLP: {dados.centralGlp || '—'}</p>
-        </div>
-
-        <div className="laudo-bloco">
-          <h2 className="laudo-secao">6 Pontos de consumo</h2>
-          <p>{dados.pontosConsumo} Pontos de Utilização{dados.notaPontos ? '*' : ''}</p>
-        </div>
-        {dados.notaPontos && <p className="laudo-nota">* {dados.notaPontos}</p>}
-
-        <div className="laudo-bloco">
-          <h2 className="laudo-secao">7 Conclusão</h2>
-          <p className="texto-justificado">{conclusao}</p>
-        </div>
-        {dados.art && <p>Laudo vinculado a ART – CREA/TO nº {dados.art}.</p>}
-        {dados.cidade && <p className="direita">{dados.cidade}{dados.dataLaudo ? `, ${dataExtenso(dados.dataLaudo)}` : ''}.</p>}
-        <div className="so-imprimir assinaturas">
-          <Assinatura nome={dados.responsavelNome} papel={dados.responsavelRegistro || 'Engenheiro responsável'} />
-        </div>
-        <AnexosImpressao laudoId={id} anexos={anexos} numero="8" />
-      </div>
+      <FolhaLaudo
+        tipo="Laudo de GLP"
+        numero={numero}
+        data={dados.dataLaudo ? formatarData(dados.dataLaudo) : undefined}
+        titulo="Laudo de rede e central de GLP"
+        sub={ehPex ? 'Instalação em Pex' : 'Instalação em aço galvanizado'}
+        resumo={[['Pressão de ensaio', `${num(dados.pressaoEnsaioPsi)} psi`], ['Tempo de ensaio', `${num(dados.tempoEnsaioHoras)} h`], ['Pontos de utilização', String(dados.pontosConsumo)]]}
+        partes={[
+          ['Proprietário', [dados.proprietarioNome, dados.proprietarioDocumento && `CNPJ/CPF ${dados.proprietarioDocumento}`].filter(Boolean).join(' · ')],
+          ['Endereço da obra', [dados.enderecoObra, dados.cep && `CEP ${dados.cep}`, dados.cidade && `${dados.cidade}${dados.uf ? ` - ${dados.uf}` : ''}`].filter(Boolean).join('; ')],
+        ]}
+        secoes={[
+          { titulo: 'Notas gerais', conteudo: <TextoLaudo texto={notas} /> },
+          {
+            titulo: 'Materiais utilizados',
+            conteudo: (
+              <>
+                <p>{ehPex ? 'Tubos e conexões Pex.' : 'Tubos e conexões galvanizadas.'}</p>
+                <QuadroLaudo linhas={[['Locais de aplicação', dados.locaisAplicacao], ['Bitola(s) utilizada(s)', dados.bitola]]} />
+              </>
+            ),
+          },
+          { titulo: 'Especificações', conteudo: <TextoLaudo texto={especificacoes} /> },
+          { titulo: 'A central de gás', conteudo: <p>Central de GLP: {dados.centralGlp || '—'}</p> },
+          {
+            titulo: 'Pontos de consumo',
+            conteudo: (
+              <>
+                <p>{dados.pontosConsumo} pontos de utilização{dados.notaPontos ? '*' : ''}</p>
+                {dados.notaPontos && <p className="small">* {dados.notaPontos}</p>}
+              </>
+            ),
+          },
+          { titulo: 'Conclusão', conteudo: <TextoLaudo texto={conclusao} /> },
+        ]}
+        cidade={dados.cidade}
+        dataLaudo={dados.dataLaudo}
+        art={dados.art}
+        responsavel={dados.responsavelNome}
+        registro={dados.responsavelRegistro}
+        laudoId={id}
+        anexos={anexos}
+      />
     </>
   );
 }
@@ -587,9 +352,8 @@ export function LaudoPatologia() {
   const [d, setD] = useState<Patologia | null>(null);
   const [numero, setNumero] = useState<number | null>(null);
   const [erro, setErro] = useState('');
-  const [ok, setOk] = useState('');
+  const [ok, setOk] = useState(useAvisoImportado());
   const [ocupado, setOcupado] = useState(false);
-  const [lendo, setLendo] = useState(false);
 
   useEffect(() => {
     api<{ numero?: number; dados: Patologia }>(`/laudos/${id}`)
@@ -598,33 +362,6 @@ export function LaudoPatologia() {
   }, [id]);
 
   const alterar = (campo: Partial<Patologia>) => setD((x) => (x ? { ...x, ...campo } : x));
-
-  async function lerPdf(arquivo: File | undefined) {
-    if (!arquivo) return;
-    setLendo(true);
-    setErro('');
-    setOk('');
-    try {
-      const base64 = await ARQUIVO_BASE64(arquivo);
-      const r = await api<{ identificacao: Record<string, string> }>('/laudos/ler-identificacao', { metodo: 'POST', corpo: { arquivo: base64, nome: arquivo.name } });
-      const i = r.identificacao;
-      alterar({
-        proprietarioNome: i.proprietarioNome || d?.proprietarioNome || '',
-        proprietarioDocumento: i.proprietarioDocumento || d?.proprietarioDocumento || '',
-        localObra: i.localObra || d?.localObra || '',
-        endereco: i.endereco || d?.endereco || '',
-        cep: i.cep || d?.cep || '',
-        cidade: i.cidade || d?.cidade || '',
-        uf: i.uf || d?.uf || '',
-        art: i.art || d?.art || '',
-      });
-      setOk('Identificação lida do PDF. Confira os campos antes de salvar.');
-    } catch (e) {
-      setErro((e as Error).message);
-    } finally {
-      setLendo(false);
-    }
-  }
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
@@ -652,7 +389,6 @@ export function LaudoPatologia() {
     conclusao: d.conclusaoTexto.trim() || CONCLUSAO_PADRAO,
     acompanhamento: d.acompanhamentoTexto.trim() || ACOMPANHAMENTO_PADRAO,
   };
-  const paragrafos = (t: string) => t.split('\n\n').map((p, i) => <p key={i} className="texto-justificado">{p}</p>);
 
   return (
     <>
@@ -666,14 +402,7 @@ export function LaudoPatologia() {
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {ok && <div className="alerta alerta-ok" role="status">{ok}</div>}
 
-      <div className="card nao-imprimir">
-        <h2>Preencher pela leitura de um laudo (PDF)</h2>
-        <p className="small muted">A IA lê proprietário, endereço e ART de um laudo anterior. Os textos padrão continuam sendo os do modelo.</p>
-        <label className="btn btn-secundario" style={{ cursor: lendo ? 'progress' : 'pointer', alignSelf: 'flex-start' }}>
-          {lendo ? 'Lendo o PDF…' : 'Escolher PDF'}
-          <input type="file" accept="application/pdf" hidden disabled={lendo} onChange={(e) => lerPdf(e.target.files?.[0])} />
-        </label>
-      </div>
+      <CartaoImportarLaudo tipo="patologia" onPreencher={(lidos) => { setErro(''); setOk(''); alterar(lidos as Partial<Patologia>); }} />
 
       <form className="card form nao-imprimir" onSubmit={salvar}>
         <h2>Dados da edificação</h2>
@@ -723,44 +452,38 @@ export function LaudoPatologia() {
 
       <AnexosLaudo laudoId={id} anexos={anexos} recarregar={recarregar} erroCarga={erroCarga} />
 
-      <div className="so-imprimir laudo-impresso">
-        <h2 className="laudo-secao">1 Dados da edificação</h2>
-        <p>Proprietário: {d.proprietarioNome}{d.proprietarioDocumento ? `; CPF/CNPJ: ${d.proprietarioDocumento}` : ''}</p>
-        <p>Local/obra: {d.localObra}</p>
-        <p>Endereço: {d.endereco}{d.cep ? `; CEP: ${d.cep}` : ''}{d.cidade ? `; ${d.cidade}${d.uf ? ` - ${d.uf}` : ''}` : ''}</p>
-
-        <h2 className="laudo-secao">2 Notas gerais</h2>
-        <p>2.1 Vistoria técnica</p>
-        {paragrafos(VISTORIA_NOTAS)}
-
-        <h2 className="laudo-secao">3 O problema</h2>
-        {paragrafos(textos.problema)}
-
-        <h2 className="laudo-secao">4 O objeto</h2>
-        {paragrafos(textos.objeto)}
-
-        <h2 className="laudo-secao">5 Vistoria realizada na unidade autônoma</h2>
-        {paragrafos(textos.vistoria)}
-
-        <h2 className="laudo-secao">6 Hipótese técnica conclusiva</h2>
-        {paragrafos(textos.hipotese)}
-
-        <h2 className="laudo-secao">7 Considerações e orientações</h2>
-        {paragrafos(textos.consideracoes)}
-
-        <h2 className="laudo-secao">8 Conclusão</h2>
-        {paragrafos(textos.conclusao)}
-        {d.art && <p>Laudo vinculado a ART – CREA/TO nº {d.art}.</p>}
-        {d.cidade && <p className="direita">{d.cidade}{d.dataLaudo ? `, ${dataExtenso(d.dataLaudo)}` : ''}.</p>}
-        <div className="so-imprimir assinaturas">
-          <Assinatura nome={d.responsavelNome} papel={d.responsavelRegistro || 'Engenheiro responsável'} />
-        </div>
-
-        <h2 className="laudo-secao">9 Anexo</h2>
-        <p>9.1 Do acompanhamento técnico das correções{d.acompanhamentoData ? ` (${formatarData(d.acompanhamentoData)})` : ''}</p>
-        {paragrafos(textos.acompanhamento)}
-        <AnexosImpressao laudoId={id} anexos={anexos} numero="10" />
-      </div>
+      <FolhaLaudo
+        tipo="Laudo de vistoria"
+        numero={numero}
+        data={d.dataLaudo ? formatarData(d.dataLaudo) : undefined}
+        titulo="Laudo de vistoria técnica"
+        sub={d.localObra || undefined}
+        resumo={[['Data da vistoria', d.dataVistoria ? formatarData(d.dataVistoria) : ''], ['ART', d.art], ['Data do laudo', d.dataLaudo ? formatarData(d.dataLaudo) : '']]}
+        partes={[
+          ['Proprietário', [d.proprietarioNome, d.proprietarioDocumento && `CPF/CNPJ ${d.proprietarioDocumento}`].filter(Boolean).join(' · ')],
+          ['Local e endereço', [d.localObra, d.endereco, d.cep && `CEP ${d.cep}`, d.cidade && `${d.cidade}${d.uf ? ` - ${d.uf}` : ''}`].filter(Boolean).join('; ')],
+        ]}
+        secoes={[
+          { titulo: 'Notas gerais', conteudo: <TextoLaudo texto={VISTORIA_NOTAS} /> },
+          { titulo: 'O problema', conteudo: <TextoLaudo texto={textos.problema} /> },
+          { titulo: 'O objeto', conteudo: <TextoLaudo texto={textos.objeto} /> },
+          { titulo: 'Vistoria realizada na unidade autônoma', conteudo: <TextoLaudo texto={textos.vistoria} /> },
+          { titulo: 'Hipótese técnica conclusiva', conteudo: <TextoLaudo texto={textos.hipotese} /> },
+          { titulo: 'Considerações e orientações', conteudo: <TextoLaudo texto={textos.consideracoes} /> },
+          { titulo: 'Conclusão', conteudo: <TextoLaudo texto={textos.conclusao} /> },
+          {
+            titulo: `Anexo: acompanhamento técnico das correções${d.acompanhamentoData ? ` (${formatarData(d.acompanhamentoData)})` : ''}`,
+            conteudo: <TextoLaudo texto={textos.acompanhamento} />,
+          },
+        ]}
+        cidade={d.cidade}
+        dataLaudo={d.dataLaudo}
+        art={d.art}
+        responsavel={d.responsavelNome}
+        registro={d.responsavelRegistro}
+        laudoId={id}
+        anexos={anexos}
+      />
     </>
   );
 }
@@ -788,9 +511,8 @@ export function LaudoAvaliacao() {
   const [d, setD] = useState<Avaliacao | null>(null);
   const [numero, setNumero] = useState<number | null>(null);
   const [erro, setErro] = useState('');
-  const [ok, setOk] = useState('');
+  const [ok, setOk] = useState(useAvisoImportado());
   const [ocupado, setOcupado] = useState(false);
-  const [lendo, setLendo] = useState(false);
 
   useEffect(() => {
     api<{ numero?: number; dados: Avaliacao }>(`/laudos/${id}`)
@@ -799,32 +521,6 @@ export function LaudoAvaliacao() {
   }, [id]);
 
   const alterar = (campo: Partial<Avaliacao>) => setD((x) => (x ? { ...x, ...campo } : x));
-
-  async function lerPdf(arquivo: File | undefined) {
-    if (!arquivo) return;
-    setLendo(true);
-    setErro('');
-    setOk('');
-    try {
-      const base64 = await ARQUIVO_BASE64(arquivo);
-      const r = await api<{ identificacao: Record<string, string> }>('/laudos/ler-identificacao', { metodo: 'POST', corpo: { arquivo: base64, nome: arquivo.name } });
-      const i = r.identificacao;
-      alterar({
-        solicitante: i.proprietarioNome || d?.solicitante || '',
-        endereco: i.endereco || d?.endereco || '',
-        matricula: i.matricula || d?.matricula || '',
-        zoneamento: i.zoneamento || d?.zoneamento || '',
-        areaTerreno: i.areaTerreno || d?.areaTerreno || '',
-        areaConstruida: i.areaConstruida || d?.areaConstruida || '',
-        art: i.art || d?.art || '',
-      });
-      setOk('Identificação lida do PDF. Confira os campos antes de salvar.');
-    } catch (e) {
-      setErro((e as Error).message);
-    } finally {
-      setLendo(false);
-    }
-  }
 
   async function salvar(e: FormEvent) {
     e.preventDefault();
@@ -857,14 +553,7 @@ export function LaudoAvaliacao() {
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {ok && <div className="alerta alerta-ok" role="status">{ok}</div>}
 
-      <div className="card nao-imprimir">
-        <h2>Preencher pela leitura de um laudo (PDF)</h2>
-        <p className="small muted">A IA lê solicitante, endereço, matrícula e áreas de um laudo anterior. O valor de mercado e o resumo são digitados por você.</p>
-        <label className="btn btn-secundario" style={{ cursor: lendo ? 'progress' : 'pointer', alignSelf: 'flex-start' }}>
-          {lendo ? 'Lendo o PDF…' : 'Escolher PDF'}
-          <input type="file" accept="application/pdf" hidden disabled={lendo} onChange={(e) => lerPdf(e.target.files?.[0])} />
-        </label>
-      </div>
+      <CartaoImportarLaudo tipo="avaliacao" onPreencher={(lidos) => { setErro(''); setOk(''); alterar(lidos as Partial<Avaliacao>); }} />
 
       <form className="card form nao-imprimir" onSubmit={salvar}>
         <h2>Identificação do laudo</h2>
@@ -905,35 +594,39 @@ export function LaudoAvaliacao() {
 
       <AnexosLaudo laudoId={id} anexos={anexos} recarregar={recarregar} erroCarga={erroCarga} />
 
-      <div className="so-imprimir laudo-impresso">
-        <h2 className="laudo-secao">1 Identificação do laudo e resumo da avaliação</h2>
-        <table className="tabela">
-          <tbody>
-            <tr><th style={{ width: '32%' }}>Solicitante</th><td>{d.solicitante}</td></tr>
-            <tr><th>Endereço</th><td>{d.endereco}</td></tr>
-            <tr><th>Matrícula</th><td>{d.matricula}</td></tr>
-            <tr><th>Imóvel</th><td>{d.tipoImovel}</td></tr>
-            <tr><th>Descrição</th><td>{d.descricaoImovel}</td></tr>
-            <tr><th>Área de terreno</th><td>{d.areaTerreno}</td></tr>
-            <tr><th>Área construída</th><td>{d.areaConstruida}</td></tr>
-            <tr><th>Estado de conservação</th><td>{d.estadoConservacao}</td></tr>
-            <tr><th>Idade aparente</th><td>{d.idadeAparente}</td></tr>
-            <tr><th>Zoneamento</th><td>{d.zoneamento}</td></tr>
-            <tr><th>Valor de mercado</th><td>{valorFormatado}{d.valorMercadoExtenso ? ` (${d.valorMercadoExtenso})` : ''}</td></tr>
-            <tr><th>Data-base da avaliação</th><td>{d.dataBase ? formatarData(d.dataBase) : ''}</td></tr>
-          </tbody>
-        </table>
-        {d.resumoTexto && <>
-          <h2 className="laudo-secao">Resumo da avaliação</h2>
-          {d.resumoTexto.split('\n\n').map((p, i) => <p key={i} className="texto-justificado">{p}</p>)}
-        </>}
-        {d.art && <p>Laudo vinculado a ART – CREA/TO nº {d.art}.</p>}
-        {d.dataLaudo && <p className="direita">{dataExtenso(d.dataLaudo)}.</p>}
-        <div className="so-imprimir assinaturas">
-          <Assinatura nome={d.responsavelNome} papel={d.responsavelRegistro || 'Engenheiro responsável'} />
-        </div>
-        <AnexosImpressao laudoId={id} anexos={anexos} />
-      </div>
+      <FolhaLaudo
+        tipo="Relatório de avaliação"
+        numero={numero}
+        data={d.dataLaudo ? formatarData(d.dataLaudo) : undefined}
+        titulo="Relatório técnico de avaliação"
+        sub={d.descricaoImovel || d.tipoImovel || undefined}
+        resumo={[['Valor de mercado', d.valorMercado ? valorFormatado : ''], ['Data-base', d.dataBase ? formatarData(d.dataBase) : ''], ['Área construída', d.areaConstruida]]}
+        partes={[['Solicitante', d.solicitante], ['Endereço do imóvel', d.endereco]]}
+        secoes={[
+          {
+            titulo: 'Identificação do imóvel',
+            conteudo: (
+              <QuadroLaudo
+                linhas={[
+                  ['Matrícula', d.matricula], ['Imóvel', d.tipoImovel], ['Descrição', d.descricaoImovel], ['Área de terreno', d.areaTerreno],
+                  ['Área construída', d.areaConstruida], ['Estado de conservação', d.estadoConservacao], ['Idade aparente', d.idadeAparente],
+                  ['Zoneamento', d.zoneamento],
+                  ['Valor de mercado', d.valorMercado ? `${valorFormatado}${d.valorMercadoExtenso ? ` (${d.valorMercadoExtenso})` : ''}` : ''],
+                  ['Data-base da avaliação', d.dataBase ? formatarData(d.dataBase) : ''],
+                ]}
+              />
+            ),
+          },
+          { titulo: 'Resumo da avaliação', conteudo: d.resumoTexto ? <TextoLaudo texto={d.resumoTexto} /> : null },
+        ]}
+        cidade=""
+        dataLaudo={d.dataLaudo}
+        art={d.art}
+        responsavel={d.responsavelNome}
+        registro={d.responsavelRegistro}
+        laudoId={id}
+        anexos={anexos}
+      />
     </>
   );
 }

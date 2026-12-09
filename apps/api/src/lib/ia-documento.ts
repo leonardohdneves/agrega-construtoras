@@ -21,6 +21,8 @@ export async function chamarIaComFerramenta(opcoes: {
   instrucao: string;
   ferramenta: { name: string; description: string; input_schema: unknown };
   maxTokens?: number;
+  /** Tempo máximo da chamada, em ms (padrão 90 s). Leituras com muito texto de saída precisam de mais. */
+  limiteMs?: number;
 }): Promise<Record<string, unknown>> {
   const chave = process.env.ANTHROPIC_API_KEY?.trim();
   if (!chave) throw new ErroIa('A leitura por IA não está configurada.');
@@ -39,7 +41,7 @@ export async function chamarIaComFerramenta(opcoes: {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': chave, 'anthropic-version': '2023-06-01' },
       body: JSON.stringify(pedido),
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(opcoes.limiteMs ?? 90_000),
     });
   } catch {
     throw new ErroIa('Não consegui falar com o serviço de IA agora. Tente de novo em instantes.');

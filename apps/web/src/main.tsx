@@ -78,6 +78,7 @@ import { EngCampoRelatorios, EngCanteiroOsImprimir } from './paginas/EngCampoRel
 import { PortalTerceiro } from './paginas/PortalTerceiro';
 import { EngCampoOs } from './paginas/EngCampoOs';
 import { LaudosLista, LaudoGlp, LaudoPatologia, LaudoAvaliacao } from './paginas/Laudos';
+import { LaudoEstrutural } from './paginas/LaudoEstrutural';
 import { EngAcompanhamento } from './paginas/EngAcompanhamento';
 import { GerAdministrativo, GerFinanceiro, GerObras } from './paginas/GerAbas';
 import { MuralAvisos } from './paginas/Mural';
@@ -221,6 +222,8 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="laudos/patologias/:id" element={<Protegido perfis={['dono', 'gestor']}><LaudoPatologia /></Protegido>} />
             <Route path="laudos/avaliacoes" element={<Protegido perfis={['dono', 'gestor']}><LaudosLista tipo="avaliacao" titulo="Laudo de avaliações" descricao="Laudos de avaliação de imóveis e bens." /></Protegido>} />
             <Route path="laudos/patologias" element={<Protegido perfis={['dono', 'gestor']}><LaudosLista tipo="patologia" titulo="Laudo de patologias" descricao="Laudos de patologias da construção." /></Protegido>} />
+            <Route path="laudos/estruturais" element={<Protegido perfis={['dono', 'gestor']}><LaudosLista tipo="estrutural" titulo="Laudo estrutural" descricao="Vistoria e análise de estruturas existentes: fissuras, deformações, corrosão e mudança de uso." /></Protegido>} />
+            <Route path="laudos/estruturais/:id" element={<Protegido perfis={['dono', 'gestor']}><LaudoEstrutural /></Protegido>} />
             <Route path="eng/rdo" element={<Protegido perfis={['dono', 'gestor']}><EngRdoObras /></Protegido>} />
             <Route path="eng/rdo/:obraId" element={<Protegido perfis={['dono', 'gestor']}><EngRdoObra /></Protegido>} />
             <Route path="eng/rdo/:obraId/:rdoId" element={<Protegido perfis={['dono', 'gestor']}><EngRdoDetalhe /></Protegido>} />

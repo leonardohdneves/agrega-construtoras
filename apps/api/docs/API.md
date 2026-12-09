@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 479 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 478 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -237,7 +237,7 @@ Total: 479 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Laudos
 
-11 rotas.
+10 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -250,8 +250,7 @@ Total: 479 rotas, 12 públicas, 4 do legado da concreteira.
 | `POST /api/laudos/{id}/anexos` |  | Dono, Gestor |  | `nome`*, `tipo`*, `categoria`, `legenda`, `arquivo`* |
 | `GET /api/laudos/{id}/anexos/{anexoId}` |  | Dono, Gestor |  |  |
 | `DELETE /api/laudos/{id}/anexos/{anexoId}` |  | Dono, Gestor |  |  |
-| `POST /api/laudos/ler-identificacao` |  | Dono, Gestor |  | `arquivo`*, `nome` |
-| `POST /api/laudos/ler-glp` |  | Dono, Gestor |  | `arquivo`*, `nome` |
+| `POST /api/laudos/importar` |  | Dono, Gestor |  | `arquivo`*, `nome`, `tipo`* |
 
 ## Suprimentos
 
