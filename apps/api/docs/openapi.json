@@ -33681,7 +33681,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:222",
+        "x-fonte": "src/rotas/laudos.ts:173",
         "parameters": [
           {
             "name": "tipo",
@@ -33706,7 +33706,8 @@
                     "enum": [
                       "glp",
                       "avaliacao",
-                      "patologia"
+                      "patologia",
+                      "estrutural"
                     ]
                   }
                 },
@@ -33750,7 +33751,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:241"
+        "x-fonte": "src/rotas/laudos.ts:192"
       }
     },
     "/api/laudos/{id}": {
@@ -33797,7 +33798,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:256"
+        "x-fonte": "src/rotas/laudos.ts:207"
       },
       "put": {
         "requestBody": {
@@ -33865,7 +33866,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:263"
+        "x-fonte": "src/rotas/laudos.ts:214"
       },
       "delete": {
         "parameters": [
@@ -33910,7 +33911,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:278"
+        "x-fonte": "src/rotas/laudos.ts:229"
       }
     },
     "/api/laudos/{id}/anexos": {
@@ -33957,7 +33958,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:325"
+        "x-fonte": "src/rotas/laudos.ts:276"
       },
       "post": {
         "requestBody": {
@@ -34052,7 +34053,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:294"
+        "x-fonte": "src/rotas/laudos.ts:245"
       }
     },
     "/api/laudos/{id}/anexos/{anexoId}": {
@@ -34107,7 +34108,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:345"
+        "x-fonte": "src/rotas/laudos.ts:296"
       },
       "delete": {
         "parameters": [
@@ -34160,10 +34161,10 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:364"
+        "x-fonte": "src/rotas/laudos.ts:315"
       }
     },
-    "/api/laudos/ler-identificacao": {
+    "/api/laudos/importar": {
       "post": {
         "requestBody": {
           "required": true,
@@ -34178,11 +34179,22 @@
                   },
                   "nome": {
                     "type": "string",
-                    "maxLength": 200
+                    "maxLength": 200,
+                    "default": ""
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "glp",
+                      "avaliacao",
+                      "patologia",
+                      "estrutural"
+                    ]
                   }
                 },
                 "required": [
-                  "arquivo"
+                  "arquivo",
+                  "tipo"
                 ],
                 "additionalProperties": false
               }
@@ -34207,7 +34219,7 @@
         "tags": [
           "Laudos"
         ],
-        "operationId": "post_laudos_ler_identificacao",
+        "operationId": "post_laudos_importar",
         "security": [
           {
             "sessao": []
@@ -34221,68 +34233,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:389"
-      }
-    },
-    "/api/laudos/ler-glp": {
-      "post": {
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "arquivo": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "nome": {
-                    "type": "string",
-                    "maxLength": 200
-                  }
-                },
-                "required": [
-                  "arquivo"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Sucesso. Formato ainda não descrito."
-          },
-          "default": {
-            "description": "Erro.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Laudos"
-        ],
-        "operationId": "post_laudos_ler_glp",
-        "security": [
-          {
-            "sessao": []
-          }
-        ],
-        "x-acesso": {
-          "publica": false,
-          "modulo": "laudos",
-          "perfis": [
-            "dono",
-            "gestor"
-          ]
-        },
-        "x-fonte": "src/rotas/laudos.ts:432"
+        "x-fonte": "src/rotas/laudos.ts:343"
       }
     },
     "/api/mural/painel": {
