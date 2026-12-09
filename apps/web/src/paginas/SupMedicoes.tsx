@@ -25,7 +25,7 @@ import {
 const FILTROS = [
   { id: '', texto: 'Recentes' },
   { id: 'aprovacao', texto: 'Para aprovar' },
-  { id: 'autorizar', texto: 'Falta autorizar pagamento' },
+  { id: 'autorizar', texto: 'Aguardando nota e autorização' },
   { id: 'aprovadas', texto: 'Aprovadas' },
   { id: 'canceladas', texto: 'Reprovadas e canceladas' },
 ];
@@ -108,6 +108,14 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
   const [valorGlobal, setValorGlobal] = useState(inicial && contrato.tipo === 'global' ? moedaCampo(inicial.valor) : '');
   // Em cada linha vale a quantidade; digitando o % ou o valor, ela é calculada. Guarda o texto do campo em edição.
   const [edicao, setEdicao] = useState<{ chave: string; texto: string } | null>(null);
+  // Valor digitado (ou calculado do %) que vale exatamente: a quantidade tem só 3 casas e não reproduz o centavo.
+  const [exatos, setExatos] = useState<Record<string, number>>(() =>
+    Object.fromEntries(
+      (inicial?.itens ?? [])
+        .filter((x) => x.atual > 0 && Math.abs(x.valorAtual - x.atual * x.precoUnitario) > 0.005)
+        .map((x) => [x.contratoItemId, x.valorAtual]),
+    ),
+  );
   const [pctTodos, setPctTodos] = useState('');
   const [ds, setDs] = useState<{ descricao: string; valor: string }[]>(() => (inicial?.descontos ?? []).map((x) => ({ descricao: x.descricao, valor: moedaCampo(x.valor) })));
   const [erro, setErro] = useState('');
@@ -130,15 +138,18 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
     setModoGlobal('quantidades');
     setQs(Object.fromEntries([...somas].map(([item, q]) => [item, campoNumero(Math.round(q * 1000) / 1000)])));
     setOsUsadas(osPendentes.map((o) => o.id));
+    setExatos({});
   }
 
   const r3 = (n: number) => Math.round(n * 1000) / 1000;
   const qtdItem = (i: { id: string }) => r3(lerNumero(qs[i.id] ?? '') ?? 0);
-  const valorItem = (i: { id: string; precoUnitario: number }) => Math.round(qtdItem(i) * i.precoUnitario * 100) / 100;
+  const valorItem = (i: { id: string; precoUnitario: number }) => exatos[i.id] ?? Math.round(qtdItem(i) * i.precoUnitario * 100) / 100;
+  const pctItem = (i: { id: string; quantidade: number; precoUnitario: number }) => (i.quantidade * i.precoUnitario > 0 ? (valorItem(i) / (i.quantidade * i.precoUnitario)) * 100 : (qtdItem(i) / i.quantidade) * 100);
   // Saldo disponível para esta medição = saldo aprovado − pendentes de outras medições.
   const disponivelItem = (i: Contrato['itens'][number]) => r3(i.saldo - i.pendente + (inicial?.itens.find((x) => x.contratoItemId === i.id)?.atual ?? 0));
   const preencher = (q: (i: Contrato['itens'][number]) => number) => {
     setEdicao(null);
+    setExatos({});
     setQs(Object.fromEntries(contrato.itens.map((i) => { const n = r3(Math.max(0, q(i))); return [i.id, n ? campoNumero(n) : '']; })));
   };
   function aplicarPct() {
@@ -147,10 +158,12 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
     setErro('');
     preencher((i) => Math.min((i.quantidade * p) / 100, disponivelItem(i)));
   }
-  function digitar(chave: string, texto: string, item: string, paraQuantidade: (n: number) => number) {
+  function digitar(chave: string, texto: string, item: string, paraQuantidade: (n: number) => number, paraValor: (n: number) => number) {
     setEdicao({ chave, texto });
     const n = lerNumero(texto);
     setQs({ ...qs, [item]: n === null ? '' : campoNumero(r3(paraQuantidade(n))) });
+    const { [item]: _antigo, ...resto } = exatos;
+    setExatos(n === null ? resto : { ...resto, [item]: Math.round(paraValor(n) * 100) / 100 });
   }
   const totalDescontos = ds.reduce((s, x) => s + (lerNumero(x.valor) ?? 0), 0);
 
@@ -174,7 +187,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
     try {
       const corpo: Record<string, unknown> = { contratoId: contrato.id, ...f, observacao: f.observacao || null };
       if (porItens) {
-        corpo.itens = contrato.itens.map((i) => ({ contratoItemId: i.id, quantidade: qtdItem(i) })).filter((x) => x.quantidade > 0);
+        corpo.itens = contrato.itens.map((i) => ({ contratoItemId: i.id, quantidade: qtdItem(i), ...(exatos[i.id] !== undefined ? { valor: exatos[i.id] } : {}) })).filter((x) => x.quantidade > 0);
         if (!(corpo.itens as unknown[]).length) throw new Error('Informe a quantidade executada de pelo menos um item.');
       } else {
         const v = lerNumero(valorGlobal);
@@ -287,17 +300,17 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
                         {q > disponivel + 0.0005 && <div className="small tom-perigo">passa do saldo</div>}
                       </td>
                       <td style={{ textAlign: 'right' }}>
-                        <input aria-label={`Quantidade de ${i.descricao}`} className="mono" inputMode="decimal" style={{ width: 90 }} value={qs[i.id] ?? ''} onChange={(e) => { setEdicao(null); setQs({ ...qs, [i.id]: e.target.value }); }} />
+                        <input aria-label={`Quantidade de ${i.descricao}`} className="mono" inputMode="decimal" style={{ width: 90 }} value={qs[i.id] ?? ''} onChange={(e) => { setEdicao(null); setQs({ ...qs, [i.id]: e.target.value }); const { [i.id]: _antigo, ...resto } = exatos; setExatos(resto); }} />
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <input aria-label={`Percentual de ${i.descricao}`} className="mono" inputMode="decimal" style={{ width: 72 }} disabled={!i.quantidade}
-                          value={edicao?.chave === chaveP ? edicao.texto : q ? campoNumero((q / i.quantidade) * 100, 2) : ''}
-                          onChange={(e) => digitar(chaveP, e.target.value, i.id, (n) => (i.quantidade * n) / 100)} onBlur={() => setEdicao(null)} />
+                          value={edicao?.chave === chaveP ? edicao.texto : q ? campoNumero(pctItem(i), 4) : ''}
+                          onChange={(e) => digitar(chaveP, e.target.value, i.id, (n) => (i.quantidade * n) / 100, (n) => (i.quantidade * i.precoUnitario * n) / 100)} onBlur={() => setEdicao(null)} />
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <input aria-label={`Valor de ${i.descricao}`} className="mono" inputMode="decimal" style={{ width: 100 }} disabled={!i.precoUnitario}
                           value={edicao?.chave === chaveV ? edicao.texto : q ? moedaCampo(valorItem(i)) : ''}
-                          onChange={(e) => digitar(chaveV, e.target.value, i.id, (n) => n / i.precoUnitario)} onBlur={() => setEdicao(null)} />
+                          onChange={(e) => digitar(chaveV, e.target.value, i.id, (n) => n / i.precoUnitario, (n) => n)} onBlur={() => setEdicao(null)} />
                       </td>
                     </tr>
                   );
@@ -305,7 +318,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
               </tbody>
             </table>
           </div>
-          <span className="small muted">Digite em qualquer uma das três colunas; as outras duas se calculam. A quantidade tem até 3 casas, e o valor gravado é o recalculado.</span>
+          <span className="small muted">Digite em qualquer uma das três colunas; as outras duas se calculam. O percentual aceita até 4 casas. A quantidade tem até 3 casas; o valor que você digita (ou que sai do %) é gravado exatamente como está.</span>
         </>
       )}
       <div className="campos">
@@ -336,7 +349,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
         <textarea id="md-obs" rows={2} maxLength={1000} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} placeholder="Frentes de serviço, ocorrências, fotos arquivadas…" />
       </div>
       <div className="acoes">
-        <button className="btn btn-primario" type="submit" disabled={ocupado}>{ocupado ? 'Salvando…' : inicial ? 'Salvar alterações' : 'Salvar medição'}</button>
+        <button className="btn btn-primario" type="submit" disabled={ocupado}>{ocupado ? 'Salvando…' : inicial ? 'Salvar e enviar ao gestor' : 'Lançar e enviar ao gestor'}</button>
         {aoCancelar && <button className="btn btn-secundario" type="button" onClick={aoCancelar}>Cancelar</button>}
       </div>
     </form>
@@ -529,6 +542,8 @@ export function MedicaoDetalhe() {
 
   if (!m) return erro ? <div className="alerta alerta-erro">{erro}</div> : <p className="muted">Carregando…</p>;
   const editavel = m.status === 'rascunho' || m.status === 'reprovada';
+  // Aguardando o gestor, ainda dá para corrigir: ao salvar, a medição volta para a aprovação.
+  const corrigivel = editavel || m.status === 'aguardando_aprovacao';
   const k = m.contrato;
 
   return (
@@ -562,7 +577,7 @@ export function MedicaoDetalhe() {
       {m.status === 'aguardando_aprovacao' && <div className="alerta alerta-info nao-imprimir">Aguardando aprovação desde {formatarDataHora(m.enviadoAprovacaoEm)}. {m.regrasAprovacao}</div>}
 
       {modo === 'editar' ? (
-        contrato ? <FormMedicao contrato={contrato} inicial={m} aoSalvar={(n) => { setM(n); setModo(null); setAviso('Medição alterada.'); }} aoCancelar={() => setModo(null)} /> : <p className="muted">Carregando…</p>
+        contrato ? <FormMedicao contrato={contrato} inicial={m} aoSalvar={(n) => { setM(n); setModo(null); setAviso(n.status === 'aprovada' ? 'Medição alterada e aprovada automaticamente.' : 'Medição alterada e enviada de novo ao gestor para aprovação.'); }} aoCancelar={() => setModo(null)} /> : <p className="muted">Carregando…</p>
       ) : (
         <>
           <div className="card doc-partes">
@@ -666,20 +681,18 @@ export function MedicaoDetalhe() {
           {!modo && (
             <div className="acoes nao-imprimir">
               {editavel && (
-                <>
-                  <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar('enviar-aprovacao', 'Medição enviada para aprovação. Ela aparece em Gerencial › Aprovações e no painel do dono.')}>
-                    Enviar para aprovação
-                  </button>
-                  <button className="btn btn-secundario" type="button" onClick={() => setModo('editar')}>Editar</button>
-                </>
+                <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar('enviar-aprovacao', 'Medição enviada para aprovação. Ela aparece em Gerencial › Aprovações e no painel do dono.')}>
+                  Enviar para aprovação
+                </button>
               )}
+              {corrigivel && <button className="btn btn-secundario" type="button" onClick={() => setModo('editar')}>Editar</button>}
               {m.status === 'aguardando_aprovacao' && m.podeAprovar && (
                 <>
                   <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar('aprovar', 'Medição aprovada.')}>Aprovar</button>
                   <button className="btn btn-secundario" type="button" onClick={() => setModo('reprovar')}>Reprovar</button>
                 </>
               )}
-              {m.status === 'aprovada' && !m.autorizacao && !m.notaId && <button className="btn btn-primario" type="button" onClick={() => setModo('autorizar')}>Gerar autorização de pagamento</button>}
+              {m.status === 'aprovada' && !m.autorizacao && !m.notaId && <button className="btn btn-primario" type="button" onClick={() => setModo('autorizar')}>Pedir autorização de pagamento</button>}
               {m.status !== 'cancelada' && !m.autorizacao && !m.notaId && <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar('cancelar', 'Medição cancelada.')}>Cancelar medição</button>}
             </div>
           )}

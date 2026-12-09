@@ -496,7 +496,7 @@ const esquemaMedicao = z.object({
   periodoFim: dataObr('Informe o fim do período medido.'),
   data: dataOpc,
   observacao: texto(1000),
-  itens: z.array(z.object({ contratoItemId: z.string().regex(UUID), quantidade: naoNegativo('Quantidade inválida.') })).max(200).optional().default([]),
+  itens: z.array(z.object({ contratoItemId: z.string().regex(UUID), quantidade: naoNegativo('Quantidade inválida.'), valor: z.number().positive().max(1e12).optional() })).max(200).optional().default([]),
   valor: z.union([positivo('Valor inválido.'), z.null()]).optional().default(null),
   percentual: z.union([positivo('Percentual inválido.'), z.null()]).optional().default(null),
   // Valores a deduzir do pagamento ao terceiro (adiantamento, alimentação, EPI...).
@@ -506,6 +506,15 @@ const esquemaMedicao = z.object({
     .optional()
     .default([]),
 });
+
+/** Lançada a medição, ela segue sozinha para o gestor (ou já sai aprovada, se o valor está abaixo do limite de dispensa). */
+async function encaminharAoGestor(c: Cliente, empresaId: string, usuarioId: string, medicaoId: string) {
+  const v = Number((await c.query('SELECT valor_centavos FROM medicoes WHERE id = $1', [medicaoId])).rows[0].valor_centavos);
+  if (dispensaAprovacao(v, await lerRegras(c, empresaId)))
+    await c.query("UPDATE medicoes SET status = 'aprovada', enviado_aprovacao_em = now(), aprovado_em = now(), aprovado_por_id = NULL, aprovacao_automatica = true, motivo_reprovacao = NULL WHERE id = $1", [medicaoId]);
+  else await c.query("UPDATE medicoes SET status = 'aguardando_aprovacao', enviado_aprovacao_em = now(), motivo_reprovacao = NULL WHERE id = $1", [medicaoId]);
+  await auditar(c, { empresaId, usuarioId, acao: 'alterar', entidade: 'medicoes', entidadeId: medicaoId, depois: { acao: 'enviar para aprovação', valor: v / 100, automatico: true } });
+}
 
 /** Grava os itens (ou o valor do contrato global) e confere o saldo. Devolve o valor em centavos. */
 async function gravarMedicao(c: Cliente, empresaId: string, medicaoId: string, k: LinhaContrato, d: z.infer<typeof esquemaMedicao>) {
@@ -539,7 +548,15 @@ async function gravarMedicao(c: Cliente, empresaId: string, medicaoId: string, k
       const saldo = Number(i.quantidade) - Number(i.outros);
       if (l.quantidade > saldo + 0.0005)
         throw new ErroHttp(409, `"${i.descricao}": a medição (${l.quantidade.toLocaleString('pt-BR')}) passa do saldo do contrato (${r3(saldo).toLocaleString('pt-BR')} ${i.unidade}). Faça um aditivo no contrato antes.`);
-      const v = Math.round(r3(l.quantidade) * Number(i.preco_unitario_centavos));
+      const preco = Number(i.preco_unitario_centavos);
+      let v = Math.round(r3(l.quantidade) * preco);
+      // Valor digitado na tela: vale exatamente o que foi digitado, desde que bata com a quantidade
+      // (a quantidade tem 3 casas, então o valor difere até meio milésimo do preço, mais um centavo).
+      const digitado = (l as { valor?: number }).valor;
+      if (digitado !== undefined) {
+        const vc = cent(digitado);
+        if (Math.abs(vc - r3(l.quantidade) * preco) <= preco * 0.0005 + 1) v = vc;
+      }
       total += v;
       await c.query('INSERT INTO medicoes_itens (empresa_id, medicao_id, contrato_item_id, quantidade, valor_centavos) VALUES ($1,$2,$3,$4,$5)', [empresaId, medicaoId, i.id, r3(l.quantidade), v]);
     }
@@ -990,6 +1007,7 @@ export function rotasContratos(banco: Banco) {
         const v = await gravarMedicao(c, empresaId, m.id, k, d);
         await conferirAferido(c, m.id, k.id as string, d.justificativaSemAfericao ?? null, liberaSemAfericao(u));
         if (d.osIds?.length) await ligarOsNaMedicao(c, k.id as string, m.id, d.osIds);
+        await encaminharAoGestor(c, empresaId, u.id, m.id);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'criar', entidade: 'medicoes', entidadeId: m.id, depois: { numero, contrato: k.numero, valor: v / 100 } });
         return m.id as string;
       });
@@ -1010,7 +1028,7 @@ export function rotasContratos(banco: Banco) {
       const u = usuarioDe(req);
       await emTransacao(banco, async (c) => {
         const m = await medicaoPara(c, empresaId, req.params.id);
-        if (!['rascunho', 'reprovada'].includes(m.status)) throw new ErroHttp(409, 'Só medição em rascunho ou reprovada é alterada.');
+        if (!['rascunho', 'reprovada', 'aguardando_aprovacao'].includes(m.status)) throw new ErroHttp(409, 'Só medição em rascunho, reprovada ou aguardando aprovação é alterada.');
         if (d.contratoId !== m.contrato_id) throw new ErroHttp(400, 'A medição não muda de contrato.');
         const k = await carregarContrato(c, empresaId, m.contrato_id);
         await c.query("UPDATE medicoes SET periodo_inicio = $2, periodo_fim = $3, data = coalesce($4, data), observacao = $5, status = 'rascunho', motivo_reprovacao = NULL WHERE id = $1", [m.id, d.periodoInicio, d.periodoFim, d.data, d.observacao]);
@@ -1019,6 +1037,7 @@ export function rotasContratos(banco: Banco) {
         // As OS ligadas são repartidas de novo sobre as quantidades alteradas.
         const ligadas = d.osIds ?? (await c.query('SELECT os_id FROM medicoes_os WHERE medicao_id = $1', [m.id])).rows.map((x) => x.os_id as string);
         await ligarOsNaMedicao(c, k.id as string, m.id, ligadas);
+        await encaminharAoGestor(c, empresaId, u.id, m.id);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'medicoes', entidadeId: m.id, antes: { valor: Number(m.valor_centavos) / 100 }, depois: { valor: v / 100 } });
       });
       return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };
