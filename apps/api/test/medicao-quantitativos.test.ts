@@ -80,3 +80,23 @@ test('medição lançada segue sozinha para o gestor; editar enquanto aguarda re
   // Aprovada, ela é alterada só depois de reaberta: o PUT recusa.
   assert.equal((await ctx.pedir('dono', 'PUT', `/api/sup/medicoes/${m.corpo.medicao.id}`, { corpo: corpo(30) })).status, 409);
 });
+
+test('o número da medição conta só as que valem: cancelada e reprovada não ocupam número e as demais se renumeram', { skip: semBanco }, async () => {
+  const k = (await ctx.pedir('dono', 'POST', '/api/sup/contratos', { corpo: { ...base, valorGlobal: 9000, itens: [{ descricao: 'Pintura', unidade: 'm2', quantidade: 900, precoUnitario: 10 }] } })).corpo.contrato;
+  await ctx.banco.query("UPDATE contratos SET status = 'vigente' WHERE id = $1", [k.id]);
+  const lancar = async () => (await ctx.pedir('dono', 'POST', '/api/sup/medicoes', { corpo: { contratoId: k.id, periodoInicio: '2026-12-01', periodoFim: '2026-12-07', itens: [{ contratoItemId: k.itens[0].id, quantidade: 10 }] } })).corpo.medicao;
+  const ordem = async () => (await ctx.banco.query('SELECT sequencia FROM medicoes WHERE contrato_id = $1 ORDER BY numero', [k.id])).rows.map((r) => r.sequencia);
+  const a = await lancar();
+  const b = await lancar();
+  assert.deepEqual([a.sequencia, b.sequencia], [1, 2]);
+  // Cancelar a primeira: a segunda passa a ser a 1ª e a cancelada fica sem ordem.
+  await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${a.id}/cancelar`);
+  assert.deepEqual(await ordem(), [null, 1]);
+  // Reprovada também não ocupa número: a nova medição é a 2ª.
+  await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${b.id}/reprovar`, { corpo: { motivo: 'Quantidade errada' } });
+  const c = await lancar();
+  assert.equal(c.sequencia, 1);
+  // Corrigir a reprovada a traz de volta, na ordem em que foi lançada.
+  await ctx.pedir('dono', 'PUT', `/api/sup/medicoes/${b.id}`, { corpo: { contratoId: k.id, periodoInicio: '2026-12-01', periodoFim: '2026-12-07', itens: [{ contratoItemId: k.itens[0].id, quantidade: 5 }] } });
+  assert.deepEqual(await ordem(), [null, 1, 2]);
+});

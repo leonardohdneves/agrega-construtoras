@@ -10,6 +10,7 @@ import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
 import { lerQuery, opcaoQuery } from '../lib/consulta.ts';
 import { hojeBrasil } from '../lib/frota.ts';
 import { somarDias, somarMeses } from '../lib/financeiro.ts';
+import { renumerarMedicoes } from '../lib/medicao-ordem.ts';
 import { dispensaAprovacao, lerRegras, podeAprovar, proximoNumero, textoRegras } from '../lib/aprovacao.ts';
 import { codigoOs } from '../lib/canteiro-kanban.ts';
 import { caminhoDaRota, empresaDo, exigir } from '../sessao.ts';
@@ -587,13 +588,12 @@ export async function registrarMedicaoDaNota(c: Cliente, empresaId: string, n: R
   const temItens = (await c.query('SELECT 1 FROM contratos_itens WHERE contrato_id = $1 LIMIT 1', [k.id])).rowCount;
   if (temItens && !itens.length) throw new ErroHttp(400, 'Informe as quantidades do contrato entregues nesta nota.');
   const numero = await proximoNumero(c, 'medicoes', empresaId);
-  const sequencia = Number((await c.query('SELECT coalesce(max(sequencia), 0) + 1 AS n FROM medicoes WHERE contrato_id = $1', [k.id])).rows[0].n);
   const data = String(n.data_emissao instanceof Date ? n.data_emissao.toISOString() : n.data_emissao ?? hojeBrasil()).slice(0, 10);
   const documento = `Nota ${n.numero ?? 's/n'}`;
   const m = (
     await c.query(
-      'INSERT INTO medicoes (empresa_id, numero, contrato_id, sequencia, periodo_inicio, periodo_fim, data, observacao, criado_por_id, nota_id) VALUES ($1,$2,$3,$4,$5,$5,$5,$6,$7,$8) RETURNING id',
-      [empresaId, numero, k.id, sequencia, data, `Entrega registrada pela ${documento}. O pagamento é o da nota.`, usuarioId, n.id],
+      'INSERT INTO medicoes (empresa_id, numero, contrato_id, periodo_inicio, periodo_fim, data, observacao, criado_por_id, nota_id) VALUES ($1,$2,$3,$4,$4,$4,$5,$6,$7) RETURNING id',
+      [empresaId, numero, k.id, data, `Entrega registrada pela ${documento}. O pagamento é o da nota.`, usuarioId, n.id],
     )
   ).rows[0];
   await gravarMedicao(c, empresaId, m.id, k, {
@@ -601,6 +601,7 @@ export async function registrarMedicaoDaNota(c: Cliente, empresaId: string, n: R
     itens: temItens ? itens : [], valor: temItens ? null : Number(n.total_centavos) / 100, percentual: null, descontos: [],
   });
   await c.query("UPDATE medicoes SET status = 'aprovada', aprovado_em = now(), aprovado_por_id = $2 WHERE id = $1", [m.id, usuarioId]);
+  await renumerarMedicoes(c, k.id as string);
   await auditar(c, { empresaId, usuarioId, acao: 'criar', entidade: 'medicoes', entidadeId: m.id, depois: { numero, origem: documento } });
 }
 
@@ -997,17 +998,17 @@ export function rotasContratos(banco: Banco) {
         const k = await carregarContrato(c, empresaId, d.contratoId, true);
         if (k.status !== 'vigente') throw new ErroHttp(409, 'Só contrato vigente (aprovado) recebe medição.');
         const numero = await proximoNumero(c, 'medicoes', empresaId);
-        const seq = Number((await c.query('SELECT coalesce(max(sequencia), 0) + 1 AS n FROM medicoes WHERE contrato_id = $1', [k.id])).rows[0].n);
         const m = (
           await c.query(
-            'INSERT INTO medicoes (empresa_id, numero, contrato_id, sequencia, periodo_inicio, periodo_fim, data, observacao, criado_por_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id',
-            [empresaId, numero, k.id, seq, d.periodoInicio, d.periodoFim, d.data ?? hojeBrasil(), d.observacao, u.id],
+            'INSERT INTO medicoes (empresa_id, numero, contrato_id, periodo_inicio, periodo_fim, data, observacao, criado_por_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id',
+            [empresaId, numero, k.id, d.periodoInicio, d.periodoFim, d.data ?? hojeBrasil(), d.observacao, u.id],
           )
         ).rows[0];
         const v = await gravarMedicao(c, empresaId, m.id, k, d);
         await conferirAferido(c, m.id, k.id as string, d.justificativaSemAfericao ?? null, liberaSemAfericao(u));
         if (d.osIds?.length) await ligarOsNaMedicao(c, k.id as string, m.id, d.osIds);
         await encaminharAoGestor(c, empresaId, u.id, m.id);
+        await renumerarMedicoes(c, k.id as string);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'criar', entidade: 'medicoes', entidadeId: m.id, depois: { numero, contrato: k.numero, valor: v / 100 } });
         return m.id as string;
       });
@@ -1038,6 +1039,7 @@ export function rotasContratos(banco: Banco) {
         const ligadas = d.osIds ?? (await c.query('SELECT os_id FROM medicoes_os WHERE medicao_id = $1', [m.id])).rows.map((x) => x.os_id as string);
         await ligarOsNaMedicao(c, k.id as string, m.id, ligadas);
         await encaminharAoGestor(c, empresaId, u.id, m.id);
+        await renumerarMedicoes(c, k.id as string);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'medicoes', entidadeId: m.id, antes: { valor: Number(m.valor_centavos) / 100 }, depois: { valor: v / 100 } });
       });
       return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };
@@ -1082,6 +1084,7 @@ export function rotasContratos(banco: Banco) {
         if (m.status !== 'aguardando_aprovacao') throw new ErroHttp(409, 'Esta medição não está aguardando aprovação.');
         if (!podeAprovar(u, Number(m.valor_centavos), await lerRegras(c, empresaId))) throw new ErroHttp(403, 'Você não tem alçada para reprovar este valor.');
         await c.query("UPDATE medicoes SET status = 'reprovada', motivo_reprovacao = $2, aprovado_por_id = $3, aprovado_em = now() WHERE id = $1", [m.id, d.motivo, u.id]);
+        await renumerarMedicoes(c, m.contrato_id);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'medicoes', entidadeId: m.id, depois: { acao: 'reprovar', motivo: d.motivo } });
       });
       return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };
@@ -1097,6 +1100,7 @@ export function rotasContratos(banco: Banco) {
         if ((await c.query("SELECT 1 FROM autorizacoes_pagamento WHERE medicao_id = $1 AND status IN ('aguardando_aprovacao', 'aprovada')", [m.id])).rowCount)
           throw new ErroHttp(409, 'Há autorização de pagamento desta medição. Cancele a autorização antes.');
         await c.query("UPDATE medicoes SET status = 'cancelada', atualizado_em = now() WHERE id = $1", [m.id]);
+        await renumerarMedicoes(c, m.contrato_id);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'medicoes', entidadeId: m.id, antes: { status: m.status }, depois: { status: 'cancelada' } });
       });
       return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };

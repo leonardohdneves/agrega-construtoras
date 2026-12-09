@@ -10,6 +10,7 @@ import {
   campoNumero,
   nomeFornecedor,
   numeroDoc,
+  ordinalMedicao,
   precoUn,
   qtd,
   Selo,
@@ -548,7 +549,7 @@ export function ContratoDetalhe() {
                 <tbody>
                   {k.medicoes.map((m) => (
                     <tr key={m.id}>
-                      <td><Link to={`/sup/medicoes/${m.id}`}>{m.sequencia}ª medição</Link> <span className="small muted mono">nº {numeroDoc(m.numero)}</span></td>
+                      <td><Link to={`/sup/medicoes/${m.id}`}>{ordinalMedicao(m)}</Link> <span className="small muted mono">nº {numeroDoc(m.numero)}</span></td>
                       <td>{formatarData(m.periodoInicio)} a {formatarData(m.periodoFim)}</td>
                       <td className="mono" style={{ textAlign: 'right' }}>{formatarMoeda(m.valor)}</td>
                       <td><Selo s={SELO_MEDICAO[m.status]} /></td>

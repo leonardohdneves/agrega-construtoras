@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, NOMES_FORMA, type FormaPagamento } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
-import { Assinatura, numeroDoc, porExtenso, Selo, SELO_AUTORIZACAO, type Autorizacao, type AutorizacaoResumo } from '../componentes/Suprimentos';
+import { Assinatura, numeroDoc, ordinalMedicao, porExtenso, Selo, SELO_AUTORIZACAO, type Autorizacao, type AutorizacaoResumo } from '../componentes/Suprimentos';
 import { useSessao } from '../sessao';
 
 const FILTROS = [
@@ -107,7 +107,7 @@ export function AutorizacaoDetalhe() {
   const f = a.contrato.fornecedor;
   const ref = a.tipo === 'caucao'
     ? `liberação da caução retida no contrato nº ${numeroDoc(a.contrato.numero)} (${a.contrato.objeto})`
-    : `${a.medicao!.sequencia}ª medição do contrato nº ${numeroDoc(a.contrato.numero)} (${a.contrato.objeto}), período de ${formatarData(a.medicao!.periodoInicio)} a ${formatarData(a.medicao!.periodoFim)}`;
+    : `${ordinalMedicao(a.medicao!)} do contrato nº ${numeroDoc(a.contrato.numero)} (${a.contrato.objeto}), período de ${formatarData(a.medicao!.periodoInicio)} a ${formatarData(a.medicao!.periodoFim)}`;
   const aprovada = a.status === 'aprovada';
   const linhasRet = (
     [

@@ -5,6 +5,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import type { Banco, Cliente } from '../db.ts';
 import { emTransacao } from '../db.ts';
+import { renumerarMedicoes } from '../lib/medicao-ordem.ts';
 import { auditar } from '../auditoria.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
 import { registrarMedicaoDaNota } from './contratos.ts';
@@ -576,7 +577,8 @@ async function desfazerLancamento(c: pg.PoolClient, n: Nota, usuarioId: string) 
   await removerEntradasNota(c, n.id);
   // A conta é da autorização de pagamento: a nota só estava anexada a ela.
   if (n.contrato_pagamento === 'autorizacao') return;
-  await c.query("UPDATE medicoes SET status = 'cancelada', atualizado_em = now() WHERE nota_id = $1 AND status <> 'cancelada'", [n.id]);
+  const canceladas = await c.query("UPDATE medicoes SET status = 'cancelada', atualizado_em = now() WHERE nota_id = $1 AND status <> 'cancelada' RETURNING contrato_id", [n.id]);
+  for (const contratoId of new Set(canceladas.rows.map((x) => x.contrato_id as string))) await renumerarMedicoes(c, contratoId);
   if (!n.lancamento_id) return;
   const pagas = (await c.query("SELECT count(*)::int AS n FROM parcelas WHERE lancamento_id = $1 AND status = 'paga'", [n.lancamento_id])).rows[0].n;
   if (pagas) throw new ErroHttp(409, 'Há parcelas desta nota já pagas. Estorne os pagamentos em Contas a pagar e receber antes.');

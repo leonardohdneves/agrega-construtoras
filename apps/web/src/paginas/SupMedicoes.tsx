@@ -9,6 +9,7 @@ import {
   Assinatura,
   campoNumero,
   numeroDoc,
+  ordinalMedicao,
   precoUn,
   qtd,
   Selo,
@@ -72,7 +73,7 @@ export function SupMedicoes() {
                 <tr key={m.id}>
                   <td className="mono"><Link to={`/sup/medicoes/${m.id}`}>{numeroDoc(m.numero)}</Link></td>
                   <td>
-                    <b>{m.fornecedor}</b> <span className="small muted">· contrato {numeroDoc(m.contratoNumero)} · {m.sequencia}ª medição</span>
+                    <b>{m.fornecedor}</b> <span className="small muted">· contrato {numeroDoc(m.contratoNumero)} · {ordinalMedicao(m)}</span>
                     <div className="small">{m.objeto}</div>
                   </td>
                   <td>{formatarData(m.periodoInicio)} a {formatarData(m.periodoFim)}</td>
@@ -93,7 +94,7 @@ export function SupMedicoes() {
 
 // ---------- Formulário ----------
 function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Contrato; inicial?: Medicao; aoSalvar: (m: Medicao) => void; aoCancelar?: () => void }) {
-  const ultima = [...contrato.medicoes].filter((m) => m.status !== 'cancelada' && m.id !== inicial?.id).sort((a, b) => b.sequencia - a.sequencia)[0];
+  const ultima = [...contrato.medicoes].filter((m) => m.status !== 'cancelada' && m.id !== inicial?.id).sort((a, b) => (b.sequencia ?? 0) - (a.sequencia ?? 0))[0];
   const [f, setF] = useState({
     periodoInicio: inicial?.periodoInicio ?? (ultima ? somarDias(ultima.periodoFim, 1) : contrato.inicio),
     periodoFim: inicial?.periodoFim ?? hojeLocal(),
@@ -553,7 +554,7 @@ export function MedicaoDetalhe() {
       </div>
       <CabecalhoImpresso
         tipo="Boletim de medição"
-        numero={`nº ${String(m.sequencia).padStart(2, '0')}`}
+        numero={`nº ${String(m.sequencia ?? m.numero).padStart(2, '0')}`}
         data={`${formatarData(m.periodoInicio)} a ${formatarData(m.periodoFim)}`}
         titulo="Medição de serviços"
         sub={`Contrato nº ${numeroDoc(k.numero)} · ${k.fornecedor.razaoSocial} · ${k.objeto}`}
@@ -567,7 +568,7 @@ export function MedicaoDetalhe() {
       )}
       <CabecalhoDocumento
         modulo="Suprimentos"
-        titulo={`Boletim de medição · ${m.sequencia}ª medição`}
+        titulo={`Boletim de medição · ${ordinalMedicao(m)}`}
         descricao={`Contrato nº ${numeroDoc(k.numero)} · ${k.objeto}`}
         filtros={[`Período: ${formatarData(m.periodoInicio)} a ${formatarData(m.periodoFim)}`, `Medição nº ${numeroDoc(m.numero)}`, `Data: ${formatarData(m.data)}`, `Situação: ${SELO_MEDICAO[m.status].texto}`]}
       />

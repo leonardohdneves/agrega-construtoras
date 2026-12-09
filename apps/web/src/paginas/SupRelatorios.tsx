@@ -113,7 +113,7 @@ function RelContratos({ aba, periodo }: { aba: string; periodo: Periodo }) {
           { titulo: 'Nº', valor: (l) => numeroDoc(l.numero), render: (l) => <Link to={`/sup/medicoes/${l.id}`}>{numeroDoc(l.numero)}</Link> },
           { titulo: 'Contrato', valor: (l) => numeroDoc(l.contrato) },
           { titulo: 'Prestador', valor: (l) => l.fornecedor },
-          { titulo: 'Medição', valor: (l) => `${l.sequencia}ª` },
+          { titulo: 'Medição', valor: (l) => (l.sequencia ? `${l.sequencia}ª` : '—') },
           { titulo: 'Início', valor: (l) => l.periodoInicio, formato: 'data' },
           { titulo: 'Fim', valor: (l) => l.periodoFim, formato: 'data' },
           { titulo: 'Situação', valor: (l) => SELO_MEDICAO[l.status].texto, destaque: (l) => (l.status === 'aguardando_aprovacao' ? 'aviso' : l.status === 'reprovada' ? 'perigo' : undefined) },
