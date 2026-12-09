@@ -136,6 +136,7 @@ export const MODULOS: Modulo[] = [
     perfis: GESTAO,
     itens: [
       { rotulo: 'Contas a pagar e receber', para: '/fin/pagar-receber' },
+      { rotulo: 'Medições aprovadas', para: '/fin/medicoes-aprovadas' },
       { rotulo: 'Lançamentos', para: '/fin/lancamentos', tambem: ['/fin/regras'] },
       { rotulo: 'Bancos e caixa', para: '/fin/contas' },
       { rotulo: 'Conciliação OFX', para: '/fin/conciliacao' },

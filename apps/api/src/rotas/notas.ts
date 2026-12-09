@@ -712,6 +712,31 @@ export function rotasNotas(banco: Banco) {
   return async function (app: FastifyInstance) {
     app.addHook('preHandler', exigir(banco, 'dono', 'gestor'));
 
+    // Medições de serviço aprovadas que ainda não viraram pagamento com nota: a fila do financeiro, como os pedidos de insumos.
+    // Só o que o financeiro precisa para seguir (sem retenções nem totais do contrato).
+    app.get('/medicoes-aprovadas', async (req) => {
+      const r = await banco.query(
+        `SELECT m.id, m.numero, m.sequencia, m.periodo_inicio, m.periodo_fim, m.valor_centavos, k.numero AS contrato_numero, k.objeto,
+                coalesce(f.nome_fantasia, f.razao_social) AS fornecedor,
+                a.id AS autorizacao_id, a.numero AS autorizacao_numero, a.status AS autorizacao_status, a.liquido_centavos, a.vencimento
+           FROM medicoes m JOIN contratos k ON k.id = m.contrato_id JOIN fornecedores f ON f.id = k.fornecedor_id
+           LEFT JOIN LATERAL (SELECT * FROM autorizacoes_pagamento x WHERE x.medicao_id = m.id AND x.status IN ('aguardando_aprovacao', 'aprovada') ORDER BY x.numero DESC LIMIT 1) a ON true
+          WHERE m.empresa_id = $1 AND m.status = 'aprovada' AND m.nota_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM notas_fiscais n WHERE n.autorizacao_id = a.id AND n.status = 'confirmada' AND n.excluido_em IS NULL)
+          ORDER BY m.numero DESC LIMIT 500`,
+        [empresaDo(req)],
+      );
+      return {
+        medicoes: r.rows.map((m) => ({
+          id: m.id as string, numero: m.numero as number, sequencia: (m.sequencia ?? null) as number | null, periodoInicio: m.periodo_inicio as string, periodoFim: m.periodo_fim as string,
+          valor: Number(m.valor_centavos) / 100, contratoNumero: m.contrato_numero as number, objeto: m.objeto as string, fornecedor: m.fornecedor as string,
+          // pedir_autorizacao: falta o pedido ao gestor · aguardando_gestor: o gestor ainda decide · aguardando_nota: autorizada, falta lançar a nota.
+          etapa: !m.autorizacao_id ? 'pedir_autorizacao' : m.autorizacao_status === 'aguardando_aprovacao' ? 'aguardando_gestor' : 'aguardando_nota',
+          autorizacao: m.autorizacao_id ? { id: m.autorizacao_id as string, numero: m.autorizacao_numero as number, liquido: Number(m.liquido_centavos) / 100, vencimento: m.vencimento as string } : null,
+        })),
+      };
+    });
+
     app.get<{ Querystring: Record<string, string | undefined> }>('/notas', async (req) => {
       // Filtro inválido responde 400 (P17); `ate` é inclusivo (P33).
       const q = lerQuery({ de: diaQuery('de'), ate: diaQuery('ate'), status: opcaoQuery('status', ['rascunho', 'confirmada', 'cancelada'] as const) }, req.query);

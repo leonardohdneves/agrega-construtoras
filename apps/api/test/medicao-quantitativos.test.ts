@@ -100,3 +100,25 @@ test('o número da medição conta só as que valem: cancelada e reprovada não 
   await ctx.pedir('dono', 'PUT', `/api/sup/medicoes/${b.id}`, { corpo: { contratoId: k.id, periodoInicio: '2026-12-01', periodoFim: '2026-12-07', itens: [{ contratoItemId: k.itens[0].id, quantidade: 5 }] } });
   assert.deepEqual(await ordem(), [null, 1, 2]);
 });
+
+test('o financeiro vê a fila de medições aprovadas (sem abrir contratos) e acompanha as etapas até a nota', { skip: semBanco }, async () => {
+  const k = (await ctx.pedir('dono', 'POST', '/api/sup/contratos', { corpo: { ...base, valorGlobal: 5000, itens: [{ descricao: 'Forro', unidade: 'm2', quantidade: 100, precoUnitario: 10 }] } })).corpo.contrato;
+  await ctx.banco.query("UPDATE contratos SET status = 'vigente' WHERE id = $1", [k.id]);
+  const m = (await ctx.pedir('dono', 'POST', '/api/sup/medicoes', { corpo: { contratoId: k.id, periodoInicio: '2026-12-01', periodoFim: '2026-12-07', itens: [{ contratoItemId: k.itens[0].id, quantidade: 30 }] } })).corpo.medicao;
+  const fila = async () => (await ctx.pedir('financeiro', 'GET', '/api/fin/medicoes-aprovadas')).corpo.medicoes.find((x: { id: string }) => x.id === m.id);
+  // Aguardando o gestor aprovar a medição: ainda não é do financeiro.
+  assert.equal(await fila(), undefined);
+  await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${m.id}/aprovar`);
+  const a = await fila();
+  assert.deepEqual([a.etapa, a.valor, a.autorizacao], ['pedir_autorizacao', 300, null]);
+  assert.equal('retencoes' in a, false);
+  const ap = (await ctx.pedir('dono', 'POST', '/api/sup/autorizacoes', { corpo: { medicaoId: m.id, vencimento: '2027-01-10' } })).corpo.autorizacao;
+  assert.equal((await fila()).etapa, 'aguardando_gestor');
+  await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${ap.id}/aprovar`);
+  assert.equal((await fila()).etapa, 'aguardando_nota');
+  // A fila é só desta tela: o financeiro continua sem abrir as medições e os contratos de Suprimentos.
+  assert.equal((await ctx.pedir('financeiro', 'GET', '/api/sup/medicoes')).status, 403);
+  assert.equal((await ctx.pedir('financeiro', 'GET', '/api/sup/contratos')).status, 403);
+  // Outra empresa não vê.
+  assert.equal((await ctx.pedir('financeiro', 'GET', '/api/fin/medicoes-aprovadas', { empresa: 'b' })).corpo.medicoes.some((x: { id: string }) => x.id === m.id), false);
+});
