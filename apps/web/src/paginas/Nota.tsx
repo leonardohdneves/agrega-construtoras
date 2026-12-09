@@ -1501,6 +1501,21 @@ type CandidatoPedido = {
   sugestoes: { notaItemId: string; pedidoItemId: string; quantidade: number }[];
 };
 
+/** kg por unidade de massa (kg, t, g); null para as demais. Serve para levar a quantidade da nota à unidade do pedido. */
+function kgDaUnidade(u: string | null | undefined): number | null {
+  const c = (u ?? '').trim().toLowerCase();
+  if (['kg', 'kgs'].includes(c)) return 1;
+  if (['t', 'to', 'ton', 'tonelada', 'toneladas'].includes(c)) return 1000;
+  if (c === 'g') return 0.001;
+  return null;
+}
+/** Quantidade da nota na unidade do item do pedido (converte kg, t e g; nas demais, mantém). */
+function quantidadeNaUnidadeDoPedido(qtd: number, unidadeNota: string | null | undefined, unidadePedido: string): number {
+  const de = kgDaUnidade(unidadeNota);
+  const para = kgDaUnidade(unidadePedido);
+  return de !== null && para !== null && de !== para ? Math.round(((qtd * de) / para) * 1000) / 1000 : qtd;
+}
+
 /** Cartão com o pedido de compra do mesmo fornecedor e o cruzamento sugerido dos itens. Ligar faz o recebimento. */
 function PedidosParaNota({ nota, aoLigado }: { nota: NotaFiscal; aoLigado: () => void }) {
   const [pedidos, setPedidos] = useState<CandidatoPedido[] | null>(null);
@@ -1581,7 +1596,12 @@ function PedidosParaNota({ nota, aoLigado }: { nota: NotaFiscal; aoLigado: () =>
               <tr key={i.id}>
                 <td>{i.descricao}</td>
                 <td>
-                  <select aria-label={`Item do pedido para ${i.descricao}`} value={e.pedidoItemId} onChange={(ev) => setManual({ ...manual, [i.id]: { pedidoItemId: ev.target.value, quantidade: e.quantidade } })} style={{ maxWidth: 280 }}>
+                  <select aria-label={`Item do pedido para ${i.descricao}`} value={e.pedidoItemId} onChange={(ev) => {
+                    // Ao escolher o item, a quantidade vai para a unidade do pedido (aço faturado em kg e pedido em t, por exemplo).
+                    const alvo = p.itens.find((x) => x.id === ev.target.value);
+                    const q = alvo ? String(quantidadeNaUnidadeDoPedido(i.quantidade, i.unidade, alvo.unidade)).replace('.', ',') : e.quantidade;
+                    setManual({ ...manual, [i.id]: { pedidoItemId: ev.target.value, quantidade: q } });
+                  }} style={{ maxWidth: 280 }}>
                     <option value="">Não ligar este item</option>
                     {p.itens.map((x) => <option key={x.id} value={x.id}>{x.descricao}</option>)}
                   </select>
@@ -1597,7 +1617,7 @@ function PedidosParaNota({ nota, aoLigado }: { nota: NotaFiscal; aoLigado: () =>
                     onChange={(ev) => setManual({ ...manual, [i.id]: { pedidoItemId: e.pedidoItemId, quantidade: ev.target.value } })}
                     style={{ maxWidth: 120 }}
                   />
-                  <span className="small muted"> {i.unidade ?? ''}</span>
+                  <span className="small muted"> {p.itens.find((x) => x.id === e.pedidoItemId)?.unidade ?? i.unidade ?? ''}</span>
                 </td>
               </tr>
             );
