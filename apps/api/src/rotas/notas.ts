@@ -154,7 +154,16 @@ function parecenca(a: string[], b: string[]) {
   return menor.filter((t) => conjunto.has(t)).length / menor.length;
 }
 
-/** Sugere, para cada item da nota, o item do pedido de mesma unidade, com saldo e descrição parecida (o usuário confere). */
+/** Quantos kg cabem em 1 unidade de massa (kg, t, g); null para as demais unidades. */
+export function kgDaUnidade(u: string): number | null {
+  const c = unidadeCanonica(semAcento(u));
+  return c === 'kg' ? 1 : c === 't' ? 1000 : c === 'g' ? 0.001 : null;
+}
+
+/**
+ * Sugere, para cada item da nota, o item do pedido de mesma unidade (ou de massa: kg, t e g se convertem), com saldo e
+ * descrição parecida (o usuário confere). A quantidade sugerida vem na unidade do pedido.
+ */
 export function sugerirVinculos(
   itensNota: { id: string; descricao: string; unidade: string; quantidade: number }[],
   itensPedido: { id: string; descricao: string; unidade: string; quantidade: number; recebido: number }[],
@@ -163,10 +172,18 @@ export function sugerirVinculos(
   const out: { notaItemId: string; pedidoItemId: string; quantidade: number }[] = [];
   for (const ni of itensNota) {
     const tn = palavras(ni.descricao);
-    let melhor: { item: (typeof itensPedido)[number]; score: number } | null = null;
+    let melhor: { item: (typeof itensPedido)[number]; score: number; fator: number } | null = null;
     for (const pi of itensPedido) {
-      // "BR" e "Barra" são a mesma unidade; bitolas diferentes nunca casam.
-      if (usados.has(pi.id) || unidadeCanonica(semAcento(pi.unidade)) !== unidadeCanonica(semAcento(ni.unidade))) continue;
+      if (usados.has(pi.id)) continue;
+      // "BR" e "Barra" são a mesma unidade; kg, t e g se convertem (aço pedido em t e faturado em kg).
+      let fator = 1;
+      if (unidadeCanonica(semAcento(pi.unidade)) !== unidadeCanonica(semAcento(ni.unidade))) {
+        const kn = kgDaUnidade(ni.unidade);
+        const kp = kgDaUnidade(pi.unidade);
+        if (kn === null || kp === null) continue;
+        fator = kn / kp;
+      }
+      // Bitolas diferentes nunca casam.
       const bn = bitolaMm(ni.descricao);
       const bp = bitolaMm(pi.descricao);
       if (bn !== null && bp !== null && Math.abs(bn - bp) > 0.5) continue;
@@ -174,11 +191,12 @@ export function sugerirVinculos(
       if (saldo <= 0.0005) continue;
       const mesmaBitola = bn !== null && bp !== null && palavras(ni.descricao).some((x) => !/\d/.test(x) && x.length > 2 && palavras(pi.descricao).includes(x));
       const score = mesmaBitola ? 1 : parecenca(tn, palavras(pi.descricao));
-      if (score >= 0.6 && (!melhor || score > melhor.score)) melhor = { item: pi, score };
+      if (score >= 0.6 && (!melhor || score > melhor.score)) melhor = { item: pi, score, fator };
     }
     if (melhor) {
       usados.add(melhor.item.id);
-      out.push({ notaItemId: ni.id, pedidoItemId: melhor.item.id, quantidade: Math.min(ni.quantidade, melhor.item.quantidade - melhor.item.recebido) });
+      const q = Math.round(ni.quantidade * melhor.fator * 1000) / 1000;
+      out.push({ notaItemId: ni.id, pedidoItemId: melhor.item.id, quantidade: Math.min(q, melhor.item.quantidade - melhor.item.recebido) });
     }
   }
   return out;
