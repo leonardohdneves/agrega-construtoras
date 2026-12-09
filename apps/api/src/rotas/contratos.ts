@@ -496,7 +496,7 @@ const esquemaMedicao = z.object({
   periodoFim: dataObr('Informe o fim do período medido.'),
   data: dataOpc,
   observacao: texto(1000),
-  itens: z.array(z.object({ contratoItemId: z.string().regex(UUID), quantidade: naoNegativo('Quantidade inválida.') })).max(200).optional().default([]),
+  itens: z.array(z.object({ contratoItemId: z.string().regex(UUID), quantidade: naoNegativo('Quantidade inválida.'), valor: z.number().positive().max(1e12).optional() })).max(200).optional().default([]),
   valor: z.union([positivo('Valor inválido.'), z.null()]).optional().default(null),
   percentual: z.union([positivo('Percentual inválido.'), z.null()]).optional().default(null),
   // Valores a deduzir do pagamento ao terceiro (adiantamento, alimentação, EPI...).
@@ -539,7 +539,15 @@ async function gravarMedicao(c: Cliente, empresaId: string, medicaoId: string, k
       const saldo = Number(i.quantidade) - Number(i.outros);
       if (l.quantidade > saldo + 0.0005)
         throw new ErroHttp(409, `"${i.descricao}": a medição (${l.quantidade.toLocaleString('pt-BR')}) passa do saldo do contrato (${r3(saldo).toLocaleString('pt-BR')} ${i.unidade}). Faça um aditivo no contrato antes.`);
-      const v = Math.round(r3(l.quantidade) * Number(i.preco_unitario_centavos));
+      const preco = Number(i.preco_unitario_centavos);
+      let v = Math.round(r3(l.quantidade) * preco);
+      // Valor digitado na tela: vale exatamente o que foi digitado, desde que bata com a quantidade
+      // (a quantidade tem 3 casas, então o valor difere até meio milésimo do preço, mais um centavo).
+      const digitado = (l as { valor?: number }).valor;
+      if (digitado !== undefined) {
+        const vc = cent(digitado);
+        if (Math.abs(vc - r3(l.quantidade) * preco) <= preco * 0.0005 + 1) v = vc;
+      }
       total += v;
       await c.query('INSERT INTO medicoes_itens (empresa_id, medicao_id, contrato_item_id, quantidade, valor_centavos) VALUES ($1,$2,$3,$4,$5)', [empresaId, medicaoId, i.id, r3(l.quantidade), v]);
     }

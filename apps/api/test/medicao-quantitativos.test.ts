@@ -47,3 +47,19 @@ test('contrato global sem planilha continua por valor ou percentual', { skip: se
   const r = await ctx.pedir('dono', 'POST', '/api/sup/medicoes', { corpo: { contratoId: k.id, periodoInicio: '2026-12-01', periodoFim: '2026-12-07', percentual: 25 } });
   assert.deepEqual([r.status, r.corpo.medicao.valor, r.corpo.medicao.base], [201, 250, 'percentual']);
 });
+
+test('valor digitado no item fica exato, mesmo que a quantidade (3 casas) não reproduza o centavo', { skip: semBanco }, async () => {
+  const k = (await ctx.pedir('dono', 'POST', '/api/sup/contratos', { corpo: { ...base, valorGlobal: 2000000, itens: [{ descricao: 'Contenção', unidade: 'm3', quantidade: 1172.4, precoUnitario: 1105.34 }] } })).corpo.contrato;
+  await ctx.banco.query("UPDATE contratos SET status = 'vigente' WHERE id = $1", [k.id]);
+  const medir = (item: Record<string, unknown>) => ctx.pedir('dono', 'POST', '/api/sup/medicoes', { corpo: { contratoId: k.id, periodoInicio: '2026-12-01', periodoFim: '2026-12-07', itens: [{ contratoItemId: k.itens[0].id, ...item }] } });
+  // R$ 115.000,00 / 1.105,34 = 104,0397...; com 3 casas (104,040) o valor sairia R$ 114.999,57 (R$ 0,43 a menos por arredondar a quantidade).
+  const sem = await medir({ quantidade: 104.04 });
+  assert.equal(sem.corpo.medicao.valor, 114999.57);
+  const exato = await medir({ quantidade: 104.04, valor: 115000 });
+  assert.equal(exato.status, 201, JSON.stringify(exato.corpo));
+  assert.equal(exato.corpo.medicao.valor, 115000);
+  assert.equal(exato.corpo.medicao.itens[0].valorAtual, 115000);
+  // Valor que não bate com a quantidade (adulterado) é ignorado: vale quantidade × preço.
+  const falso = await medir({ quantidade: 104.04, valor: 1 });
+  assert.equal(falso.corpo.medicao.valor, 114999.57);
+});
