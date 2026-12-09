@@ -713,6 +713,88 @@ async function cancelarContasAPagar(c: Cliente, a: Record<string, any>, usuarioI
   }
 }
 
+async function medicaoPara(c: Cliente, empresaId: string, id: string) {
+  if (!UUID.test(id)) throw naoEncontrado('Medição');
+  const m = (await c.query('SELECT * FROM medicoes WHERE id = $1 AND empresa_id = $2 FOR UPDATE', [id, empresaId])).rows[0];
+  if (!m) throw naoEncontrado('Medição');
+  return m as Record<string, any>;
+}
+
+export const corpoPostAutorizacoes = z
+.object({
+  medicaoId: uuidOpc,
+  contratoId: uuidOpc,
+  tipo: z.enum(['medicao', 'caucao']).optional().default('medicao'),
+  vencimento: dataOpc,
+  documento: texto(80),
+  formaPagamento: z.enum(FORMAS).optional().nullable().transform((v) => v ?? null),
+  observacao: texto(500),
+  // Ajuste manual das retenções (em R$), quando a nota de serviço trouxer valores diferentes.
+  retencoes: z
+    .object({ caucao: naoNegativo('Caução inválida.'), iss: naoNegativo('ISS inválido.'), inss: naoNegativo('INSS inválido.'), ir: naoNegativo('IR inválido.'), pcc: naoNegativo('PIS/COFINS/CSLL inválido.') })
+    .optional()
+    .nullable(),
+});
+
+/** Cria a autorização de pagamento (medição ou caução). Compartilhada por Suprimentos e pelo Financeiro. */
+export async function criarAutorizacaoPagamento(banco: Banco, empresaId: string, u: NonNullable<FastifyRequest['usuario']>, d: z.infer<typeof corpoPostAutorizacoes>) {
+    const id = await emTransacao(banco, async (c) => {
+      let k: LinhaContrato;
+      let bruto: number;
+      let medicaoId: string | null = null;
+      let ret: ReturnType<typeof calcularRetencoes>;
+      if (d.tipo === 'medicao') {
+        if (!d.medicaoId) throw new ErroHttp(400, 'Escolha a medição.');
+        const m = await medicaoPara(c, empresaId, d.medicaoId);
+        if (m.status !== 'aprovada') throw new ErroHttp(409, 'A medição precisa estar aprovada para autorizar o pagamento.');
+        if (m.nota_id) throw new ErroHttp(409, 'Esta medição veio de uma nota fiscal e é paga pela própria nota.');
+        if ((await c.query("SELECT 1 FROM autorizacoes_pagamento WHERE medicao_id = $1 AND status IN ('aguardando_aprovacao', 'aprovada')", [m.id])).rowCount)
+          throw new ErroHttp(409, 'Esta medição já tem autorização de pagamento.');
+        k = await carregarContrato(c, empresaId, m.contrato_id, true);
+        bruto = Number(m.valor_centavos);
+        medicaoId = m.id;
+        ret = calcularRetencoes(k, bruto);
+        if (d.retencoes) {
+          const x = { caucao: cent(d.retencoes.caucao), iss: cent(d.retencoes.iss), inss: cent(d.retencoes.inss), ir: cent(d.retencoes.ir), pcc: cent(d.retencoes.pcc) };
+          ret = { ...x, liquido: bruto - x.caucao - x.iss - x.inss - x.ir - x.pcc };
+        }
+      } else {
+        if (!d.contratoId) throw new ErroHttp(400, 'Escolha o contrato.');
+        const det = await detalharContrato(c, empresaId, d.contratoId);
+        k = await carregarContrato(c, empresaId, d.contratoId, true);
+        if (k.status !== 'encerrado') throw new ErroHttp(409, 'A caução é liberada no encerramento do contrato. Encerre o contrato antes.');
+        bruto = cent(det.resumo.caucaoALiberar);
+        if (bruto <= 0) throw new ErroHttp(409, 'Não há caução retida a liberar neste contrato.');
+        ret = { caucao: 0, iss: 0, inss: 0, ir: 0, pcc: 0, liquido: bruto };
+      }
+      // Descontos da medição (adiantamento, alimentação, EPI...) também saem do que será pago.
+      const descontos = medicaoId ? Number((await c.query('SELECT coalesce(sum(valor_centavos), 0) AS v FROM medicoes_descontos WHERE medicao_id = $1', [medicaoId])).rows[0].v) : 0;
+      const liquido = ret.liquido - descontos;
+      if (liquido <= 0) throw new ErroHttp(400, 'As retenções e os descontos não podem somar o valor todo.');
+      const numero = await proximoNumero(c, 'autorizacoes_pagamento', empresaId);
+      const hoje = hojeBrasil();
+      const vencimento = d.vencimento ?? somarDias(hoje, Number(k.prazo_pagamento_dias ?? 15));
+      const a = (
+        await c.query(
+          `INSERT INTO autorizacoes_pagamento (empresa_id, numero, tipo, contrato_id, medicao_id, data, vencimento, bruto_centavos, caucao_centavos, iss_centavos, inss_centavos,
+                                               ir_centavos, pcc_centavos, descontos_centavos, liquido_centavos, documento, forma_pagamento, observacao, criado_por_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id`,
+          [empresaId, numero, d.tipo, k.id, medicaoId, hoje, vencimento, bruto, ret.caucao, ret.iss, ret.inss, ret.ir, ret.pcc, descontos, liquido, d.documento,
+            d.formaPagamento ?? k.forma_pagamento, d.observacao, u.id],
+        )
+      ).rows[0];
+      // Mesma regra dos pedidos: só a dispensa por valor aprova direto; o resto vai para a fila de aprovações.
+      const regras = await lerRegras(c, empresaId);
+      if (dispensaAprovacao(bruto, regras)) {
+        await c.query("UPDATE autorizacoes_pagamento SET status = 'aprovada', aprovado_em = now(), aprovado_por_id = NULL, aprovacao_automatica = true WHERE id = $1", [a.id]);
+        await gerarContasAPagar(c, empresaId, a.id, u.id);
+      }
+      await auditar(c, { empresaId, usuarioId: u.id, acao: 'criar', entidade: 'autorizacoes_pagamento', entidadeId: a.id, depois: { numero, tipo: d.tipo, bruto: bruto / 100, descontos: descontos / 100, liquido: liquido / 100 } });
+      return a.id as string;
+    });
+  return detalharAutorizacao(banco, empresaId, id, u);
+}
+
 // ---------------------------------------------------------------- rotas
 
 export function rotasContratos(banco: Banco) {
@@ -1016,13 +1098,6 @@ export function rotasContratos(banco: Banco) {
       return { medicao: await detalharMedicao(banco, empresaId, id, u) };
     });
 
-    const medicaoPara = async (c: Cliente, empresaId: string, id: string) => {
-      if (!UUID.test(id)) throw naoEncontrado('Medição');
-      const m = (await c.query('SELECT * FROM medicoes WHERE id = $1 AND empresa_id = $2 FOR UPDATE', [id, empresaId])).rows[0];
-      if (!m) throw naoEncontrado('Medição');
-      return m as Record<string, any>;
-    };
-
     app.put<{ Params: { id: string } }>('/medicoes/:id', { schema: { body: esquemaMedicao } }, async (req) => {
       const d = esquemaMedicao.parse(req.body);
       const empresaId = empresaDo(req);
@@ -1163,82 +1238,11 @@ export function rotasContratos(banco: Banco) {
       return { dados, duvidas: lido.duvidas };
     });
 
-    const corpoPostAutorizacoes = z
-    .object({
-      medicaoId: uuidOpc,
-      contratoId: uuidOpc,
-      tipo: z.enum(['medicao', 'caucao']).optional().default('medicao'),
-      vencimento: dataOpc,
-      documento: texto(80),
-      formaPagamento: z.enum(FORMAS).optional().nullable().transform((v) => v ?? null),
-      observacao: texto(500),
-      // Ajuste manual das retenções (em R$), quando a nota de serviço trouxer valores diferentes.
-      retencoes: z
-        .object({ caucao: naoNegativo('Caução inválida.'), iss: naoNegativo('ISS inválido.'), inss: naoNegativo('INSS inválido.'), ir: naoNegativo('IR inválido.'), pcc: naoNegativo('PIS/COFINS/CSLL inválido.') })
-        .optional()
-        .nullable(),
-    });
     app.post('/autorizacoes', { schema: { body: corpoPostAutorizacoes } }, async (req, reply) => {
-      const d = corpoPostAutorizacoes
-        .parse(req.body);
-      const empresaId = empresaDo(req);
-      const u = usuarioDe(req);
-      const id = await emTransacao(banco, async (c) => {
-        let k: LinhaContrato;
-        let bruto: number;
-        let medicaoId: string | null = null;
-        let ret: ReturnType<typeof calcularRetencoes>;
-        if (d.tipo === 'medicao') {
-          if (!d.medicaoId) throw new ErroHttp(400, 'Escolha a medição.');
-          const m = await medicaoPara(c, empresaId, d.medicaoId);
-          if (m.status !== 'aprovada') throw new ErroHttp(409, 'A medição precisa estar aprovada para autorizar o pagamento.');
-          if (m.nota_id) throw new ErroHttp(409, 'Esta medição veio de uma nota fiscal e é paga pela própria nota.');
-          if ((await c.query("SELECT 1 FROM autorizacoes_pagamento WHERE medicao_id = $1 AND status IN ('aguardando_aprovacao', 'aprovada')", [m.id])).rowCount)
-            throw new ErroHttp(409, 'Esta medição já tem autorização de pagamento.');
-          k = await carregarContrato(c, empresaId, m.contrato_id, true);
-          bruto = Number(m.valor_centavos);
-          medicaoId = m.id;
-          ret = calcularRetencoes(k, bruto);
-          if (d.retencoes) {
-            const x = { caucao: cent(d.retencoes.caucao), iss: cent(d.retencoes.iss), inss: cent(d.retencoes.inss), ir: cent(d.retencoes.ir), pcc: cent(d.retencoes.pcc) };
-            ret = { ...x, liquido: bruto - x.caucao - x.iss - x.inss - x.ir - x.pcc };
-          }
-        } else {
-          if (!d.contratoId) throw new ErroHttp(400, 'Escolha o contrato.');
-          const det = await detalharContrato(c, empresaId, d.contratoId);
-          k = await carregarContrato(c, empresaId, d.contratoId, true);
-          if (k.status !== 'encerrado') throw new ErroHttp(409, 'A caução é liberada no encerramento do contrato. Encerre o contrato antes.');
-          bruto = cent(det.resumo.caucaoALiberar);
-          if (bruto <= 0) throw new ErroHttp(409, 'Não há caução retida a liberar neste contrato.');
-          ret = { caucao: 0, iss: 0, inss: 0, ir: 0, pcc: 0, liquido: bruto };
-        }
-        // Descontos da medição (adiantamento, alimentação, EPI...) também saem do que será pago.
-        const descontos = medicaoId ? Number((await c.query('SELECT coalesce(sum(valor_centavos), 0) AS v FROM medicoes_descontos WHERE medicao_id = $1', [medicaoId])).rows[0].v) : 0;
-        const liquido = ret.liquido - descontos;
-        if (liquido <= 0) throw new ErroHttp(400, 'As retenções e os descontos não podem somar o valor todo.');
-        const numero = await proximoNumero(c, 'autorizacoes_pagamento', empresaId);
-        const hoje = hojeBrasil();
-        const vencimento = d.vencimento ?? somarDias(hoje, Number(k.prazo_pagamento_dias ?? 15));
-        const a = (
-          await c.query(
-            `INSERT INTO autorizacoes_pagamento (empresa_id, numero, tipo, contrato_id, medicao_id, data, vencimento, bruto_centavos, caucao_centavos, iss_centavos, inss_centavos,
-                                                 ir_centavos, pcc_centavos, descontos_centavos, liquido_centavos, documento, forma_pagamento, observacao, criado_por_id)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19) RETURNING id`,
-            [empresaId, numero, d.tipo, k.id, medicaoId, hoje, vencimento, bruto, ret.caucao, ret.iss, ret.inss, ret.ir, ret.pcc, descontos, liquido, d.documento,
-              d.formaPagamento ?? k.forma_pagamento, d.observacao, u.id],
-          )
-        ).rows[0];
-        // Mesma regra dos pedidos: só a dispensa por valor aprova direto; o resto vai para a fila de aprovações.
-        const regras = await lerRegras(c, empresaId);
-        if (dispensaAprovacao(bruto, regras)) {
-          await c.query("UPDATE autorizacoes_pagamento SET status = 'aprovada', aprovado_em = now(), aprovado_por_id = NULL, aprovacao_automatica = true WHERE id = $1", [a.id]);
-          await gerarContasAPagar(c, empresaId, a.id, u.id);
-        }
-        await auditar(c, { empresaId, usuarioId: u.id, acao: 'criar', entidade: 'autorizacoes_pagamento', entidadeId: a.id, depois: { numero, tipo: d.tipo, bruto: bruto / 100, descontos: descontos / 100, liquido: liquido / 100 } });
-        return a.id as string;
-      });
+      const d = corpoPostAutorizacoes.parse(req.body);
+      const autorizacao = await criarAutorizacaoPagamento(banco, empresaDo(req), usuarioDe(req), d);
       reply.code(201);
-      return { autorizacao: await detalharAutorizacao(banco, empresaId, id, u) };
+      return { autorizacao };
     });
 
     const autorizacaoPara = async (c: Cliente, empresaId: string, id: string) => {

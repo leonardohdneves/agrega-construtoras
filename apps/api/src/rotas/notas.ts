@@ -8,7 +8,7 @@ import { emTransacao } from '../db.ts';
 import { renumerarMedicoes } from '../lib/medicao-ordem.ts';
 import { auditar } from '../auditoria.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
-import { registrarMedicaoDaNota } from './contratos.ts';
+import { corpoPostAutorizacoes, criarAutorizacaoPagamento, registrarMedicaoDaNota } from './contratos.ts';
 import { conferirFaturamento, empresasDoFaturamento } from '../lib/faturamento.ts';
 import { hojeBrasil } from '../lib/frota.ts';
 import { somarDias } from '../lib/financeiro.ts';
@@ -735,6 +735,17 @@ export function rotasNotas(banco: Banco) {
           autorizacao: m.autorizacao_id ? { id: m.autorizacao_id as string, numero: m.autorizacao_numero as number, liquido: Number(m.liquido_centavos) / 100, vencimento: m.vencimento as string } : null,
         })),
       };
+    });
+
+    // O financeiro pede a autorização de pagamento da medição aprovada. A alçada é a da empresa: abaixo do limite de dispensa
+    // a autorização já nasce aprovada; acima dele vai para a fila de aprovações do gestor (a mesma de Suprimentos).
+    const corpoPedirAutorizacao = z.object({ vencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida.').optional().nullable() });
+    app.post<{ Params: { id: string } }>('/medicoes-aprovadas/:id/pedir-autorizacao', { schema: { body: corpoPedirAutorizacao } }, async (req, reply) => {
+      const d = corpoPedirAutorizacao.parse(req.body ?? {});
+      const dados = corpoPostAutorizacoes.parse({ tipo: 'medicao', medicaoId: req.params.id, vencimento: d.vencimento ?? undefined });
+      const autorizacao = await criarAutorizacaoPagamento(banco, empresaDo(req), req.usuario!, dados);
+      reply.code(201);
+      return { autorizacao: { id: autorizacao.id, numero: autorizacao.numero, status: autorizacao.status } };
     });
 
     app.get<{ Querystring: Record<string, string | undefined> }>('/notas', async (req) => {
