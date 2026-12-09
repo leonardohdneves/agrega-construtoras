@@ -32,6 +32,7 @@ import { Lancamento } from './paginas/Lancamento';
 import { ContasFinanceiras } from './paginas/ContasFinanceiras';
 import { PlanoContas } from './paginas/PlanoContas';
 import { Nota } from './paginas/Nota';
+import { FinMedicoes } from './paginas/FinMedicoes';
 import { NovaSolicitacao, SolicitacaoDetalhe, SupSolicitacoes } from './paginas/SupSolicitacoes';
 import { CotacaoDetalhe, NovaCotacao, SupCotacoes } from './paginas/SupCotacoes';
 import { PedidoDetalhe, SupPedidos } from './paginas/SupPedidos';
@@ -142,6 +143,7 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="fin/lancamentos/:id" element={<Protegido perfis={['dono', 'gestor']}><Lancamento /></Protegido>} />
             <Route path="fin/contas" element={<Protegido perfis={['dono', 'gestor']}><ContasFinanceiras /></Protegido>} />
             <Route path="fin/notas" element={<Protegido perfis={['dono', 'gestor']}><RedirecionaNotas /></Protegido>} />
+            <Route path="fin/medicoes-aprovadas" element={<Protegido perfis={['dono', 'gestor']}><FinMedicoes /></Protegido>} />
             <Route path="fin/notas/:id" element={<Protegido perfis={['dono', 'gestor']}><Nota /></Protegido>} />
             <Route path="fin/relatorios" element={<Protegido perfis={['dono', 'gestor']}><RelFinanceiro /></Protegido>} />
             <Route path="adm/relatorios" element={<Protegido perfis={['dono', 'gestor']}><RelAdm /></Protegido>} />
