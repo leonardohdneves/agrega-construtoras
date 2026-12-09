@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api, formatarData, formatarMoeda, lerNumero, type NotaFiscal } from '../api';
-import { campoNumero, numeroDoc, qtd } from './Suprimentos';
+import { campoNumero, numeroDoc, ordinalMedicao, qtd } from './Suprimentos';
 
 type Candidato = {
   id: string;
@@ -9,6 +9,10 @@ type Candidato = {
   pagamentoSugerido: 'nota' | 'autorizacao';
   itens: { id: string; descricao: string; unidade: string; preco: number; saldo: number; sugestao: number }[];
   autorizacoes: { id: string; numero: number; valor: number; vencimento: string }[];
+  medicoes: {
+    id: string; numero: number; sequencia: number | null; periodoInicio: string; periodoFim: string; valor: number;
+    autorizacao: { id: string; numero: number; status: 'aguardando_aprovacao' | 'aprovada'; liquido: number } | null;
+  }[];
 };
 
 /** Nota de fornecedor com contrato: liga os dois e diz qual gera a conta a pagar, para não pagar duas vezes. */
@@ -16,14 +20,23 @@ export function ContratoDaNota({ nota, aoMudar }: { nota: NotaFiscal; aoMudar: (
   const [contratos, setContratos] = useState<Candidato[]>([]);
   const [contratoId, setContratoId] = useState(nota.contrato?.id ?? '');
   const [pagamento, setPagamento] = useState<'nota' | 'autorizacao'>(nota.contrato?.pagamento ?? 'autorizacao');
-  const [autorizacaoId, setAutorizacaoId] = useState(nota.contrato?.autorizacao?.id ?? '');
+  const [medicaoId, setMedicaoId] = useState('');
   const [qs, setQs] = useState<Record<string, string>>(() => Object.fromEntries((nota.contrato?.itens ?? []).map((i) => [i.contratoItemId, campoNumero(i.quantidade)])));
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
-    api<{ contratos: Candidato[] }>(`/fin/notas/${nota.id}/contratos`).then((r) => setContratos(r.contratos)).catch(() => setContratos([]));
+    api<{ contratos: Candidato[] }>(`/fin/notas/${nota.id}/contratos`)
+      .then((r) => {
+        setContratos(r.contratos);
+        // Nota já ligada a uma autorização: mostra a medição dela escolhida.
+        const apId = nota.contrato?.autorizacao?.id;
+        const k = r.contratos.find((x) => x.id === nota.contrato?.id);
+        const m = apId ? k?.medicoes.find((x) => x.autorizacao?.id === apId) : undefined;
+        if (m) setMedicaoId(m.id);
+      })
+      .catch(() => setContratos([]));
   }, [nota.id, nota.fornecedorId]);
 
   if (!contratos.length && !nota.contrato) return null;
@@ -35,7 +48,8 @@ export function ContratoDaNota({ nota, aoMudar }: { nota: NotaFiscal; aoMudar: (
     setAviso('');
     setErro('');
     setPagamento(novo?.pagamentoSugerido ?? 'autorizacao');
-    setAutorizacaoId(novo?.autorizacoes.find((a) => Math.abs(a.valor - nota.totais.total) < 0.01)?.id ?? '');
+    // A medição de valor igual ao da nota já vem escolhida (a nota é o recebimento dela).
+    setMedicaoId(novo?.medicoes.find((m) => Math.abs((m.autorizacao?.liquido ?? m.valor) - nota.totais.total) < 0.01 || Math.abs(m.valor - nota.totais.total) < 0.01)?.id ?? '');
     setQs(Object.fromEntries((novo?.itens ?? []).filter((i) => i.sugestao > 0).map((i) => [i.id, campoNumero(i.sugestao)])));
   }
 
@@ -49,7 +63,7 @@ export function ContratoDaNota({ nota, aoMudar }: { nota: NotaFiscal; aoMudar: (
         corpo: {
           contratoId: contratoId || null,
           pagamento,
-          autorizacaoId: autorizacaoId || null,
+          medicaoId: pagamento === 'autorizacao' ? medicaoId || null : null,
           itens: (k?.itens ?? []).map((i) => ({ contratoItemId: i.id, quantidade: lerNumero(qs[i.id] ?? '') ?? 0 })).filter((i) => i.quantidade > 0),
         },
       });
@@ -85,12 +99,17 @@ export function ContratoDaNota({ nota, aoMudar }: { nota: NotaFiscal; aoMudar: (
         )}
         {k && pagamento === 'autorizacao' && (
           <div className="campo">
-            <label htmlFor="nc-ap">Autorização aprovada</label>
-            <select id="nc-ap" value={autorizacaoId} onChange={(e) => setAutorizacaoId(e.target.value)}>
-              <option value="">Escolha a autorização</option>
-              {k.autorizacoes.map((a) => <option key={a.id} value={a.id}>AP {numeroDoc(a.numero)} · {formatarMoeda(a.valor)} · vence {formatarData(a.vencimento)}</option>)}
+            <label htmlFor="nc-me">Medição que esta nota recebe</label>
+            <select id="nc-me" value={medicaoId} onChange={(e) => setMedicaoId(e.target.value)}>
+              <option value="">Escolha a medição aprovada</option>
+              {k.medicoes.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {numeroDoc(m.numero)} · {ordinalMedicao(m)} · {formatarData(m.periodoInicio)} a {formatarData(m.periodoFim)} · {formatarMoeda(m.valor)}
+                  {m.autorizacao ? ` · AP ${numeroDoc(m.autorizacao.numero)} ${m.autorizacao.status === 'aprovada' ? 'aprovada' : 'aguardando o gestor'}` : ''}
+                </option>
+              ))}
             </select>
-            {!k.autorizacoes.length && <span className="small tom-aviso">Nenhuma autorização aprovada sem nota. Meça e autorize em Suprimentos antes.</span>}
+            {!k.medicoes.length && <span className="small tom-aviso">Nenhuma medição aprovada esperando nota. Lance e aprove a medição em Suprimentos antes.</span>}
           </div>
         )}
       </div>
@@ -114,7 +133,7 @@ export function ContratoDaNota({ nota, aoMudar }: { nota: NotaFiscal; aoMudar: (
       )}
       {k && (
         <span className="small muted">
-          {pagamento === 'nota' ? 'Ao confirmar, a nota gera a conta a pagar e a entrega entra como medição aprovada do contrato.' : 'Ao confirmar, a nota fica anexada à autorização e não gera conta nova.'}
+          {pagamento === 'nota' ? 'Ao confirmar, a nota gera a conta a pagar e a entrega entra como medição aprovada do contrato.' : 'Ao salvar, a autorização de pagamento da medição é pedida pela alçada da empresa: abaixo do limite já fica aprovada; acima dele o gestor aprova. A nota só é confirmada depois da aprovação e não gera conta nova.'}
         </span>
       )}
       <div className="acoes">

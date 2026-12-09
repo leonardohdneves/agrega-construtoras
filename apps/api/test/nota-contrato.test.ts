@@ -88,3 +88,44 @@ test('serviço: a autorização paga e a nota só é anexada', { skip: semBanco 
   assert.equal((await ctx.pedir('dono', 'POST', `/api/fin/notas/${id}/reabrir`)).status, 200);
   assert.equal(await contas(), antes, 'reabrir a nota não cancela a conta da autorização');
 });
+
+test('serviço: a nota escolhe a medição aprovada, a autorização nasce e só confirma depois do gestor', { skip: semBanco }, async () => {
+  const k = await contrato();
+  const mid = (await ctx.pedir('dono', 'POST', '/api/sup/medicoes', { corpo: { contratoId: k.id, periodoInicio: hoje, periodoFim: hoje, itens: [{ contratoItemId: k.itens[0].id, quantidade: 300 }] } })).corpo.medicao.id;
+  await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${mid}/enviar-aprovacao`);
+  await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${mid}/aprovar`);
+  const id = await nota('3');
+  await ctx.pedir('dono', 'PATCH', `/api/fin/notas/${id}`, { corpo: { fornecedorId: fornecedor } });
+
+  // A nota lista a medição aprovada, ainda sem autorização.
+  const lista = (await ctx.pedir('financeiro', 'GET', `/api/fin/notas/${id}/contratos`)).corpo.contratos.find((x: { id: string }) => x.id === k.id);
+  const m = lista.medicoes.find((x: { id: string }) => x.id === mid);
+  assert.equal(m.autorizacao, null);
+
+  // O financeiro escolhe a medição: a autorização é pedida pela alçada (vai ao gestor).
+  const salvo = await ctx.pedir('financeiro', 'PUT', `/api/fin/notas/${id}/contrato`, { corpo: { contratoId: k.id, pagamento: 'autorizacao', medicaoId: mid } });
+  assert.equal(salvo.status, 200, JSON.stringify(salvo.corpo));
+  const ap = (await ctx.banco.query("SELECT id, status FROM autorizacoes_pagamento WHERE medicao_id = $1 AND status <> 'cancelada'", [mid])).rows;
+  assert.equal(ap.length, 1);
+  assert.equal(ap[0].status, 'aguardando_aprovacao');
+  const bloqueada = await confirmar(id);
+  assert.equal(bloqueada.status, 409);
+  assert.match(bloqueada.corpo.mensagem ?? bloqueada.corpo.message ?? JSON.stringify(bloqueada.corpo), /aprovação do gestor/);
+
+  // Escolher de novo não duplica a autorização.
+  await ctx.pedir('financeiro', 'PUT', `/api/fin/notas/${id}/contrato`, { corpo: { contratoId: k.id, pagamento: 'autorizacao', medicaoId: mid } });
+  assert.equal((await ctx.banco.query("SELECT 1 FROM autorizacoes_pagamento WHERE medicao_id = $1 AND status <> 'cancelada'", [mid])).rowCount, 1);
+
+  // O gestor aprova; só então a nota é confirmada e anexada, sem conta nova.
+  assert.equal((await ctx.pedir('gestor', 'POST', `/api/sup/autorizacoes/${ap[0].id}/aprovar`)).status, 200);
+  const antes = await contas();
+  const ok = await confirmar(id);
+  assert.equal(ok.status, 200, JSON.stringify(ok.corpo));
+  assert.equal(await contas(), antes);
+
+  // Medição de outro contrato é recusada.
+  const k2 = await contrato();
+  const outra = await nota('4');
+  await ctx.pedir('dono', 'PATCH', `/api/fin/notas/${outra}`, { corpo: { fornecedorId: fornecedor } });
+  assert.equal((await ctx.pedir('financeiro', 'PUT', `/api/fin/notas/${outra}/contrato`, { corpo: { contratoId: k2.id, pagamento: 'autorizacao', medicaoId: mid } })).status, 400);
+});

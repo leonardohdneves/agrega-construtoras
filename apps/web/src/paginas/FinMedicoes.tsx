@@ -102,7 +102,7 @@ export function FinMedicoes() {
                     {m.etapa === 'aguardando_nota' && m.autorizacao && (
                       <>
                         AP nº {numeroDoc(m.autorizacao.numero)} · líquido {formatarMoeda(m.autorizacao.liquido)} · vence {formatarData(m.autorizacao.vencimento)}
-                        <div><Link className="btn btn-secundario" to="/fin/notas/nova">Lançar nota</Link></div>
+                        <div><Link className="btn btn-secundario" to="/fin/notas/nova">Receber com Nota Fiscal</Link></div>
                       </>
                     )}
                   </td>
@@ -112,7 +112,7 @@ export function FinMedicoes() {
           </table>
         )}
       </div>
-      <p className="small muted">Na nota, ligue ao contrato e anexe a autorização de pagamento aprovada: o pagamento sai da autorização, e a nota fica anexada a ela.</p>
+      <p className="small muted">Na nota do prestador, escolha o contrato e a medição aprovada: a autorização de pagamento é pedida pela alçada da empresa, o pagamento sai dela e a nota fica anexada.</p>
     </>
   );
 }
