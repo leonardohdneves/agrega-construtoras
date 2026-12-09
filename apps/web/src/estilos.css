@@ -884,13 +884,16 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
 /* Laudos: impressão no padrão da proposta comercial (componentes/FolhaLaudo.tsx). O cabeçalho, o quadro de partes, as seções
    com barra azul e as tabelas vêm das regras de ".rel-doc" e ".rel-proposta". Aqui ficam só os ajustes do laudo. */
 /* O .rel-doc é flex na tela; a folha do laudo só existe na impressão. */
-.rel-laudo.so-imprimir { display: none; }
+.rel-laudo.so-imprimir, .rel-contas.so-imprimir { display: none; }
 @media print {
   /* A faixa e o título do sistema saem: o cabeçalho da folha já identifica o documento. */
   body:has(.rel-laudo) .doc-cabecalho { display: none !important; }
-  .rel-laudo.so-imprimir { display: block; }
+  .rel-laudo.so-imprimir, .rel-contas.so-imprimir { display: block; }
+  /* Contas a pagar/receber: o total aparece só no fim da lista, não repetido no pé de cada página. */
+  .rel-contas .tabela tfoot { display: table-row-group; }
+  .rel-contas .tabela .small { font-size: 7pt; color: #5b616b; }
   /* html e body têm 100% de altura (medida na folha padrão, paisagem): num laudo curto isso empurra uma 2ª folha em branco. */
-  html:has(.rel-laudo), body:has(.rel-laudo) { height: auto !important; }
+  html:has(.rel-laudo), body:has(.rel-laudo), html:has(.rel-contas), body:has(.rel-contas) { height: auto !important; }
   .rel-laudo .card .small { font-size: 8.5pt; text-align: left; }
   .rel-laudo .tabela th { text-align: left; }
   .rel-laudo .laudo-fecho .laudo-data { text-align: right; margin-top: 4mm; }
