@@ -163,6 +163,7 @@ function LeituraProposta({ cotacaoId, aoLer }: { cotacaoId: string; aoLer: (r: R
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState('');
   const [duvidas, setDuvidas] = useState<string[]>([]);
+  const [progresso, setProgresso] = useState('');
 
   useEffect(() => {
     api<{ ia: boolean }>('/sup/cotacoes/leitura-ia')
@@ -172,22 +173,39 @@ function LeituraProposta({ cotacaoId, aoLer }: { cotacaoId: string; aoLer: (r: R
 
   if (!disponivel) return null;
 
+  // Aceita vários documentos de uma vez (ex.: uma cotação por insumo do mesmo fornecedor). Cada um é lido em
+  // sequência e seus preços entram na mesma tabela; um documento com problema não perde os outros.
   async function aoEscolher(e: ChangeEvent<HTMLInputElement>) {
-    const arquivo = e.target.files?.[0];
+    const arquivos = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (!arquivo) return;
+    if (!arquivos.length) return;
     setErro('');
     setDuvidas([]);
-    if (arquivo.size > 10 * 1024 * 1024) return setErro('Arquivo grande demais (máximo 10 MB).');
     setOcupado(true);
+    const falhas: string[] = [];
+    const todasDuvidas: string[] = [];
     try {
-      const base = await arquivoParaBase64(arquivo);
-      const r = await api<RespostaLidaIa>(`/sup/cotacoes/${cotacaoId}/leitura-ia`, { corpo: { arquivo: base, tipo: arquivo.type } });
-      aoLer(r);
-      setDuvidas(r.duvidas);
-    } catch (err) {
-      setErro((err as Error).message);
+      for (let n = 0; n < arquivos.length; n++) {
+        const arquivo = arquivos[n];
+        setProgresso(arquivos.length > 1 ? `Lendo ${n + 1} de ${arquivos.length}…` : '');
+        if (arquivo.size > 10 * 1024 * 1024) {
+          falhas.push(`${arquivo.name}: arquivo grande demais (máximo 10 MB).`);
+          continue;
+        }
+        try {
+          const base = await arquivoParaBase64(arquivo);
+          const r = await api<RespostaLidaIa>(`/sup/cotacoes/${cotacaoId}/leitura-ia`, { corpo: { arquivo: base, tipo: arquivo.type } });
+          aoLer(r);
+          // Com vários documentos, "sem preço" de um é esperado (o item está em outro): só vale a dúvida de leitura.
+          todasDuvidas.push(...(arquivos.length > 1 ? r.duvidas.filter((d) => !d.startsWith('Sem preço na proposta')) : r.duvidas));
+        } catch (err) {
+          falhas.push(`${arquivo.name}: ${(err as Error).message}`);
+        }
+      }
+      setDuvidas(todasDuvidas);
+      if (falhas.length) setErro(falhas.join(' '));
     } finally {
+      setProgresso('');
       setOcupado(false);
     }
   }
@@ -195,10 +213,10 @@ function LeituraProposta({ cotacaoId, aoLer }: { cotacaoId: string; aoLer: (r: R
   return (
     <div className="nao-imprimir" style={{ marginBottom: 12 }}>
       <label className="btn btn-secundario" style={{ cursor: ocupado ? 'wait' : 'pointer' }}>
-        {ocupado ? 'Lendo a proposta…' : 'Ler proposta (PDF ou foto)'}
-        <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={aoEscolher} disabled={ocupado} hidden />
+        {ocupado ? progresso || 'Lendo a proposta…' : 'Ler proposta (PDF ou foto)'}
+        <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" onChange={aoEscolher} disabled={ocupado} multiple hidden />
       </label>
-      <span className="small muted" style={{ marginLeft: 10 }}>Os preços lidos entram na tabela para você conferir antes de salvar.</span>
+      <span className="small muted" style={{ marginLeft: 10 }}>Pode escolher vários documentos do mesmo fornecedor de uma vez. Os preços lidos entram na tabela para você conferir antes de salvar.</span>
       {erro && <div className="alerta alerta-erro" role="alert" style={{ marginTop: 8 }}>{erro}</div>}
       {duvidas.length > 0 && (
         <div className="alerta" role="status" style={{ marginTop: 8 }}>
