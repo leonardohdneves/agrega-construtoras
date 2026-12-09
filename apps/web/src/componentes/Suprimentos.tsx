@@ -237,6 +237,8 @@ export const precoUn = (n: number | null | undefined) => {
 };
 export const pct = (n: number | null | undefined) => (n === null || n === undefined ? '—' : `${n > 0 ? '+' : ''}${(n * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`);
 export const numeroDoc = (n: number) => String(n).padStart(4, '0');
+/** "3ª medição"; medição cancelada ou reprovada não tem ordem e aparece só como "Medição". */
+export const ordinalMedicao = (m: { sequencia: number | null }) => (m.sequencia ? `${m.sequencia}ª medição` : 'Medição');
 export const nomeFornecedor = (f: Pick<Fornecedor, 'nomeFantasia' | 'razaoSocial'>) => f.nomeFantasia || f.razaoSocial;
 export const campoNumero = (n: number | null | undefined, casas = 3) =>
   n === null || n === undefined ? '' : n.toLocaleString('pt-BR', { maximumFractionDigits: casas, useGrouping: false });
@@ -288,7 +290,7 @@ export type Contrato = {
   /** Material por conta do prestador: as OS deste contrato não esperam saída do estoque. */
   materialDoPrestador?: boolean;
   itens: { id: string; codigo: string | null; descricao: string; unidade: string; quantidade: number; precoUnitario: number; total: number; medido: number; pendente: number; saldo: number; valorMedido: number }[];
-  medicoes: { id: string; numero: number; sequencia: number; periodoInicio: string; periodoFim: string; data: string; valor: number; status: StatusMedicao; autorizacao: { id: string; numero: number; status: StatusAutorizacao } | null; notaId?: string | null }[];
+  medicoes: { id: string; numero: number; sequencia: number | null; periodoInicio: string; periodoFim: string; data: string; valor: number; status: StatusMedicao; autorizacao: { id: string; numero: number; status: StatusAutorizacao } | null; notaId?: string | null }[];
   autorizacoes: { id: string; numero: number; tipo: 'medicao' | 'caucao'; data: string; vencimento: string; bruto: number; caucao: number; impostos: number; liquido: number; pago: number; status: StatusAutorizacao; medicaoSequencia: number | null }[];
   resumo: {
     valorContrato: number; medido: number; pendente: number; saldo: number; percentualMedido: number; autorizado: number; liquidoAutorizado: number; pago: number;
@@ -300,7 +302,7 @@ export type ContratoResumo = {
   valor: number; medido: number; saldo: number; percentualMedido: number; pago: number; medicoesPendentes: number; medicoesSemAutorizacao: number; caucaoALiberar: number;
 };
 export type Medicao = {
-  id: string; numero: number; sequencia: number; contratoId: string;
+  id: string; numero: number; sequencia: number | null; contratoId: string;
   contrato: { numero: number; objeto: string; tipo: 'itens' | 'global'; escopo?: string | null; fornecedor: FornecedorDoc; retencoes: Retencoes; valor: number; status: StatusContrato; prazoPagamentoDias: number; formaPagamento: string | null };
   periodoInicio: string; periodoFim: string; data: string; valor: number; observacao: string | null; status: StatusMedicao; criadoPor: string | null;
   base: 'quantidades' | 'percentual' | 'valor' | null; percentual: number | null;
@@ -315,14 +317,14 @@ export type Medicao = {
   podeAprovar: boolean; regrasAprovacao: string;
 };
 export type MedicaoResumo = {
-  id: string; numero: number; sequencia: number; periodoInicio: string; periodoFim: string; data: string; valor: number; status: StatusMedicao; contratoNumero: number;
+  id: string; numero: number; sequencia: number | null; periodoInicio: string; periodoFim: string; data: string; valor: number; status: StatusMedicao; contratoNumero: number;
   objeto: string; fornecedor: string; autorizacao: { id: string; numero: number; status: StatusAutorizacao } | null; notaId?: string | null;
 };
 export type ParcelaAut = { numero: number; vencimento: string; valor: number; status: string; pagoEm: string | null; observacao: string | null };
 export type Autorizacao = {
   id: string; numero: number; tipo: 'medicao' | 'caucao'; contratoId: string;
   contrato: { numero: number; objeto: string; fornecedor: FornecedorDoc; planoConta: string; centroCusto: string | null; retencoes: Retencoes };
-  medicao: { id: string; numero: number; sequencia: number; periodoInicio: string; periodoFim: string } | null;
+  medicao: { id: string; numero: number; sequencia: number | null; periodoInicio: string; periodoFim: string } | null;
   data: string; vencimento: string; bruto: number; caucao: number; iss: number; inss: number; ir: number; pcc: number; impostos: number; liquido: number;
   descontos: number;
   documento: string | null; formaPagamento: string | null; observacao: string | null; status: StatusAutorizacao; criadoPor: string | null; enviadoAprovacaoEm: string;
