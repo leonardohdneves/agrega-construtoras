@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { FormBaixa } from '../componentes/FormBaixa';
-import { api, formatarData, formatarMoeda, NOMES_FORMA, SELO_PARCELA, type ContaFinanceira, type Parcela, type TipoLanc } from '../api';
+import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
+import { api, formatarData, formatarMoeda, hojeLocal, NOMES_FORMA, SELO_PARCELA, somarDias, type ContaFinanceira, type Parcela, type TipoLanc } from '../api';
 
 type Situacao = 'vencidas' | 'hoje' | 'semana' | 'mes' | 'abertas' | 'pagas';
 const FILTROS: { id: Situacao; texto: string }[] = [
@@ -13,6 +14,20 @@ const FILTROS: { id: Situacao; texto: string }[] = [
   { id: 'pagas', texto: 'Pagas no mês' },
 ];
 
+type Mostrar = 'abertas' | 'pagas' | 'todas';
+const MOSTRAR: { id: Mostrar; texto: string }[] = [
+  { id: 'abertas', texto: 'Em aberto' },
+  { id: 'pagas', texto: 'Pagas' },
+  { id: 'todas', texto: 'Todas as parcelas' },
+];
+type Folha = { tipo: TipoLanc; mostrar: Mostrar; de: string; ate: string; parcelas: Parcela[] };
+
+/** Primeiro e último dia do mês de hoje: período sugerido na impressão. */
+function mesAtual(): { de: string; ate: string } {
+  const de = `${hojeLocal().slice(0, 7)}-01`;
+  return { de, ate: somarDias(`${somarDias(de, 32).slice(0, 7)}-01`, -1) };
+}
+
 export function ContasPagarReceber() {
   const [params, setParams] = useSearchParams();
   const tipo: TipoLanc = params.get('tipo') === 'receita' ? 'receita' : 'despesa';
@@ -23,6 +38,11 @@ export function ContasPagarReceber() {
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [imprimindo, setImprimindo] = useState(false);
+  const [painelImpressao, setPainelImpressao] = useState(false);
+  const [periodo, setPeriodo] = useState(mesAtual);
+  const [mostrar, setMostrar] = useState<Mostrar>('abertas');
+  const [folha, setFolha] = useState<Folha | null>(null);
 
   const carregar = useCallback(async () => {
     try {
@@ -62,22 +82,91 @@ export function ContasPagarReceber() {
     }
   }
 
+  // A folha só existe na tela durante a impressão: depois de montada, abre o diálogo e some ao terminar.
+  useEffect(() => {
+    if (!folha) return;
+    const limpar = () => setFolha(null);
+    window.addEventListener('afterprint', limpar, { once: true });
+    const t = setTimeout(() => window.print(), 300);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('afterprint', limpar);
+    };
+  }, [folha]);
+
+  async function imprimir() {
+    setErro('');
+    setAviso('');
+    if (!periodo.de || !periodo.ate) return setErro('Preencha as duas datas do período.');
+    if (periodo.de > periodo.ate) return setErro('A data inicial não pode ser depois da final.');
+    setImprimindo(true);
+    try {
+      const r = await api<{ parcelas: Parcela[]; temMais: boolean }>(`/fin/parcelas?tipo=${tipo}&situacao=${mostrar}&de=${periodo.de}&ate=${periodo.ate}`);
+      if (r.temMais) return setErro('O período tem mais de 2.000 parcelas. Reduza o intervalo de datas para imprimir.');
+      if (r.parcelas.length === 0) return setErro('Nenhuma parcela neste período. Ajuste as datas ou a opção "Mostrar".');
+      setFolha({ tipo, mostrar, de: periodo.de, ate: periodo.ate, parcelas: r.parcelas });
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setImprimindo(false);
+    }
+  }
+
   const pagas = situacao === 'pagas';
   const verbo = tipo === 'despesa' ? 'Pagar' : 'Receber';
 
   return (
     <>
-      <div className="cabecalho">
+      {folha && <FolhaContas folha={folha} />}
+      <div className="cabecalho nao-imprimir">
         <div className="titulo">
           <h1>Contas a pagar e a receber</h1>
           <span className="muted">Cada parcela tem vencimento; ao dar baixa, o valor sai (pagamento) ou entra (recebimento) no saldo da conta escolhida.</span>
         </div>
-        <Link className="btn btn-primario" to={`/fin/lancamentos/novo?tipo=${tipo}`}>
-          {tipo === 'despesa' ? 'Nova despesa' : 'Nova receita'}
-        </Link>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button type="button" className="btn" aria-expanded={painelImpressao} onClick={() => setPainelImpressao(!painelImpressao)}>
+            Imprimir
+          </button>
+          <Link className="btn btn-primario" to={`/fin/lancamentos/novo?tipo=${tipo}`}>
+            {tipo === 'despesa' ? 'Nova despesa' : 'Nova receita'}
+          </Link>
+        </div>
       </div>
 
-      <div className="abas" role="tablist">
+      {painelImpressao && (
+        <div className="card nao-imprimir" role="group" aria-label="Imprimir contas">
+          <h2 style={{ margin: '0 0 12px' }}>Imprimir contas {tipo === 'despesa' ? 'a pagar' : 'a receber'}</h2>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <div className="campo">
+              <label htmlFor="imp-de">De</label>
+              <input id="imp-de" type="date" value={periodo.de} onChange={(e) => setPeriodo({ ...periodo, de: e.target.value })} />
+            </div>
+            <div className="campo">
+              <label htmlFor="imp-ate">Até</label>
+              <input id="imp-ate" type="date" value={periodo.ate} onChange={(e) => setPeriodo({ ...periodo, ate: e.target.value })} />
+            </div>
+            <div className="campo">
+              <label htmlFor="imp-mostrar">Mostrar</label>
+              <select id="imp-mostrar" value={mostrar} onChange={(e) => setMostrar(e.target.value as Mostrar)}>
+                {MOSTRAR.map((m) => (
+                  <option key={m.id} value={m.id}>{m.id === 'pagas' && tipo === 'receita' ? 'Recebidas' : m.texto}</option>
+                ))}
+              </select>
+            </div>
+            <button type="button" className="btn btn-primario" disabled={imprimindo} onClick={imprimir}>
+              {imprimindo ? 'Preparando…' : 'Imprimir'}
+            </button>
+            <button type="button" className="btn btn-link" onClick={() => setPainelImpressao(false)}>
+              Cancelar
+            </button>
+          </div>
+          <p className="small muted" style={{ margin: '8px 0 0' }}>
+            O período vale para o vencimento{mostrar === 'pagas' ? ` (nas ${tipo === 'despesa' ? 'pagas' : 'recebidas'}, para a data de ${tipo === 'despesa' ? 'pagamento' : 'recebimento'})` : ''}. A impressão segue a aba escolhida: {tipo === 'despesa' ? 'a pagar' : 'a receber'}.
+          </p>
+        </div>
+      )}
+
+      <div className="abas nao-imprimir" role="tablist">
         <button type="button" role="tab" aria-selected={tipo === 'despesa'} className={tipo === 'despesa' ? 'ativa' : ''} onClick={() => mudar({ tipo: 'despesa' })}>
           A pagar
         </button>
@@ -89,7 +178,7 @@ export function ContasPagarReceber() {
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {aviso && <div className="alerta alerta-ok" role="status">{aviso}</div>}
 
-      <div className="filtros">
+      <div className="filtros nao-imprimir">
         {FILTROS.map((f) => (
           <button key={f.id} type="button" className={`chip ${situacao === f.id ? 'chip-ativo' : ''}`} aria-pressed={situacao === f.id} onClick={() => mudar({ situacao: f.id })}>
             {f.id === 'pagas' && tipo === 'receita' ? 'Recebidas no mês' : f.texto}
@@ -97,7 +186,7 @@ export function ContasPagarReceber() {
         ))}
       </div>
 
-      <div className="card tabela-caixa">
+      <div className="card tabela-caixa nao-imprimir">
         {!lista ? (
           <p className="muted">Carregando…</p>
         ) : lista.parcelas.length === 0 ? (
@@ -156,6 +245,75 @@ export function ContasPagarReceber() {
         )}
       </div>
     </>
+  );
+}
+
+/** Folha impressa: cabeçalho da empresa, resumo, lista por data e total. */
+function FolhaContas({ folha }: { folha: Folha }) {
+  const { tipo, mostrar, de, ate, parcelas } = folha;
+  const pagasFolha = mostrar === 'pagas';
+  const aPagar = tipo === 'despesa';
+  const valorDe = (p: Parcela) => (pagasFolha ? p.valorPago ?? 0 : p.valor);
+  const total = parcelas.reduce((s, p) => s + valorDe(p), 0);
+  const vencidas = parcelas.filter((p) => p.situacao === 'vencida').reduce((s, p) => s + p.valor, 0);
+  const titulo = {
+    abertas: aPagar ? 'Contas a pagar em aberto' : 'Contas a receber em aberto',
+    pagas: aPagar ? 'Contas pagas' : 'Contas recebidas',
+    todas: aPagar ? 'Contas a pagar: todas as parcelas' : 'Contas a receber: todas as parcelas',
+  }[mostrar];
+  const dataRotulo = pagasFolha ? (aPagar ? 'Pago em' : 'Recebido em') : 'Vencimento';
+  return (
+    <div className="rel-doc rel-contas so-imprimir">
+      <CabecalhoImpresso
+        tipo={aPagar ? 'Contas a pagar' : 'Contas a receber'}
+        numero={`${formatarData(de)} a ${formatarData(ate)}`}
+        data={`Emitido em ${formatarData(hojeLocal())}`}
+        titulo={titulo}
+        sub={pagasFolha ? `Período pela data de ${aPagar ? 'pagamento' : 'recebimento'}` : 'Período pelo vencimento'}
+        resumo={[
+          [pagasFolha ? (aPagar ? 'Total pago' : 'Total recebido') : 'Total no período', formatarMoeda(total)],
+          ['Parcelas', String(parcelas.length)],
+          ...(pagasFolha ? [] : ([['Vencidas', formatarMoeda(vencidas)]] as [string, string][])),
+        ]}
+      />
+      <div className="card">
+        <table className="tabela">
+          <thead>
+            <tr>
+              <th>{dataRotulo}</th>
+              <th>Descrição</th>
+              <th>{aPagar ? 'Fornecedor / credor' : 'Cliente'}</th>
+              <th>Situação</th>
+              <th style={{ textAlign: 'right' }}>Valor</th>
+            </tr>
+          </thead>
+          <tbody>
+            {parcelas.map((p) => (
+              <tr key={p.id}>
+                <td className="mono">{formatarData(pagasFolha ? p.dataPagamento : p.vencimento)}</td>
+                <td>
+                  {p.descricao}
+                  <div className="small muted">
+                    {p.totalParcelas && p.totalParcelas > 1 ? `Parcela ${p.numero} de ${p.totalParcelas}` : 'Parcela única'}
+                    {p.documento ? ` · ${p.documento}` : ''}
+                    {pagasFolha && p.contaNome ? ` · ${p.contaNome}` : ''}
+                  </div>
+                </td>
+                <td>{p.pessoa ?? '—'}</td>
+                <td>{SELO_PARCELA[p.situacao].texto}</td>
+                <td className="mono" style={{ textAlign: 'right' }}>{formatarMoeda(valorDe(p))}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colSpan={4}>{parcelas.length} {parcelas.length === 1 ? 'parcela' : 'parcelas'}</td>
+              <td className="mono" style={{ textAlign: 'right' }}>{formatarMoeda(total)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
   );
 }
 
