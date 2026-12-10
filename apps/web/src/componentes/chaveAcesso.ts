@@ -1,4 +1,4 @@
-// Chave de acesso (passkey): entrar e cadastrar com a biometria, o PIN ou a chave do aparelho.
+// Biometria do aparelho (passkey): entrar e cadastrar com a digital ou o rosto.
 import { startAuthentication, startRegistration, browserSupportsWebAuthn } from '@simplewebauthn/browser';
 import { api } from '../api';
 
@@ -8,9 +8,9 @@ export const chaveDeAcessoDisponivel = () => typeof window !== 'undefined' && br
 function mensagem(e: unknown): Error {
   const nome = (e as { name?: string })?.name;
   if (nome === 'NotAllowedError' || nome === 'AbortError') return new Error('A confirmação foi cancelada ou demorou demais. Tente de novo.');
-  if (nome === 'InvalidStateError') return new Error('Este aparelho já tem uma chave de acesso cadastrada para você.');
-  if (nome === 'NotSupportedError' || nome === 'SecurityError') return new Error('Este aparelho ou navegador não aceita chave de acesso aqui. Use e-mail e senha.');
-  return e instanceof Error ? e : new Error('Não foi possível usar a chave de acesso.');
+  if (nome === 'InvalidStateError') return new Error('Este aparelho já tem a biometria cadastrada para você.');
+  if (nome === 'NotSupportedError' || nome === 'SecurityError') return new Error('Este aparelho ou navegador não aceita biometria aqui. Use e-mail e senha.');
+  return e instanceof Error ? e : new Error('Não foi possível usar a biometria.');
 }
 
 /** Pede a biometria e entra; o servidor grava a sessão no cookie. */

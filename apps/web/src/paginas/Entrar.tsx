@@ -72,9 +72,9 @@ export function Entrar() {
           {chaveDeAcessoDisponivel() && (
             <>
               <button className="btn btn-secundario btn-bloco" type="button" onClick={aoEntrarComChave} disabled={enviando || comChave}>
-                {comChave ? 'Aguardando o aparelho…' : 'Entrar com biometria ou chave de acesso'}
+                {comChave ? 'Aguardando o aparelho…' : 'Entrar com biometria'}
               </button>
-              <span className="small muted">Use a digital, o rosto ou o PIN do celular. Cadastre em Minha conta, depois de entrar com a senha.</span>
+              <span className="small muted">Use a digital ou o rosto do celular. Cadastre em Minha conta, depois de entrar com a senha.</span>
             </>
           )}
           <span className="small muted">Esqueceu a senha? Peça ao dono da empresa para definir uma nova em Usuários.</span>
