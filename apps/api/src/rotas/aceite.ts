@@ -5,6 +5,7 @@ import type { Banco } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
 import { exigir } from '../sessao.ts';
+import { configEmail, emailPropostaAceita, enviarEmSegundoPlano } from '../lib/email.ts';
 
 const CODIGO = /^[A-Za-z0-9_-]{32,64}$/;
 const esquemaAceite = z.object({
@@ -84,7 +85,7 @@ export function rotasAceite(banco: Banco) {
                   teste_inicio = (now() AT TIME ZONE 'America/Sao_Paulo')::date,
                   teste_fim = (now() AT TIME ZONE 'America/Sao_Paulo')::date + dias_teste
             WHERE codigo = $1 AND aceito_em IS NULL AND expira_em > now()
-            RETURNING teste_inicio, teste_fim, empresa_id`,
+            RETURNING teste_inicio, teste_fim, empresa_id, nome_cliente`,
           [req.params.codigo, d.nome, d.cargo, documento, req.ip],
         );
         if (u.rowCount && u.rows[0].empresa_id) {
@@ -101,7 +102,12 @@ export function rotasAceite(banco: Banco) {
         if (atual.aceito_em) throw new ErroHttp(409, `Esta proposta já foi aceita em ${data(atual.aceito_em)}.`);
         throw new ErroHttp(410, 'Esta proposta expirou. Peça uma nova ao comercial.');
       }
-      return reply.code(201).send({ ok: true, testeInicio: data(r.rows[0].teste_inicio), testeFim: data(r.rows[0].teste_fim) });
+      const testeInicio = data(r.rows[0].teste_inicio);
+      const testeFim = data(r.rows[0].teste_fim);
+      const cfg = configEmail();
+      const aviso = emailPropostaAceita({ empresa: r.rows[0].nome_cliente ?? null, nome: d.nome, cargo: d.cargo, testeInicio: testeInicio ?? '', testeFim: testeFim ?? '' }, cfg);
+      if (aviso) enviarEmSegundoPlano(aviso, cfg);
+      return reply.code(201).send({ ok: true, testeInicio, testeFim });
     });
   };
 }

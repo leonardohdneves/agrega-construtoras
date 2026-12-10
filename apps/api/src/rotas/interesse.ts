@@ -10,6 +10,7 @@ import { indicacaoInteressado, lerCondicoes, preencherProposta } from '../lib/pr
 import { preencherApresentacao } from '../lib/apresentacao-teste.ts';
 import { esquemaEmail } from '../esquemas.ts';
 import { exigir } from '../sessao.ts';
+import { configEmail, emailConfirmacaoInteressado, emailNovoInteressado, enviarEmSegundoPlano } from '../lib/email.ts';
 
 const texto = (rotulo: string, min: number, max: number) =>
   z.string({ required_error: `Preencha ${rotulo}.` }).trim().min(min, `Preencha ${rotulo}.`).max(max, `${rotulo[0].toUpperCase()}${rotulo.slice(1)} é longo demais.`);
@@ -48,6 +49,11 @@ export function rotasInteresse(banco: Banco) {
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [d.empresa, d.responsavel, d.email, d.telefone, d.cidade || null, uf, d.obrasAtivas ?? null, d.usuarios ?? null, d.pacote, d.mensagem || null, origem],
       );
+      const cfg = configEmail();
+      const interessado = { ...d, uf, origem };
+      const aviso = emailNovoInteressado(interessado, cfg);
+      if (aviso) enviarEmSegundoPlano(aviso, cfg);
+      enviarEmSegundoPlano(emailConfirmacaoInteressado(interessado, cfg), cfg);
       return reply.code(201).send({ ok: true });
     });
 
