@@ -1,11 +1,13 @@
 // E-mails automáticos pelo Resend (https://resend.com), o mesmo do Agrega Hub.
 // Só envia com RESEND_API_KEY e EMAIL_FROM definidos; sem eles, nada sai e nada quebra.
 // Um envio que falha vai para o log e nunca derruba o pedido que o disparou.
+// Cada e-mail sai em HTML com a identidade da Agrega e em texto simples (para quem não abre HTML).
 
 export type Email = {
   para: string | string[];
   assunto: string;
   texto: string;
+  html?: string;
   responderPara?: string;
 };
 
@@ -22,6 +24,9 @@ export function configEmail(env: Ambiente = process.env) {
     appUrl: (env.APP_URL?.trim() || 'https://app.agregaerp.com.br').replace(/\/+$/, ''),
     // Quem recebe os avisos do sistema (novo interessado, proposta aceita). Padrão: o administrador do sistema.
     avisos: env.EMAIL_AVISOS?.trim() || env.ADMIN_EMAIL?.trim() || '',
+    // Contato que aparece na assinatura.
+    contato: env.EMAIL_CONTATO?.trim() || 'contato@agregaerp.com.br',
+    site: (env.SITE_URL?.trim() || 'https://agregaerp.com.br').replace(/\/+$/, ''),
   };
 }
 
@@ -45,6 +50,7 @@ export async function enviarEmail(
         to: para,
         subject: email.assunto.replace(/[\r\n]+/g, ' ').slice(0, 200),
         text: email.texto,
+        ...(email.html ? { html: email.html } : {}),
         ...(email.responderPara ? { reply_to: email.responderPara } : {}),
       }),
       signal: AbortSignal.timeout(10_000),
@@ -66,8 +72,109 @@ export function enviarEmSegundoPlano(email: Email, cfg: ConfigEmail = configEmai
   void enviarEmail(email, cfg);
 }
 
-const linha = (rotulo: string, valor: unknown) => (valor === null || valor === undefined || valor === '' ? null : `${rotulo}: ${valor}`);
-const juntar = (...partes: (string | null)[]) => partes.filter((p) => p !== null).join('\n');
+// ---------------------------------------------------------------------------------------------------------------
+// Modelo visual. Tabelas e estilos inline, porque Gmail e Outlook ignoram <style> e layout moderno.
+// Cores e fontes da marca (site agregaerp.com.br): azul #1F5FAD, grafite #1F2328, Montserrat nos títulos, Inter no texto.
+
+const COR = { azul: '#1F5FAD', grafite: '#1F2328', texto: '#374151', suave: '#6B7280', linha: '#E3E7EC', fundo: '#F3F5F8', azulSuave: '#E8EFF8' };
+const FONTE_TEXTO = "Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
+const FONTE_TITULO = "Montserrat, 'Segoe UI', Helvetica, Arial, sans-serif";
+
+export const esc = (s: unknown) =>
+  String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+export type Conteudo = {
+  /** Texto curto que aparece ao lado do assunto na caixa de entrada. */
+  previa: string;
+  titulo: string;
+  paragrafos: string[];
+  dados?: [string, unknown][];
+  botao?: { texto: string; url: string };
+  /** Parágrafos depois do botão. */
+  depois?: string[];
+  /** Por que a pessoa recebeu este e-mail (rodapé). */
+  motivo: string;
+};
+
+const temValor = (v: unknown) => v !== null && v !== undefined && v !== '';
+
+export function montarTexto(c: Conteudo, cfg: ConfigEmail): string {
+  const blocos: string[] = [c.titulo, '', ...c.paragrafos.flatMap((p) => [p, ''])];
+  const dados = (c.dados ?? []).filter(([, v]) => temValor(v));
+  if (dados.length) blocos.push(...dados.map(([r, v]) => `${r}: ${v}`), '');
+  if (c.botao) blocos.push(`${c.botao.texto}: ${c.botao.url}`, '');
+  for (const p of c.depois ?? []) blocos.push(p, '');
+  blocos.push('--', 'Equipe Agrega', 'Software de gestão para a construção civil', `${cfg.contato} · ${cfg.site.replace(/^https?:\/\//, '')}`, '', c.motivo);
+  return blocos.join('\n');
+}
+
+export function montarHtml(c: Conteudo, cfg: ConfigEmail): string {
+  const p = (t: string) => `<p style="margin:0 0 16px;font-family:${FONTE_TEXTO};font-size:15px;line-height:24px;color:${COR.texto};">${esc(t)}</p>`;
+  const dados = (c.dados ?? []).filter(([, v]) => temValor(v));
+  const tabela = dados.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px;background:${COR.fundo};border-radius:10px;">
+        <tr><td style="padding:14px 18px;">
+          ${dados
+            .map(
+              ([r, v], i) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"${i ? ` style="border-top:1px solid ${COR.linha};"` : ''}><tr>
+              <td width="38%" valign="top" style="padding:8px 12px 8px 0;font-family:${FONTE_TEXTO};font-size:13px;line-height:20px;color:${COR.suave};">${esc(r)}</td>
+              <td valign="top" style="padding:8px 0;font-family:${FONTE_TEXTO};font-size:14px;line-height:20px;color:${COR.grafite};font-weight:600;white-space:pre-line;">${esc(v)}</td>
+            </tr></table>`,
+            )
+            .join('')}
+        </td></tr>
+      </table>`
+    : '';
+  const botao = c.botao
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:6px 0 24px;"><tr>
+        <td align="center" bgcolor="${COR.azul}" style="border-radius:8px;">
+          <a href="${esc(c.botao.url)}" target="_blank" style="display:inline-block;padding:13px 26px;font-family:${FONTE_TEXTO};font-size:15px;font-weight:600;line-height:20px;color:#ffffff;text-decoration:none;border-radius:8px;">${esc(c.botao.texto)}</a>
+        </td></tr></table>`
+    : '';
+  const siteCurto = cfg.site.replace(/^https?:\/\//, '');
+  return `<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
+<title>${esc(c.titulo)}</title></head>
+<body style="margin:0;padding:0;background:${COR.fundo};">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(c.previa)}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COR.fundo};"><tr><td align="center" style="padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
+    <tr><td style="padding:0 4px 18px;">
+      <a href="${esc(cfg.site)}" target="_blank"><img src="${esc(cfg.appUrl)}/email/logo-agrega.png" width="132" height="34" alt="agrega" style="display:block;border:0;width:132px;height:auto;font-family:${FONTE_TITULO};font-size:24px;font-weight:800;color:${COR.grafite};"></a>
+    </td></tr>
+    <tr><td style="background:#ffffff;border-radius:14px;border-top:4px solid ${COR.azul};padding:34px 36px 12px;">
+      <h1 style="margin:0 0 18px;font-family:${FONTE_TITULO};font-size:22px;line-height:30px;font-weight:700;color:${COR.grafite};">${esc(c.titulo)}</h1>
+      ${c.paragrafos.map(p).join('')}
+      ${tabela}
+      ${botao}
+      ${(c.depois ?? []).map(p).join('')}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px;border-top:1px solid ${COR.linha};"><tr><td style="padding:20px 0 22px;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td valign="middle" style="padding-right:14px;"><img src="${esc(cfg.appUrl)}/email/simbolo-agrega.png" width="40" height="40" alt="" style="display:block;border:0;"></td>
+          <td valign="middle" style="border-left:2px solid ${COR.azul};padding-left:14px;">
+            <div style="font-family:${FONTE_TITULO};font-size:15px;line-height:20px;font-weight:700;color:${COR.grafite};">Equipe Agrega</div>
+            <div style="font-family:${FONTE_TEXTO};font-size:13px;line-height:19px;color:${COR.suave};">Software de gestão para a construção civil</div>
+            <div style="font-family:${FONTE_TEXTO};font-size:13px;line-height:19px;"><a href="mailto:${esc(cfg.contato)}" style="color:${COR.azul};text-decoration:none;">${esc(cfg.contato)}</a> <span style="color:${COR.linha};">|</span> <a href="${esc(cfg.site)}" style="color:${COR.azul};text-decoration:none;">${esc(siteCurto)}</a></div>
+          </td>
+        </tr></table>
+      </td></tr></table>
+    </td></tr>
+    <tr><td style="padding:18px 8px 0;font-family:${FONTE_TEXTO};font-size:12px;line-height:18px;color:${COR.suave};text-align:center;">
+      ${esc(c.motivo)}<br>© ${new Date().getFullYear()} Agrega. Todos os direitos reservados.
+    </td></tr>
+  </table>
+</td></tr></table>
+</body></html>`;
+}
+
+function montar(para: string | string[], assunto: string, c: Conteudo, cfg: ConfigEmail, responderPara?: string): Email {
+  return { para, assunto, texto: montarTexto(c, cfg), html: montarHtml(c, cfg), ...(responderPara ? { responderPara } : {}) };
+}
+
+const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] || nome;
+
+// ---------------------------------------------------------------------------------------------------------------
+// E-mails do sistema
 
 export type Interessado = {
   empresa: string;
@@ -85,84 +192,98 @@ export type Interessado = {
 
 export function emailNovoInteressado(i: Interessado, cfg: ConfigEmail): Email | null {
   if (!cfg.avisos) return null;
-  return {
-    para: cfg.avisos,
-    assunto: `Novo interessado no Agrega: ${i.empresa}`,
-    responderPara: i.email,
-    texto: juntar(
-      'Chegou um novo cadastro de interesse pelo site.',
-      '',
-      linha('Empresa', i.empresa),
-      linha('Responsável', i.responsavel),
-      linha('E-mail', i.email),
-      linha('Telefone', i.telefone),
-      linha('Cidade', [i.cidade, i.uf].filter(Boolean).join('/')),
-      linha('Obras ativas', i.obrasAtivas),
-      linha('Usuários', i.usuarios),
-      linha('Pacote', i.pacote),
-      linha('Origem', i.origem),
-      linha('Mensagem', i.mensagem),
-      '',
-      `Ver no Agrega: ${cfg.appUrl}`,
-    ),
-  };
+  return montar(
+    cfg.avisos,
+    `Novo interessado no Agrega: ${i.empresa}`,
+    {
+      previa: `${i.responsavel}, da ${i.empresa}, quer conhecer o Agrega.`,
+      titulo: 'Novo interessado pelo site',
+      paragrafos: [`${i.responsavel}, da ${i.empresa}, preencheu o cadastro de interesse. Para falar com a pessoa, é só responder este e-mail.`],
+      dados: [
+        ['Empresa', i.empresa],
+        ['Responsável', i.responsavel],
+        ['E-mail', i.email],
+        ['Telefone', i.telefone],
+        ['Cidade', [i.cidade, i.uf].filter(Boolean).join('/')],
+        ['Obras ativas', i.obrasAtivas],
+        ['Usuários', i.usuarios],
+        ['Pacote', i.pacote],
+        ['Origem', i.origem],
+        ['Mensagem', i.mensagem],
+      ],
+      botao: { texto: 'Ver interessados no Agrega', url: cfg.appUrl },
+      motivo: 'Você recebe este aviso por ser o administrador do sistema Agrega.',
+    },
+    cfg,
+    i.email,
+  );
 }
 
-export function emailConfirmacaoInteressado(i: Pick<Interessado, 'responsavel' | 'email'>, cfg: ConfigEmail): Email {
-  const primeiroNome = i.responsavel.trim().split(/\s+/)[0] || i.responsavel;
-  return {
-    para: i.email,
-    assunto: 'Recebemos seu interesse no Agrega',
-    ...(cfg.avisos ? { responderPara: cfg.avisos } : {}),
-    texto: juntar(
-      `Olá, ${primeiroNome}.`,
-      '',
-      'Recebemos seu cadastro de interesse no Agrega, o ERP para construtoras. Em breve entraremos em contato para combinar uma apresentação.',
-      '',
-      'Se quiser adiantar alguma informação, é só responder este e-mail.',
-      '',
-      'Equipe Agrega',
-    ),
-  };
+export function emailConfirmacaoInteressado(i: Pick<Interessado, 'responsavel' | 'email' | 'empresa'>, cfg: ConfigEmail): Email {
+  return montar(
+    i.email,
+    'Recebemos seu interesse no Agrega',
+    {
+      previa: 'Em breve entraremos em contato para combinar uma apresentação.',
+      titulo: `Olá, ${primeiroNome(i.responsavel)}. Recebemos seu cadastro.`,
+      paragrafos: [
+        'Obrigado pelo interesse no Agrega, o software de gestão feito para construtoras: obras, orçamento, suprimentos, financeiro e diário de obra em um só lugar.',
+        'Em breve entraremos em contato para combinar uma apresentação. Se quiser adiantar alguma informação sobre a sua empresa, é só responder este e-mail.',
+      ],
+      botao: { texto: 'Conhecer o Agrega', url: cfg.site },
+      motivo: `Você recebeu este e-mail porque cadastrou a ${i.empresa} no site da Agrega.`,
+    },
+    cfg,
+    cfg.contato,
+  );
 }
 
 export type Aceite = { empresa: string | null; nome: string; cargo: string; testeInicio: string; testeFim: string };
 
 export function emailPropostaAceita(a: Aceite, cfg: ConfigEmail): Email | null {
   if (!cfg.avisos) return null;
-  return {
-    para: cfg.avisos,
-    assunto: `Proposta aceita${a.empresa ? `: ${a.empresa}` : ''}`,
-    texto: juntar(
-      'Uma proposta comercial do Agrega foi aceita.',
-      '',
-      linha('Empresa', a.empresa),
-      linha('Aceita por', `${a.nome} (${a.cargo})`),
-      linha('Período de testes', `${a.testeInicio} a ${a.testeFim}`),
-      '',
-      `Ver no Agrega: ${cfg.appUrl}`,
-    ),
-  };
+  return montar(
+    cfg.avisos,
+    `Proposta aceita${a.empresa ? `: ${a.empresa}` : ''}`,
+    {
+      previa: `${a.nome} aceitou a proposta. Período de testes de ${a.testeInicio} a ${a.testeFim}.`,
+      titulo: 'Proposta comercial aceita',
+      paragrafos: ['Uma proposta comercial do Agrega foi aceita e o período de testes já começou.'],
+      dados: [
+        ['Empresa', a.empresa],
+        ['Aceita por', `${a.nome} (${a.cargo})`],
+        ['Período de testes', `${a.testeInicio} a ${a.testeFim}`],
+      ],
+      botao: { texto: 'Abrir o Agrega', url: cfg.appUrl },
+      motivo: 'Você recebe este aviso por ser o administrador do sistema Agrega.',
+    },
+    cfg,
+  );
 }
 
 export type NovoUsuario = { nome: string; email: string; empresa: string; quemCadastrou: string };
 
 export function emailBoasVindas(u: NovoUsuario, cfg: ConfigEmail): Email {
-  const primeiroNome = u.nome.trim().split(/\s+/)[0] || u.nome;
-  return {
-    para: u.email,
-    assunto: `Seu acesso ao Agrega (${u.empresa})`,
-    texto: juntar(
-      `Olá, ${primeiroNome}.`,
-      '',
-      `${u.quemCadastrou} criou seu acesso ao Agrega na empresa ${u.empresa}.`,
-      '',
-      `Endereço: ${cfg.appUrl}`,
-      `Usuário: ${u.email}`,
-      '',
-      `A senha provisória é passada por ${u.quemCadastrou}. No primeiro acesso, o Agrega pede para você criar a sua própria senha.`,
-      '',
-      'Equipe Agrega',
-    ),
-  };
+  return montar(
+    u.email,
+    `Bem-vindo ao Agrega, ${primeiroNome(u.nome)}`,
+    {
+      previa: `${u.quemCadastrou} criou seu acesso ao Agrega na ${u.empresa}.`,
+      titulo: `Bem-vindo ao Agrega, ${primeiroNome(u.nome)}!`,
+      paragrafos: [`${u.quemCadastrou} criou seu acesso ao Agrega na ${u.empresa}. A partir de agora você acompanha obras, compras e o dia a dia da empresa em um só lugar, no computador ou no celular.`],
+      dados: [
+        ['Empresa', u.empresa],
+        ['Endereço', cfg.appUrl.replace(/^https?:\/\//, '')],
+        ['Usuário', u.email],
+      ],
+      botao: { texto: 'Acessar o Agrega', url: cfg.appUrl },
+      depois: [
+        `A senha provisória é passada por ${u.quemCadastrou}. No primeiro acesso, o Agrega pede para você criar a sua própria senha.`,
+        'Ficou com alguma dúvida? É só responder este e-mail.',
+      ],
+      motivo: `Você recebeu este e-mail porque ${u.quemCadastrou} cadastrou seu acesso ao Agrega.`,
+    },
+    cfg,
+    cfg.contato,
+  );
 }
