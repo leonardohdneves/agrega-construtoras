@@ -145,7 +145,7 @@ export function rotasRelatorios(banco: Banco) {
       const LIMITE = 300;
       const r = await banco.query(
         `SELECT l.id, l.competencia, l.descricao, l.documento, l.valor_total_centavos AS v,
-                (SELECT string_agg(DISTINCT pc.nome, ', ') FROM apropriacoes a JOIN plano_contas pc ON pc.id = a.plano_conta_id WHERE a.lancamento_id = l.id) AS categorias,
+                (SELECT string_agg(DISTINCT pc.nome, ', ') FROM apropriacoes a JOIN plano_contas pc ON pc.id = a.plano_conta_id WHERE a.lancamento_id = l.id AND a.valor_centavos > 0) AS categorias,
                 (SELECT count(*)::int FROM parcelas p WHERE p.lancamento_id = l.id AND p.status = 'paga') AS pagas,
                 (SELECT count(*)::int FROM parcelas p WHERE p.lancamento_id = l.id AND p.status = 'aberta') AS abertas
            FROM lancamentos l LEFT JOIN fornecedores f ON f.id = l.fornecedor_id LEFT JOIN clientes c ON c.id = l.cliente_id

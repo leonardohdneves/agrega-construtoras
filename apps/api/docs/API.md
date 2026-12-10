@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 485 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 486 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -254,7 +254,7 @@ Total: 485 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Suprimentos
 
-99 rotas.
+100 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -330,6 +330,7 @@ Total: 485 rotas, 12 públicas, 4 do legado da concreteira.
 | `PUT /api/sup/medicoes/{id}` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `contratoId`*, `osIds`, `justificativaSemAfericao`, `periodoInicio`*, `periodoFim`*, `data`, `observacao`, `itens`, `valor`, `percentual`, `descontos` |
 | `PUT /api/sup/contratos/{id}/material` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `doPrestador`* |
 | `GET /api/sup/contratos/{id}/os-a-medir` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
+| `POST /api/sup/medicoes/{id}/descontos-categorias` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `descontos`* |
 | `POST /api/sup/medicoes/{id}/enviar-aprovacao` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `POST /api/sup/medicoes/{id}/aprovar` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `POST /api/sup/medicoes/{id}/reprovar` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `motivo`* |
