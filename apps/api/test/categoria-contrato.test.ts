@@ -56,3 +56,30 @@ test('trocar a categoria do contrato avisa e aplica só aos lançamentos em aber
   const quitado = (await ctx.pedir('dono', 'GET', `/api/sup/contratos/${k.id}`)).corpo.contrato;
   assert.equal(quitado.lancamentosOutraCategoria, 0);
 });
+
+test('lançamento de autorização não é cancelado sozinho nem aceita nota se já estiver cancelado', { skip: semBanco }, async () => {
+  const c = await ctx.pedir('dono', 'POST', '/api/sup/contratos', { corpo: { fornecedorId: fornecedor, objeto: 'Outro serviço', tipo: 'itens', inicio: hoje, planoContaId: planos[0], centroCustoId: centro, itens: [{ descricao: 'Serviço', unidade: 'm2', quantidade: 100, precoUnitario: 100 }] } });
+  const k = c.corpo.contrato;
+  await ctx.banco.query("UPDATE contratos SET status = 'vigente' WHERE id = $1", [k.id]);
+  const m = await ctx.pedir('dono', 'POST', '/api/sup/medicoes', { corpo: { contratoId: k.id, periodoInicio: hoje, periodoFim: hoje, itens: [{ contratoItemId: k.itens[0].id, quantidade: 10 }] } });
+  const mid = m.corpo.medicao.id;
+  await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${mid}/enviar-aprovacao`);
+  await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${mid}/aprovar`);
+  const a = (await ctx.pedir('dono', 'POST', '/api/sup/autorizacoes', { corpo: { medicaoId: mid, vencimento: '2027-01-10' } })).corpo.autorizacao;
+  await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${a.id}/aprovar`);
+  const lid = (await ctx.banco.query('SELECT lancamento_id AS l FROM autorizacoes_pagamento WHERE id = $1', [a.id])).rows[0].l;
+
+  const cancela = await ctx.pedir('dono', 'POST', `/api/fin/lancamentos/${lid}/cancelar`, { corpo: {} });
+  assert.equal(cancela.status, 409, JSON.stringify(cancela.corpo));
+  assert.match(cancela.corpo.erro ?? cancela.corpo.mensagem ?? JSON.stringify(cancela.corpo), /autorização de pagamento/);
+
+  // Dado já quebrado (lançamento cancelado por baixo): a nota não confirma em silêncio.
+  await ctx.banco.query("UPDATE lancamentos SET status = 'cancelado' WHERE id = $1", [lid]);
+  const nota = await ctx.pedir('dono', 'POST', '/api/fin/notas', { corpo: { numero: '77', dataEmissao: hoje, fornecedorId: fornecedor, itens: [{ descricao: 'Serviço', unidade: 'un', quantidade: 1, valor: 1000, planoContaId: planos[0], centroCustoId: centro }] } });
+  assert.equal(nota.status, 201, JSON.stringify(nota.corpo));
+  const nid = nota.corpo.nota.id;
+  await ctx.pedir('dono', 'PUT', `/api/fin/notas/${nid}/contrato`, { corpo: { contratoId: k.id, pagamento: 'autorizacao', medicaoId: mid } });
+  const conf = await ctx.pedir('dono', 'POST', `/api/fin/notas/${nid}/confirmar`, { corpo: { vencimento: '2027-01-10', confirmarFaturamento: true } });
+  assert.equal(conf.status, 409, JSON.stringify(conf.corpo));
+  assert.match(JSON.stringify(conf.corpo), /foi cancelado/);
+});

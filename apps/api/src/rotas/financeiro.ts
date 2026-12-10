@@ -1025,6 +1025,8 @@ export function rotasFinanceiro(banco: Banco) {
         if (!l) throw naoEncontrado('Lançamento');
         if (l.status === 'cancelado') throw new ErroHttp(409, 'Este lançamento já está cancelado.');
         if (l.nota_id) throw new ErroHttp(409, 'Este lançamento veio de uma nota fiscal. Cancele ou reabra a nota em Notas fiscais.');
+        const ap = (await c.query(`SELECT numero FROM autorizacoes_pagamento WHERE $1 IN (lancamento_id, lancamento_impostos_id) AND status IN ('aguardando_aprovacao', 'aprovada') LIMIT 1`, [l.id])).rows[0];
+        if (ap) throw new ErroHttp(409, `Este lançamento veio da autorização de pagamento nº ${ap.numero}. Para desfazer, reabra a nota anexada (se houver) e cancele a autorização, em Suprimentos. Cancelar só o lançamento deixa a autorização sem conta a pagar.`);
         let alvos = [l];
         if (d.seguintes && l.recorrencia_pai_id) {
           alvos = (
