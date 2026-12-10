@@ -6,7 +6,7 @@ import { useSessao } from '../sessao';
 
 type ChaveAcesso = { id: string; nome: string; criadoEm: string; ultimoUso: string | null };
 
-/** Chaves de acesso da pessoa: entrar com biometria, PIN ou chave do aparelho, sem digitar a senha. */
+/** Aparelhos da pessoa com biometria cadastrada: entrar com a digital ou o rosto, sem digitar a senha. */
 function ChavesDeAcesso() {
   const [chaves, setChaves] = useState<ChaveAcesso[] | null>(null);
   const [nome, setNome] = useState('');
@@ -25,7 +25,7 @@ function ChavesDeAcesso() {
     try {
       await cadastrarChaveDeAcesso(nome.trim());
       setNome('');
-      setOk('Chave de acesso cadastrada. Na próxima vez, use "Entrar com biometria ou chave de acesso".');
+      setOk('Biometria cadastrada neste aparelho. Na próxima vez, use "Entrar com biometria".');
       carregar();
     } catch (e) {
       setErro((e as Error).message);
@@ -35,7 +35,7 @@ function ChavesDeAcesso() {
   }
 
   async function remover(c: ChaveAcesso) {
-    if (!window.confirm(`Remover a chave "${c.nome}"? Esse aparelho deixa de entrar com biometria; a senha continua valendo.`)) return;
+    if (!window.confirm(`Remover a biometria de "${c.nome}"? Esse aparelho deixa de entrar com biometria; a senha continua valendo.`)) return;
     setErro('');
     setOk('');
     try {
@@ -49,10 +49,10 @@ function ChavesDeAcesso() {
   return (
     <section className="card form" style={{ maxWidth: 520 }}>
       <h2>Entrar com biometria</h2>
-      <p className="small muted" style={{ margin: 0 }}>Cadastre este aparelho para entrar com a digital, o rosto ou o PIN do celular, sem digitar e-mail e senha. A senha continua valendo.</p>
+      <p className="small muted" style={{ margin: 0 }}>Cadastre este aparelho para entrar com a digital ou o rosto, sem digitar e-mail e senha. A senha continua valendo.</p>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {ok && <div className="alerta alerta-ok" role="status">{ok}</div>}
-      {chaves !== null && chaves.length === 0 && <p className="small muted">Nenhuma chave cadastrada.</p>}
+      {chaves !== null && chaves.length === 0 && <p className="small muted">Nenhum aparelho com biometria cadastrado.</p>}
       {chaves !== null && chaves.length > 0 && (
         <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 8 }}>
           {chaves.map((c) => (
@@ -77,7 +77,7 @@ function ChavesDeAcesso() {
           </div>
         </>
       ) : (
-        <p className="small muted">Este navegador não oferece chave de acesso. Abra o Agrega no celular, pelo Chrome ou Safari.</p>
+        <p className="small muted">Este navegador não oferece biometria. Abra o Agrega no celular, pelo Chrome ou Safari.</p>
       )}
     </section>
   );

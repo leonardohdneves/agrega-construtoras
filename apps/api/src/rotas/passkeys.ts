@@ -49,7 +49,8 @@ export function rotasPasskeys(banco: Banco) {
         userID: new Uint8Array(Buffer.from(String(u.id).replace(/-/g, ''), 'hex')),
         attestationType: 'none',
         excludeCredentials: existentes.map((c) => ({ id: c.credencial_id as string, transports: c.transportes as never })),
-        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        // Só a biometria do próprio aparelho: chaves de segurança USB ou de outro aparelho não são oferecidas no cadastro.
+        authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'required', userVerification: 'required' },
       });
       const desafioId = await guardarDesafio(banco, opcoes.challenge, u.id as string, 'registro');
       return { opcoes, desafioId };
