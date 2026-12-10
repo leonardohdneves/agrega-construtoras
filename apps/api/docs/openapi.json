@@ -14962,7 +14962,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:878"
+        "x-fonte": "src/rotas/contratos.ts:902"
       },
       "post": {
         "requestBody": {
@@ -15274,7 +15274,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:903"
+        "x-fonte": "src/rotas/contratos.ts:927"
       }
     },
     "/api/sup/contratos/{id}": {
@@ -15324,7 +15324,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:901"
+        "x-fonte": "src/rotas/contratos.ts:925"
       },
       "put": {
         "requestBody": {
@@ -15646,7 +15646,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:930"
+        "x-fonte": "src/rotas/contratos.ts:954"
       }
     },
     "/api/sup/contratos/{id}/prazos": {
@@ -15743,7 +15743,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:967"
+        "x-fonte": "src/rotas/contratos.ts:991"
       }
     },
     "/api/sup/contratos/{id}/recalcular-retencoes": {
@@ -15790,12 +15790,139 @@
           "perfis": [
             "dono",
             "gestor",
+            "engenheiro_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/contratos.ts:1034"
+      }
+    },
+    "/api/sup/contratos/{id}/retencoes": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "retencoes": {
+                    "type": "object",
+                    "properties": {
+                      "caucao": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "iss": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "inss": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "ir": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "pcc": {
+                        "anyOf": [
+                          {
+                            "type": "number"
+                          },
+                          {
+                            "type": "string"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "caucao",
+                      "iss",
+                      "inss",
+                      "ir",
+                      "pcc"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "retencoes"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Suprimentos"
+        ],
+        "operationId": "post_sup_contratos_id_retencoes",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "suprimentos",
+          "perfis": [
+            "dono",
+            "gestor",
             "engenheiro_obra",
             "comprador",
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1010"
+        "x-fonte": "src/rotas/contratos.ts:1047"
       }
     },
     "/api/sup/contratos/{id}/aplicar-categoria": {
@@ -15847,7 +15974,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1037"
+        "x-fonte": "src/rotas/contratos.ts:1065"
       }
     },
     "/api/sup/contratos/{id}/enviar-aprovacao": {
@@ -15897,7 +16024,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1053"
+        "x-fonte": "src/rotas/contratos.ts:1081"
       }
     },
     "/api/sup/contratos/{id}/aprovar": {
@@ -15947,7 +16074,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1069"
+        "x-fonte": "src/rotas/contratos.ts:1097"
       }
     },
     "/api/sup/contratos/{id}/reprovar": {
@@ -16018,7 +16145,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1084"
+        "x-fonte": "src/rotas/contratos.ts:1112"
       }
     },
     "/api/sup/contratos/{id}/encerrar": {
@@ -16254,7 +16381,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1111"
+        "x-fonte": "src/rotas/contratos.ts:1139"
       },
       "post": {
         "requestBody": {
@@ -16451,7 +16578,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1164"
+        "x-fonte": "src/rotas/contratos.ts:1192"
       }
     },
     "/api/sup/medicoes/{id}": {
@@ -16501,7 +16628,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1140"
+        "x-fonte": "src/rotas/contratos.ts:1168"
       },
       "put": {
         "requestBody": {
@@ -16708,7 +16835,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1190"
+        "x-fonte": "src/rotas/contratos.ts:1218"
       }
     },
     "/api/sup/contratos/{id}/material": {
@@ -16777,7 +16904,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1143"
+        "x-fonte": "src/rotas/contratos.ts:1171"
       }
     },
     "/api/sup/contratos/{id}/os-a-medir": {
@@ -16827,7 +16954,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1159"
+        "x-fonte": "src/rotas/contratos.ts:1187"
       }
     },
     "/api/sup/medicoes/{id}/enviar-aprovacao": {
@@ -16877,7 +17004,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1212"
+        "x-fonte": "src/rotas/contratos.ts:1240"
       }
     },
     "/api/sup/medicoes/{id}/aprovar": {
@@ -16927,7 +17054,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1228"
+        "x-fonte": "src/rotas/contratos.ts:1256"
       }
     },
     "/api/sup/medicoes/{id}/reprovar": {
@@ -16998,7 +17125,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1242"
+        "x-fonte": "src/rotas/contratos.ts:1270"
       }
     },
     "/api/sup/medicoes/{id}/cancelar": {
@@ -17048,7 +17175,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1257"
+        "x-fonte": "src/rotas/contratos.ts:1285"
       }
     },
     "/api/sup/autorizacoes": {
@@ -17087,7 +17214,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1274"
+        "x-fonte": "src/rotas/contratos.ts:1302"
       },
       "post": {
         "requestBody": {
@@ -17248,7 +17375,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1330"
+        "x-fonte": "src/rotas/contratos.ts:1358"
       }
     },
     "/api/sup/autorizacoes/{id}": {
@@ -17297,7 +17424,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1300"
+        "x-fonte": "src/rotas/contratos.ts:1328"
       }
     },
     "/api/sup/autorizacoes/leitura": {
@@ -17337,7 +17464,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1303"
+        "x-fonte": "src/rotas/contratos.ts:1331"
       },
       "post": {
         "requestBody": {
@@ -17404,7 +17531,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1308"
+        "x-fonte": "src/rotas/contratos.ts:1336"
       }
     },
     "/api/sup/autorizacoes/{id}/aprovar": {
@@ -17453,7 +17580,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1344"
+        "x-fonte": "src/rotas/contratos.ts:1372"
       }
     },
     "/api/sup/autorizacoes/{id}/reprovar": {
@@ -17523,7 +17650,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1358"
+        "x-fonte": "src/rotas/contratos.ts:1386"
       }
     },
     "/api/sup/autorizacoes/{id}/cancelar": {
@@ -17572,7 +17699,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1372"
+        "x-fonte": "src/rotas/contratos.ts:1400"
       }
     },
     "/api/sup/relatorios/contratos": {
@@ -17611,7 +17738,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1388",
+        "x-fonte": "src/rotas/contratos.ts:1416",
         "parameters": [
           {
             "name": "de",

@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 484 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 485 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -254,7 +254,7 @@ Total: 484 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Suprimentos
 
-98 rotas.
+99 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -314,7 +314,8 @@ Total: 484 rotas, 12 públicas, 4 do legado da concreteira.
 | `GET /api/sup/contratos/{id}` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `PUT /api/sup/contratos/{id}` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `obraId`, `fornecedorId`*, `objeto`*, `tipo`*, `dataAssinatura`, `inicio`*, `fim`, `valorGlobal`, `planoContaId`*, `centroCustoId`, `prazoPagamentoDias`, `formaPagamento`, `enderecoContratante`, `enderecoContratada`, `prazoCorrecaoDias`, `garantiaMeses`, `retencoes`, `observacao`, `itens` |
 | `PATCH /api/sup/contratos/{id}/prazos` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `prazoCorrecaoDias`*, `garantiaMeses`* |
-| `POST /api/sup/contratos/{id}/recalcular-retencoes` | Recalcula as retenções das autorizações ainda sem pagamento pelas % atuais do contrato e regera as contas a pagar delas. As com parcela paga ficam como estão. A nota anexada passa para o novo lançamento. | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
+| `POST /api/sup/contratos/{id}/recalcular-retencoes` | Recalcula as retenções das autorizações ainda sem pagamento pelas % atuais do contrato e regera as contas a pagar delas. As com parcela paga ficam como estão. A nota anexada passa para o novo lançamento. | Dono, Gestor, Engenheiro de obra |  |  |
+| `POST /api/sup/contratos/{id}/retencoes` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  | `retencoes`* |
 | `POST /api/sup/contratos/{id}/aplicar-categoria` | Aplica a categoria atual do contrato aos lançamentos gerados por ele que ainda têm parcela em aberto. Lançamentos já quitados ficam como estão: o histórico pago não muda. | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `POST /api/sup/contratos/{id}/enviar-aprovacao` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |
 | `POST /api/sup/contratos/{id}/aprovar` |  | Dono, Gestor, Engenheiro de obra, Comprador, Administrativo |  |  |

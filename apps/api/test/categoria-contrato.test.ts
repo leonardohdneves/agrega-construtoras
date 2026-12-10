@@ -142,3 +142,28 @@ test('contrato alterado depois: recalcula as retenções da autorização e rege
   assert.equal((await ctx.banco.query('SELECT status FROM lancamentos WHERE id = $1', [antigo])).rows[0].status, 'cancelado');
   assert.equal((await ctx.pedir('dono', 'POST', `/api/sup/contratos/${k.id}/recalcular-retencoes`)).corpo.recalculadas, 0);
 });
+
+test('definir as retenções do contrato recalcula a autorização ainda sem pagamento', { skip: semBanco }, async () => {
+  const c = await ctx.pedir('dono', 'POST', '/api/sup/contratos', { corpo: { fornecedorId: fornecedor, objeto: 'Sem retenção', tipo: 'itens', inicio: hoje, planoContaId: planos[0], centroCustoId: centro, itens: [{ descricao: 'Serviço', unidade: 'm2', quantidade: 100, precoUnitario: 100 }] } });
+  const k = c.corpo.contrato;
+  await ctx.banco.query("UPDATE contratos SET status = 'vigente' WHERE id = $1", [k.id]);
+  const m = await ctx.pedir('dono', 'POST', '/api/sup/medicoes', { corpo: { contratoId: k.id, periodoInicio: hoje, periodoFim: hoje, itens: [{ contratoItemId: k.itens[0].id, quantidade: 10 }] } });
+  const mid = m.corpo.medicao.id;
+  await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${mid}/enviar-aprovacao`);
+  await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${mid}/aprovar`);
+  const a = (await ctx.pedir('dono', 'POST', '/api/sup/autorizacoes', { corpo: { medicaoId: mid, vencimento: '2027-01-10' } })).corpo.autorizacao;
+  await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${a.id}/aprovar`);
+  const antes = (await ctx.pedir('dono', 'GET', `/api/sup/contratos/${k.id}`)).corpo.contrato;
+  assert.deepEqual(antes.autorizacoesSemPagamento.map((x: { bruto: number; liquidoAtual: number }) => [x.bruto, x.liquidoAtual]), [[1000, 1000]]);
+
+  const ruim = await ctx.pedir('dono', 'POST', `/api/sup/contratos/${k.id}/retencoes`, { corpo: { retencoes: { caucao: 0, iss: 50, inss: 0, ir: 0, pcc: 0 } } });
+  assert.equal(ruim.status, 400, 'ISS acima de 10% é recusado');
+  const r = await ctx.pedir('dono', 'POST', `/api/sup/contratos/${k.id}/retencoes`, { corpo: { retencoes: { caucao: 5, iss: 2, inss: 0, ir: 0, pcc: 0 } } });
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  assert.equal(r.corpo.recalculadas, 1);
+  assert.deepEqual([r.corpo.contrato.retencoes.caucao, r.corpo.contrato.retencoes.iss], [5, 2]);
+  const ap = (await ctx.banco.query('SELECT caucao_centavos AS c, iss_centavos AS i, liquido_centavos AS l FROM autorizacoes_pagamento WHERE id = $1', [a.id])).rows[0];
+  assert.deepEqual([Number(ap.c), Number(ap.i), Number(ap.l)], [5000, 2000, 93000]);
+  // Só dono/gestor mexe nas retenções do contrato.
+  assert.equal((await ctx.pedir('comprador', 'POST', `/api/sup/contratos/${k.id}/retencoes`, { corpo: { retencoes: { caucao: 0, iss: 0, inss: 0, ir: 0, pcc: 0 } } })).status, 403);
+});
