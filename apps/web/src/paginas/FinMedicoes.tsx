@@ -18,12 +18,12 @@ const ETAPAS: { id: Etapa | ''; texto: string }[] = [
   { id: '', texto: 'Todas' },
   { id: 'pedir_autorizacao', texto: 'Falta pedir autorização' },
   { id: 'aguardando_gestor', texto: 'Aguardando o gestor' },
-  { id: 'aguardando_nota', texto: 'Falta lançar a nota' },
+  { id: 'aguardando_nota', texto: 'Conta gerada · falta a nota' },
 ];
 const SELO: Record<Etapa, { texto: string; classe: string }> = {
   pedir_autorizacao: { texto: 'Falta pedir autorização', classe: 'selo-neutro' },
   aguardando_gestor: { texto: 'Aguardando o gestor', classe: 'selo-aviso' },
-  aguardando_nota: { texto: 'Falta lançar a nota', classe: 'selo-ok' },
+  aguardando_nota: { texto: 'Conta gerada · falta a nota', classe: 'selo-ok' },
 };
 
 export function FinMedicoes() {

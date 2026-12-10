@@ -122,13 +122,16 @@ test('o financeiro vê a fila de medições aprovadas (sem abrir contratos) e ac
   assert.equal(pedido.corpo.autorizacao.status, 'aguardando_aprovacao');
   const ap = pedido.corpo.autorizacao;
   assert.equal((await fila()).etapa, 'aguardando_gestor');
+  // Com a autorização pedida, o que resta não é mais ação do financeiro no painel.
+  assert.equal(await contador(), antes);
   // Pedir de novo não duplica.
   assert.equal((await ctx.pedir('financeiro', 'POST', `/api/fin/medicoes-aprovadas/${m.id}/pedir-autorizacao`, { corpo: {} })).status, 409);
   // O financeiro não aprova a própria autorização.
   assert.equal((await ctx.pedir('financeiro', 'POST', `/api/sup/autorizacoes/${ap.id}/aprovar`)).status, 403);
   await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${ap.id}/aprovar`);
   assert.equal((await fila()).etapa, 'aguardando_nota');
-  assert.equal(await contador(), antes + 1);
+  // Conta a pagar já gerada pela autorização: continua na tela Medições aprovadas, mas sai do contador do painel.
+  assert.equal(await contador(), antes);
   // A fila é só desta tela: o financeiro continua sem abrir as medições e os contratos de Suprimentos.
   assert.equal((await ctx.pedir('financeiro', 'GET', '/api/sup/medicoes')).status, 403);
   assert.equal((await ctx.pedir('financeiro', 'GET', '/api/sup/contratos')).status, 403);
