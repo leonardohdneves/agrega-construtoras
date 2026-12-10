@@ -1,5 +1,6 @@
 // Suprimentos · Contratos com prestadores de serviço, medições e autorizações de pagamento.
-// A autorização aprovada gera a conta a pagar do fornecedor (valor líquido) e a dos impostos retidos.
+// A autorização aprovada só autoriza o valor. A conta a pagar do fornecedor (líquido) e a dos impostos retidos nascem quando o
+// financeiro recebe a medição: com a nota fiscal confirmada ou, sem nota, com o motivo registrado.
 import { controleDasOs } from '../lib/controle-execucao.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -708,7 +709,7 @@ async function detalharAutorizacao(c: Cliente, empresaId: string, id: string, us
   };
 }
 
-/** Na aprovação: conta a pagar do prestador (líquido) e, se houver, a dos impostos retidos (vence dia 20 do mês seguinte). */
+/** No recebimento pelo financeiro (nota confirmada ou "receber sem nota"): conta a pagar do prestador (líquido) e, se houver, a dos impostos retidos (vence dia 20 do mês seguinte). */
 export async function gerarContasAPagar(c: Cliente, empresaId: string, autorizacaoId: string, usuarioId: string) {
   const a = (await c.query('SELECT a.*, m.sequencia, m.periodo_fim FROM autorizacoes_pagamento a LEFT JOIN medicoes m ON m.id = a.medicao_id WHERE a.id = $1', [autorizacaoId])).rows[0];
   const k = (await c.query('SELECT k.*, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor FROM contratos k JOIN fornecedores f ON f.id = k.fornecedor_id WHERE k.id = $1', [a.contrato_id])).rows[0];
@@ -745,7 +746,7 @@ export async function gerarContasAPagar(c: Cliente, empresaId: string, autorizac
   await c.query('UPDATE autorizacoes_pagamento SET lancamento_id = $2, lancamento_impostos_id = $3 WHERE id = $1', [autorizacaoId, principal, lancImp]);
 }
 
-async function cancelarContasAPagar(c: Cliente, a: Record<string, any>, usuarioId: string) {
+export async function cancelarContasAPagar(c: Cliente, a: Record<string, any>, usuarioId: string) {
   for (const l of [a.lancamento_id, a.lancamento_impostos_id].filter(Boolean)) {
     const pagas = (await c.query("SELECT count(*)::int AS n FROM parcelas WHERE lancamento_id = $1 AND status = 'paga'", [l])).rows[0].n;
     if (pagas) throw new ErroHttp(409, 'Já há pagamento lançado para esta autorização. Estorne o pagamento em Contas a pagar e receber antes.');
@@ -831,7 +832,6 @@ export async function criarAutorizacaoPagamento(banco: Banco, empresaId: string,
       const regras = await lerRegras(c, empresaId);
       if (dispensaAprovacao(bruto, regras)) {
         await c.query("UPDATE autorizacoes_pagamento SET status = 'aprovada', aprovado_em = now(), aprovado_por_id = NULL, aprovacao_automatica = true WHERE id = $1", [a.id]);
-        await gerarContasAPagar(c, empresaId, a.id, u.id);
       }
       await auditar(c, { empresaId, usuarioId: u.id, acao: 'criar', entidade: 'autorizacoes_pagamento', entidadeId: a.id, depois: { numero, tipo: d.tipo, bruto: bruto / 100, descontos: descontos / 100, liquido: liquido / 100 } });
       return a.id as string;
@@ -1349,7 +1349,6 @@ export function rotasContratos(banco: Banco) {
         if (a.status !== 'aguardando_aprovacao') throw new ErroHttp(409, 'Esta autorização não está aguardando aprovação.');
         if (!podeAprovar(u, Number(a.bruto_centavos), await lerRegras(c, empresaId))) throw new ErroHttp(403, 'Você não tem alçada para aprovar este valor.');
         await c.query("UPDATE autorizacoes_pagamento SET status = 'aprovada', aprovado_em = now(), aprovado_por_id = $2, aprovacao_automatica = false, atualizado_em = now() WHERE id = $1", [a.id, u.id]);
-        await gerarContasAPagar(c, empresaId, a.id, u.id);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'confirmar', entidade: 'autorizacoes_pagamento', entidadeId: a.id, depois: { acao: 'aprovar', liquido: Number(a.liquido_centavos) / 100 } });
       });
       return { autorizacao: await detalharAutorizacao(banco, empresaId, req.params.id, u) };

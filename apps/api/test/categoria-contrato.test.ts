@@ -33,6 +33,7 @@ test('trocar a categoria do contrato avisa e aplica só aos lançamentos em aber
   await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${mid}/aprovar`);
   const a = (await ctx.pedir('dono', 'POST', '/api/sup/autorizacoes', { corpo: { medicaoId: mid, vencimento: '2027-01-10' } })).corpo.autorizacao;
   await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${a.id}/aprovar`);
+  await ctx.pedir('financeiro', 'POST', `/api/fin/medicoes-aprovadas/${mid}/receber-sem-nota`, { corpo: { motivo: 'Teste sem nota' } });
 
   const sem = (await ctx.pedir('dono', 'GET', `/api/sup/contratos/${k.id}`)).corpo.contrato;
   assert.equal(sem.lancamentosOutraCategoria, 0, 'recém-gerado: nada divergente');
@@ -57,7 +58,7 @@ test('trocar a categoria do contrato avisa e aplica só aos lançamentos em aber
   assert.equal(quitado.lancamentosOutraCategoria, 0);
 });
 
-test('lançamento de autorização não é cancelado sozinho nem aceita nota se já estiver cancelado', { skip: semBanco }, async () => {
+test('lançamento de autorização não é cancelado sozinho; a nota regera a conta se ela foi cancelada', { skip: semBanco }, async () => {
   const c = await ctx.pedir('dono', 'POST', '/api/sup/contratos', { corpo: { fornecedorId: fornecedor, objeto: 'Outro serviço', tipo: 'itens', inicio: hoje, planoContaId: planos[0], centroCustoId: centro, itens: [{ descricao: 'Serviço', unidade: 'm2', quantidade: 100, precoUnitario: 100 }] } });
   const k = c.corpo.contrato;
   await ctx.banco.query("UPDATE contratos SET status = 'vigente' WHERE id = $1", [k.id]);
@@ -67,6 +68,7 @@ test('lançamento de autorização não é cancelado sozinho nem aceita nota se 
   await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${mid}/aprovar`);
   const a = (await ctx.pedir('dono', 'POST', '/api/sup/autorizacoes', { corpo: { medicaoId: mid, vencimento: '2027-01-10' } })).corpo.autorizacao;
   await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${a.id}/aprovar`);
+  await ctx.pedir('financeiro', 'POST', `/api/fin/medicoes-aprovadas/${mid}/receber-sem-nota`, { corpo: { motivo: 'Teste sem nota' } });
   const lid = (await ctx.banco.query('SELECT lancamento_id AS l FROM autorizacoes_pagamento WHERE id = $1', [a.id])).rows[0].l;
 
   const cancela = await ctx.pedir('dono', 'POST', `/api/fin/lancamentos/${lid}/cancelar`, { corpo: {} });
@@ -79,9 +81,12 @@ test('lançamento de autorização não é cancelado sozinho nem aceita nota se 
   assert.equal(nota.status, 201, JSON.stringify(nota.corpo));
   const nid = nota.corpo.nota.id;
   await ctx.pedir('dono', 'PUT', `/api/fin/notas/${nid}/contrato`, { corpo: { contratoId: k.id, pagamento: 'autorizacao', medicaoId: mid } });
+  // Confirmar a nota gera de novo a conta a pagar da autorização (a anterior estava cancelada).
   const conf = await ctx.pedir('dono', 'POST', `/api/fin/notas/${nid}/confirmar`, { corpo: { vencimento: '2027-01-10', confirmarFaturamento: true } });
-  assert.equal(conf.status, 409, JSON.stringify(conf.corpo));
-  assert.match(JSON.stringify(conf.corpo), /foi cancelado/);
+  assert.equal(conf.status, 200, JSON.stringify(conf.corpo));
+  const novo = (await ctx.banco.query('SELECT l.id, l.status FROM autorizacoes_pagamento a JOIN lancamentos l ON l.id = a.lancamento_id WHERE a.id = $1', [a.id])).rows[0];
+  assert.notEqual(novo.id, lid);
+  assert.equal(novo.status, 'confirmado');
 });
 
 test('lançamento gerado com descrição longa (até 300) pode ser editado', { skip: semBanco }, async () => {
@@ -106,26 +111,34 @@ test('contrato alterado depois: recalcula as retenções da autorização e rege
   await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${mid}/aprovar`);
   const a = (await ctx.pedir('dono', 'POST', '/api/sup/autorizacoes', { corpo: { medicaoId: mid, vencimento: '2027-01-10' } })).corpo.autorizacao;
   await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${a.id}/aprovar`);
-  const lancAntigo = (await ctx.banco.query('SELECT lancamento_id AS l FROM autorizacoes_pagamento WHERE id = $1', [a.id])).rows[0].l;
+  const lanc = async () => (await ctx.banco.query('SELECT lancamento_id AS l, lancamento_impostos_id AS i, iss_centavos AS iss, liquido_centavos AS liq FROM autorizacoes_pagamento WHERE id = $1', [a.id])).rows[0];
   const valorLanc = async (id: string) => Number((await ctx.banco.query('SELECT valor_total_centavos AS v FROM lancamentos WHERE id = $1', [id])).rows[0].v);
-  assert.equal(await valorLanc(lancAntigo), 100000, 'nasceu sem retenção: líquido = bruto');
+  assert.equal((await lanc()).l, null, 'aprovada: ainda sem conta a pagar');
   assert.equal((await ctx.pedir('dono', 'GET', `/api/sup/contratos/${k.id}`)).corpo.contrato.autorizacoesRetencaoDesatualizada.length, 0);
 
-  // O contrato passa a reter 5% de ISS.
+  // O contrato passa a reter 5% de ISS antes do recebimento: só a autorização é recalculada.
   await ctx.banco.query('UPDATE contratos SET iss_pct = 5 WHERE id = $1', [k.id]);
   const aviso = (await ctx.pedir('dono', 'GET', `/api/sup/contratos/${k.id}`)).corpo.contrato.autorizacoesRetencaoDesatualizada;
   assert.deepEqual(aviso.map((x: { liquidoAtual: number; liquidoNovo: number }) => [x.liquidoAtual, x.liquidoNovo]), [[1000, 950]]);
-
   const r = await ctx.pedir('dono', 'POST', `/api/sup/contratos/${k.id}/recalcular-retencoes`);
   assert.equal(r.status, 200, JSON.stringify(r.corpo));
   assert.deepEqual([r.corpo.recalculadas, r.corpo.contrato.autorizacoesRetencaoDesatualizada.length], [1, 0]);
-  const ap = (await ctx.banco.query('SELECT lancamento_id AS l, lancamento_impostos_id AS i, iss_centavos AS iss, liquido_centavos AS liq FROM autorizacoes_pagamento WHERE id = $1', [a.id])).rows[0];
-  assert.deepEqual([Number(ap.iss), Number(ap.liq)], [5000, 95000]);
-  assert.notEqual(ap.l, lancAntigo);
-  assert.equal(await valorLanc(ap.l), 95000, 'novo lançamento com o líquido');
-  assert.equal(await valorLanc(ap.i), 5000, 'lançamento dos impostos retidos criado');
-  assert.equal((await ctx.banco.query('SELECT status FROM lancamentos WHERE id = $1', [lancAntigo])).rows[0].status, 'cancelado');
+  let ap = await lanc();
+  assert.deepEqual([Number(ap.iss), Number(ap.liq), ap.l], [5000, 95000, null]);
 
-  // De novo: nada a recalcular.
+  // O financeiro recebe: a conta nasce com o líquido e a dos impostos retidos.
+  assert.equal((await ctx.pedir('financeiro', 'POST', `/api/fin/medicoes-aprovadas/${mid}/receber-sem-nota`, { corpo: { motivo: 'Sem nota' } })).status, 200);
+  ap = await lanc();
+  assert.equal(await valorLanc(ap.l), 95000);
+  assert.equal(await valorLanc(ap.i), 5000);
+
+  // Contrato muda de novo depois do recebimento: regera as contas (a antiga é cancelada).
+  const antigo = ap.l;
+  await ctx.banco.query('UPDATE contratos SET iss_pct = 0 WHERE id = $1', [k.id]);
+  assert.equal((await ctx.pedir('dono', 'POST', `/api/sup/contratos/${k.id}/recalcular-retencoes`)).corpo.recalculadas, 1);
+  ap = await lanc();
+  assert.notEqual(ap.l, antigo);
+  assert.equal(await valorLanc(ap.l), 100000);
+  assert.equal((await ctx.banco.query('SELECT status FROM lancamentos WHERE id = $1', [antigo])).rows[0].status, 'cancelado');
   assert.equal((await ctx.pedir('dono', 'POST', `/api/sup/contratos/${k.id}/recalcular-retencoes`)).corpo.recalculadas, 0);
 });

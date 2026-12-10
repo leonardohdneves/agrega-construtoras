@@ -18,12 +18,12 @@ const ETAPAS: { id: Etapa | ''; texto: string }[] = [
   { id: '', texto: 'Todas' },
   { id: 'pedir_autorizacao', texto: 'Falta pedir autorização' },
   { id: 'aguardando_gestor', texto: 'Aguardando o gestor' },
-  { id: 'aguardando_nota', texto: 'Conta gerada · falta a nota' },
+  { id: 'aguardando_nota', texto: 'Autorizada · receber' },
 ];
 const SELO: Record<Etapa, { texto: string; classe: string }> = {
   pedir_autorizacao: { texto: 'Falta pedir autorização', classe: 'selo-neutro' },
   aguardando_gestor: { texto: 'Aguardando o gestor', classe: 'selo-aviso' },
-  aguardando_nota: { texto: 'Conta gerada · falta a nota', classe: 'selo-ok' },
+  aguardando_nota: { texto: 'Autorizada · receber', classe: 'selo-ok' },
 };
 
 export function FinMedicoes() {
@@ -33,6 +33,8 @@ export function FinMedicoes() {
   const [erro, setErro] = useState('');
   const [etapa, setEtapa] = useState<Etapa | ''>('');
   const [pedindo, setPedindo] = useState<string | null>(null);
+  // Receber sem nota fiscal: o motivo fica registrado e a conta a pagar nasce.
+  const [semNota, setSemNota] = useState<{ id: string; motivo: string } | null>(null);
   const [aviso, setAviso] = useState('');
   const carregar = () => api<{ medicoes: Linha[] }>('/fin/medicoes-aprovadas').then((r) => setLista(r.medicoes)).catch((e) => setErro((e as Error).message));
   useEffect(() => {
@@ -45,7 +47,23 @@ export function FinMedicoes() {
     setPedindo(m.id);
     try {
       const r = await api<{ autorizacao: { numero: number; status: string } }>(`/fin/medicoes-aprovadas/${m.id}/pedir-autorizacao`, { corpo: {} });
-      setAviso(r.autorizacao.status === 'aprovada' ? `AP nº ${numeroDoc(r.autorizacao.numero)} aprovada pela alçada: lance a nota.` : `AP nº ${numeroDoc(r.autorizacao.numero)} enviada ao gestor para aprovar.`);
+      setAviso(r.autorizacao.status === 'aprovada' ? `AP nº ${numeroDoc(r.autorizacao.numero)} aprovada pela alçada: receba com a nota fiscal.` : `AP nº ${numeroDoc(r.autorizacao.numero)} enviada ao gestor para aprovar.`);
+      await carregar();
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setPedindo(null);
+    }
+  }
+  async function receberSemNota() {
+    if (!semNota) return;
+    setErro('');
+    setAviso('');
+    setPedindo(semNota.id);
+    try {
+      await api(`/fin/medicoes-aprovadas/${semNota.id}/receber-sem-nota`, { corpo: { motivo: semNota.motivo } });
+      setAviso('Medição recebida sem nota: a conta a pagar foi criada em Contas a pagar e receber.');
+      setSemNota(null);
       await carregar();
     } catch (e) {
       setErro((e as Error).message);
@@ -102,7 +120,20 @@ export function FinMedicoes() {
                     {m.etapa === 'aguardando_nota' && m.autorizacao && (
                       <>
                         AP nº {numeroDoc(m.autorizacao.numero)} · líquido {formatarMoeda(m.autorizacao.liquido)} · vence {formatarData(m.autorizacao.vencimento)}
-                        <div><Link className="btn btn-secundario" to={`/fin/lancamentos?aba=notas&medicao=${m.id}`}>Receber com Nota Fiscal</Link></div>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <Link className="btn btn-secundario" to={`/fin/lancamentos?aba=notas&medicao=${m.id}`}>Receber com Nota Fiscal</Link>
+                          <button type="button" className="btn btn-link" onClick={() => setSemNota({ id: m.id, motivo: '' })}>Receber sem nota</button>
+                        </div>
+                        {semNota?.id === m.id && (
+                          <div className="campo" style={{ marginTop: 8 }}>
+                            <label htmlFor={`sn-${m.id}`}>Motivo de receber sem nota fiscal</label>
+                            <input id={`sn-${m.id}`} value={semNota.motivo} maxLength={300} placeholder="Ex.: autônomo, recibo sem nota" onChange={(e) => setSemNota({ id: m.id, motivo: e.target.value })} />
+                            <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+                              <button type="button" className="btn btn-primario" disabled={pedindo === m.id || semNota.motivo.trim().length < 3} onClick={() => void receberSemNota()}>{pedindo === m.id ? 'Recebendo…' : 'Receber e gerar a conta a pagar'}</button>
+                              <button type="button" className="btn btn-link" onClick={() => setSemNota(null)}>Cancelar</button>
+                            </div>
+                          </div>
+                        )}
                       </>
                     )}
                   </td>
@@ -112,7 +143,7 @@ export function FinMedicoes() {
           </table>
         )}
       </div>
-      <p className="small muted">Na nota do prestador, escolha o contrato e a medição aprovada: a autorização de pagamento é pedida pela alçada da empresa, o pagamento sai dela e a nota fica anexada.</p>
+      <p className="small muted">A autorização só autoriza o valor. A conta a pagar nasce aqui, quando o financeiro recebe a medição: com a nota fiscal (importe o XML ou o PDF) ou, sem nota, informando o motivo.</p>
     </>
   );
 }

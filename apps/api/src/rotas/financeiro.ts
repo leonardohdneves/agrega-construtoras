@@ -1252,14 +1252,15 @@ export function rotasFinanceiro(banco: Banco) {
       const notasParaConferir = (
         await banco.query("SELECT count(*)::int AS n FROM notas_fiscais WHERE empresa_id = $1 AND excluido_em IS NULL AND status IN ('rascunho', 'aguardando_conferencia')", [empresaId])
       ).rows[0].n;
-      // Medições de serviço aprovadas que ainda esperam o pedido de autorização (a ação do financeiro). As que já têm autorização
-      // (aguardando o gestor ou aprovada, com a conta a pagar gerada) ficam só na tela Medições aprovadas, não no alerta do painel.
+      // Medições de serviço aprovadas que esperam uma ação do financeiro: pedir a autorização ou, já autorizadas, receber com nota (ou sem nota).
+      // As que esperam o gestor ficam só na tela Medições aprovadas.
       const medicoesAprovadas = (
         await banco.query(
           `SELECT count(*)::int AS n
              FROM medicoes m
-             LEFT JOIN LATERAL (SELECT x.id FROM autorizacoes_pagamento x WHERE x.medicao_id = m.id AND x.status IN ('aguardando_aprovacao', 'aprovada') ORDER BY x.numero DESC LIMIT 1) a ON true
-            WHERE m.empresa_id = $1 AND m.status = 'aprovada' AND m.nota_id IS NULL AND a.id IS NULL`,
+             LEFT JOIN LATERAL (SELECT x.id, x.status, x.lancamento_id FROM autorizacoes_pagamento x WHERE x.medicao_id = m.id AND x.status IN ('aguardando_aprovacao', 'aprovada') ORDER BY x.numero DESC LIMIT 1) a ON true
+            WHERE m.empresa_id = $1 AND m.status = 'aprovada' AND m.nota_id IS NULL
+              AND (a.id IS NULL OR (a.status = 'aprovada' AND NOT EXISTS (SELECT 1 FROM lancamentos l WHERE l.id = a.lancamento_id AND l.status <> 'cancelado' AND l.excluido_em IS NULL)))`,
           [empresaId],
         )
       ).rows[0].n;
