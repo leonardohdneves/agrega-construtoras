@@ -129,9 +129,20 @@ test('o financeiro vê a fila de medições aprovadas (sem abrir contratos) e ac
   // O financeiro não aprova a própria autorização.
   assert.equal((await ctx.pedir('financeiro', 'POST', `/api/sup/autorizacoes/${ap.id}/aprovar`)).status, 403);
   await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${ap.id}/aprovar`);
+  // Autorizada: ainda sem conta a pagar. Volta a ser do financeiro, que recebe com nota ou sem nota.
   assert.equal((await fila()).etapa, 'aguardando_nota');
-  // Conta a pagar já gerada pela autorização: continua na tela Medições aprovadas, mas sai do contador do painel.
+  assert.equal(await contador(), antes + 1);
+  const contasAntes = Number((await ctx.banco.query("SELECT count(*) AS n FROM lancamentos WHERE empresa_id = $1 AND origem = 'suprimentos'", [ctx.empresas.a])).rows[0].n);
+  // Receber sem nota exige o motivo; só o financeiro (e a gestão) faz.
+  assert.equal((await ctx.pedir('financeiro', 'POST', `/api/fin/medicoes-aprovadas/${m.id}/receber-sem-nota`, { corpo: { motivo: 'a' } })).status, 400);
+  assert.equal((await ctx.pedir('comprador', 'POST', `/api/fin/medicoes-aprovadas/${m.id}/receber-sem-nota`, { corpo: { motivo: 'Autônomo, recibo' } })).status, 403);
+  assert.equal((await ctx.pedir('financeiro', 'POST', `/api/fin/medicoes-aprovadas/${m.id}/receber-sem-nota`, { corpo: { motivo: 'Autônomo, recibo' } })).status, 200);
+  assert.equal(await fila(), undefined, 'recebida: sai da fila');
   assert.equal(await contador(), antes);
+  const contasDepois = Number((await ctx.banco.query("SELECT count(*) AS n FROM lancamentos WHERE empresa_id = $1 AND origem = 'suprimentos'", [ctx.empresas.a])).rows[0].n);
+  assert.equal(contasDepois, contasAntes + 1, 'a conta a pagar nasceu no recebimento (sem impostos neste contrato)');
+  assert.match((await ctx.banco.query('SELECT observacao FROM autorizacoes_pagamento WHERE id = $1', [ap.id])).rows[0].observacao, /sem nota: Autônomo, recibo/);
+  assert.equal((await ctx.pedir('financeiro', 'POST', `/api/fin/medicoes-aprovadas/${m.id}/receber-sem-nota`, { corpo: { motivo: 'De novo' } })).status, 409);
   // A fila é só desta tela: o financeiro continua sem abrir as medições e os contratos de Suprimentos.
   assert.equal((await ctx.pedir('financeiro', 'GET', '/api/sup/medicoes')).status, 403);
   assert.equal((await ctx.pedir('financeiro', 'GET', '/api/sup/contratos')).status, 403);

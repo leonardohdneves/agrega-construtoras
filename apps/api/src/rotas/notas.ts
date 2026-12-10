@@ -8,7 +8,7 @@ import { emTransacao } from '../db.ts';
 import { renumerarMedicoes } from '../lib/medicao-ordem.ts';
 import { auditar } from '../auditoria.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
-import { corpoPostAutorizacoes, criarAutorizacaoPagamento, registrarMedicaoDaNota } from './contratos.ts';
+import { cancelarContasAPagar, corpoPostAutorizacoes, criarAutorizacaoPagamento, gerarContasAPagar, registrarMedicaoDaNota } from './contratos.ts';
 import { conferirFaturamento, empresasDoFaturamento } from '../lib/faturamento.ts';
 import { hojeBrasil } from '../lib/frota.ts';
 import { somarDias } from '../lib/financeiro.ts';
@@ -743,8 +743,8 @@ export function rotasNotas(banco: Banco) {
            LEFT JOIN LATERAL (SELECT * FROM autorizacoes_pagamento x WHERE x.medicao_id = m.id AND x.status IN ('aguardando_aprovacao', 'aprovada') ORDER BY x.numero DESC LIMIT 1) a ON true
           WHERE m.empresa_id = $1 AND m.status = 'aprovada' AND m.nota_id IS NULL
             AND NOT EXISTS (SELECT 1 FROM notas_fiscais n WHERE n.autorizacao_id = a.id AND n.status = 'confirmada' AND n.excluido_em IS NULL)
-            -- Autorização aprovada com o número da nota informado (campo documento): a nota já foi lançada e a conta a pagar existe.
-            AND NOT (a.status = 'aprovada' AND coalesce(btrim(a.documento), '') <> '')
+            -- Autorização aprovada que já virou conta a pagar (recebida pelo financeiro, ou gerada antes desta regra): resolvida.
+            AND NOT (a.status = 'aprovada' AND EXISTS (SELECT 1 FROM lancamentos l WHERE l.id = a.lancamento_id AND l.status <> 'cancelado' AND l.excluido_em IS NULL))
           ORDER BY m.numero DESC LIMIT 500`,
         [empresaDo(req)],
       );
@@ -757,6 +757,35 @@ export function rotasNotas(banco: Banco) {
           autorizacao: m.autorizacao_id ? { id: m.autorizacao_id as string, numero: m.autorizacao_numero as number, liquido: Number(m.liquido_centavos) / 100, vencimento: m.vencimento as string } : null,
         })),
       };
+    });
+
+    // Sem nota fiscal (autônomo, recibo): o financeiro recebe a medição autorizada com o motivo registrado e a conta a pagar nasce.
+    const corpoReceberSemNota = z.object({ motivo: z.string({ required_error: 'Escreva o motivo.' }).trim().min(3, 'Escreva o motivo de receber sem nota.').max(300) });
+    app.post<{ Params: { id: string } }>('/medicoes-aprovadas/:id/receber-sem-nota', { schema: { body: corpoReceberSemNota } }, async (req) => {
+      const d = corpoReceberSemNota.parse(req.body);
+      const empresaId = empresaDo(req);
+      const u = req.usuario!;
+      let numero = 0;
+      await emTransacao(banco, async (c) => {
+        const a = (
+          await c.query(
+            `SELECT a.* FROM autorizacoes_pagamento a JOIN medicoes m ON m.id = a.medicao_id
+              WHERE m.id = $1 AND a.empresa_id = $2 AND a.status = 'aprovada' AND a.tipo = 'medicao' FOR UPDATE OF a`,
+            [UUID.test(req.params.id) ? req.params.id : '00000000-0000-0000-0000-000000000000', empresaId],
+          )
+        ).rows[0];
+        if (!a) throw new ErroHttp(409, 'Esta medição não tem autorização de pagamento aprovada para receber.');
+        const jaTemConta = a.lancamento_id && (await c.query("SELECT 1 FROM lancamentos WHERE id = $1 AND status <> 'cancelado' AND excluido_em IS NULL", [a.lancamento_id])).rowCount;
+        if (jaTemConta) throw new ErroHttp(409, 'Esta autorização já virou conta a pagar.');
+        if ((await c.query("SELECT 1 FROM notas_fiscais WHERE autorizacao_id = $1 AND status = 'confirmada' AND excluido_em IS NULL", [a.id])).rowCount)
+          throw new ErroHttp(409, 'Esta autorização já tem nota fiscal confirmada.');
+        await c.query("UPDATE autorizacoes_pagamento SET observacao = left(concat_ws(' · ', nullif(observacao, ''), $2::text), 500), atualizado_em = now() WHERE id = $1", [a.id, `Recebida sem nota: ${d.motivo}`]);
+        await cancelarContasAPagar(c, a, u.id);
+        await gerarContasAPagar(c, empresaId, a.id, u.id);
+        await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'autorizacoes_pagamento', entidadeId: a.id, depois: { acao: 'recebida sem nota', motivo: d.motivo } });
+        numero = a.numero as number;
+      });
+      return { autorizacao: { numero } };
     });
 
     // O financeiro pede a autorização de pagamento da medição aprovada. A alçada é a da empresa: abaixo do limite de dispensa
@@ -1705,22 +1734,28 @@ export function rotasNotas(banco: Banco) {
         if (n.contrato_id && n.contrato_pagamento === 'autorizacao') {
           const a = (
             await c.query(
-              `SELECT a.id, a.numero, a.status, a.lancamento_id,
+              `SELECT a.*,
                       EXISTS (SELECT 1 FROM notas_fiscais x WHERE x.autorizacao_id = a.id AND x.id <> $3 AND x.status = 'confirmada' AND x.excluido_em IS NULL) AS usada
                  FROM autorizacoes_pagamento a WHERE a.id = $1 AND a.empresa_id = $2 FOR UPDATE`,
               [n.autorizacao_id, empresaId, n.id],
             )
           ).rows[0];
           if (a && a.status === 'aguardando_aprovacao') throw new ErroHttp(409, `A autorização ${a.numero} espera a aprovação do gestor. Confirme a nota depois que ela for aprovada.`);
-          if (!a || a.status !== 'aprovada' || !a.lancamento_id) throw new ErroHttp(409, 'Escolha uma medição aprovada, com autorização de pagamento aprovada, para anexar esta nota.');
+          if (!a || a.status !== 'aprovada') throw new ErroHttp(409, 'Escolha uma medição aprovada, com autorização de pagamento aprovada, para receber esta nota.');
           if (a.usada) throw new ErroHttp(409, `A autorização ${a.numero} já tem outra nota anexada.`);
-          const lancAp = (await c.query('SELECT status FROM lancamentos WHERE id = $1', [a.lancamento_id])).rows[0];
-          if (!lancAp || lancAp.status === 'cancelado' || (await c.query('SELECT 1 FROM lancamentos WHERE id = $1 AND excluido_em IS NOT NULL', [a.lancamento_id])).rowCount)
-            throw new ErroHttp(409, `O lançamento da autorização ${a.numero} foi cancelado, e a nota não gera outro. Cancele a autorização (Suprimentos) e peça uma nova para a medição.`);
           if (d.baixa) throw new ErroHttp(400, 'O pagamento é o da autorização: dê a baixa em Contas a pagar.');
+          // A conta a pagar nasce aqui, quando o financeiro recebe a nota. Autorizações de antes desta regra já têm a conta: só ligam a nota.
+          let lancId = a.lancamento_id as string | null;
+          const ativo = lancId ? (await c.query("SELECT 1 FROM lancamentos WHERE id = $1 AND status <> 'cancelado' AND excluido_em IS NULL", [lancId])).rowCount : 0;
+          if (!ativo) {
+            if (!String(a.documento ?? '').trim() && n.numero) await c.query('UPDATE autorizacoes_pagamento SET documento = $2 WHERE id = $1', [a.id, `NF ${n.numero}`]);
+            await cancelarContasAPagar(c, a, usuarioId);
+            await gerarContasAPagar(c, empresaId, a.id, usuarioId);
+            lancId = (await c.query('SELECT lancamento_id FROM autorizacoes_pagamento WHERE id = $1', [a.id])).rows[0].lancamento_id as string;
+          }
           await c.query(
             `UPDATE notas_fiscais SET status = 'confirmada', lancamento_id = $2, conferido_por_id = $3, conferido_em = now(), atualizado_em = now() WHERE id = $1`,
-            [n.id, a.lancamento_id, usuarioId],
+            [n.id, lancId, usuarioId],
           );
           await registrarEntradasNota(c, empresaId, n.id, usuarioId);
           await registrarEntradasObra(c, empresaId, n.id, usuarioId);

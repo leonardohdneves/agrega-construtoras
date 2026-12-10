@@ -1,4 +1,4 @@
-// Fila "Medições aprovadas" do financeiro: autorização aprovada com o número da nota informado já está resolvida.
+// Fila "Medições aprovadas" do financeiro: a autorização só autoriza; a conta a pagar nasce no recebimento.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { prepararAppTeste, semBanco, type ContextoTeste } from './apoio/app-teste.ts';
@@ -34,13 +34,13 @@ async function medicaoAprovada() {
 }
 const naFila = async (id: string) => !!(await ctx.pedir('financeiro', 'GET', '/api/fin/medicoes-aprovadas')).corpo.medicoes.find((x: { id: string }) => x.id === id);
 
-test('autorização aprovada com o número da nota informado sai da fila; sem número continua', { skip: semBanco }, async () => {
-  const comNota = await medicaoAprovada();
-  const semNota = await medicaoAprovada();
-  for (const [mid, documento] of [[comNota, 'NFS-e 347'], [semNota, null]] as const) {
-    const a = (await ctx.pedir('dono', 'POST', '/api/sup/autorizacoes', { corpo: { medicaoId: mid, vencimento: '2027-01-10', documento } })).corpo.autorizacao;
-    assert.equal((await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${a.id}/aprovar`)).status, 200);
-  }
-  assert.equal(await naFila(comNota), false, 'nota informada na autorização: resolvida');
-  assert.equal(await naFila(semNota), true, 'sem número da nota: continua esperando');
+test('autorizada sem conta fica na fila mesmo com o número da nota digitado; sai quando o financeiro recebe', { skip: semBanco }, async () => {
+  const mid = await medicaoAprovada();
+  const a = (await ctx.pedir('dono', 'POST', '/api/sup/autorizacoes', { corpo: { medicaoId: mid, vencimento: '2027-01-10', documento: 'NFS-e 347' } })).corpo.autorizacao;
+  assert.equal((await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${a.id}/aprovar`)).status, 200);
+  // Aprovar só autoriza: não nasce conta a pagar.
+  assert.equal((await ctx.banco.query('SELECT lancamento_id FROM autorizacoes_pagamento WHERE id = $1', [a.id])).rows[0].lancamento_id, null);
+  assert.equal(await naFila(mid), true, 'o número digitado na autorização não substitui o recebimento do financeiro');
+  assert.equal((await ctx.pedir('financeiro', 'POST', `/api/fin/medicoes-aprovadas/${mid}/receber-sem-nota`, { corpo: { motivo: 'Sem nota fiscal' } })).status, 200);
+  assert.equal(await naFila(mid), false);
 });

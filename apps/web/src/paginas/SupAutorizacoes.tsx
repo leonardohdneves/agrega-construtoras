@@ -28,7 +28,7 @@ export function SupAutorizacoes() {
       <div className="cabecalho">
         <div className="titulo">
           <h1>Autorizações de pagamento</h1>
-          <span className="muted">Ordem de pagamento das medições (bruto − retenções = líquido). Aprovada, vira conta a pagar no Financeiro.</span>
+          <span className="muted">Ordem de pagamento das medições (bruto − retenções = líquido). Aprovada, o financeiro recebe a medição (com a nota fiscal ou sem nota) e então nasce a conta a pagar.</span>
         </div>
       </div>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
@@ -139,7 +139,8 @@ export function AutorizacaoDetalhe() {
       />
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {aviso && <div className="alerta alerta-ok" role="status">{aviso}</div>}
-      {a.status === 'aguardando_aprovacao' && <div className="alerta alerta-info nao-imprimir">Aguardando aprovação. {a.regrasAprovacao} Ao aprovar, a conta a pagar é criada no Financeiro.</div>}
+      {a.status === 'aguardando_aprovacao' && <div className="alerta alerta-info nao-imprimir">Aguardando aprovação. {a.regrasAprovacao} Ao aprovar, a medição vai para o financeiro receber com a nota fiscal; a conta a pagar nasce no recebimento.</div>}
+      {aprovada && a.parcelas.length === 0 && a.parcelasImpostos.length === 0 && <div className="alerta alerta-info nao-imprimir">Autorizada. Ainda não há conta a pagar: o financeiro recebe a medição com a nota fiscal (ou sem nota, com o motivo) e então ela nasce.</div>}
       {a.status === 'reprovada' && a.motivoReprovacao && <div className="alerta alerta-erro nao-imprimir">Reprovada por {a.aprovadoPor ?? '—'}: {a.motivoReprovacao}</div>}
 
       <div className="card doc-partes">
@@ -207,7 +208,7 @@ export function AutorizacaoDetalhe() {
         <div className="acoes nao-imprimir">
           {a.status === 'aguardando_aprovacao' && a.podeAprovar && (
             <>
-              <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar('aprovar', 'Autorização aprovada. A conta a pagar foi criada no Financeiro.')}>Aprovar e gerar conta a pagar</button>
+              <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar('aprovar', 'Autorização aprovada. O financeiro recebe a medição com a nota fiscal e então nasce a conta a pagar.')}>Aprovar autorização</button>
               <button className="btn btn-secundario" type="button" onClick={() => setReprovar('')}>Reprovar</button>
             </>
           )}

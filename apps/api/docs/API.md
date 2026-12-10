@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 483 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 484 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -359,7 +359,7 @@ Total: 483 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Financeiro
 
-76 rotas.
+77 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -394,6 +394,7 @@ Total: 483 rotas, 12 públicas, 4 do legado da concreteira.
 | `PATCH /api/fin/parcelas/{id}` |  | Dono, Gestor, Financeiro |  | `vencimento`, `observacoes` |
 | `GET /api/fin/resumo` |  | Dono, Gestor, Orçamentista, Comprador, Financeiro, Administrativo, Comercial |  |  |
 | `GET /api/fin/medicoes-aprovadas` | Medições de serviço aprovadas que ainda não viraram pagamento com nota: a fila do financeiro, como os pedidos de insumos. Só o que o financeiro precisa para seguir (sem retenções nem totais do contrato). | Dono, Gestor, Financeiro |  |  |
+| `POST /api/fin/medicoes-aprovadas/{id}/receber-sem-nota` |  | Dono, Gestor, Financeiro |  | `motivo`* |
 | `POST /api/fin/medicoes-aprovadas/{id}/pedir-autorizacao` |  | Dono, Gestor, Financeiro |  | `vencimento` |
 | `GET /api/fin/notas` |  | Dono, Gestor, Financeiro |  |  |
 | `POST /api/fin/notas` |  | Dono, Gestor, Financeiro |  | `direcao`, `modelo`, `numero`, `serie`, `chaveAcesso`, `dataEmissao`*, `competencia`, `fornecedorId`, `clienteId`, `frete`, `desconto`, `outras`, `formaPagamento`, `observacoes`, `itens`*, `duplicatas` |

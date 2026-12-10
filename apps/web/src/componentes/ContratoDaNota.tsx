@@ -145,7 +145,7 @@ export function ContratoDaNota({ nota, aoMudar, medicaoSugerida = null }: { nota
       )}
       {k && (
         <span className="small muted">
-          {pagamento === 'nota' ? 'Ao confirmar, a nota gera a conta a pagar e a entrega entra como medição aprovada do contrato.' : 'Ao salvar, a autorização de pagamento da medição é pedida pela alçada da empresa: abaixo do limite já fica aprovada; acima dele o gestor aprova. A nota só é confirmada depois da aprovação e não gera conta nova.'}
+          {pagamento === 'nota' ? 'Ao confirmar, a nota gera a conta a pagar e a entrega entra como medição aprovada do contrato.' : 'Ao salvar, a autorização de pagamento da medição é pedida pela alçada da empresa: abaixo do limite já fica aprovada; acima dele o gestor aprova. A nota só é confirmada depois da aprovação; ao confirmar, nasce a conta a pagar da autorização (líquido e impostos retidos).'}
         </span>
       )}
       <div className="acoes">

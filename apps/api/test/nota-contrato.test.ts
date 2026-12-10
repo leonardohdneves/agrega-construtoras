@@ -82,11 +82,11 @@ test('serviço: a autorização paga e a nota só é anexada', { skip: semBanco 
   await ctx.pedir('dono', 'PUT', `/api/fin/notas/${id}/contrato`, { corpo: { contratoId: k.id, pagamento: 'autorizacao', autorizacaoId: a.id } });
   const ok = await confirmar(id);
   assert.equal(ok.status, 200, JSON.stringify(ok.corpo));
-  assert.equal(await contas(), antes, 'não gera conta nova');
+  assert.equal(await contas(), antes + 1, 'a conta a pagar nasce no recebimento da nota, não na aprovação');
 
   assert.equal((await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${a.id}/cancelar`)).status, 409);
   assert.equal((await ctx.pedir('dono', 'POST', `/api/fin/notas/${id}/reabrir`)).status, 200);
-  assert.equal(await contas(), antes, 'reabrir a nota não cancela a conta da autorização');
+  assert.equal(await contas(), antes + 1, 'reabrir a nota não cancela a conta da autorização');
 });
 
 test('serviço: a nota escolhe a medição aprovada, a autorização nasce e só confirma depois do gestor', { skip: semBanco }, async () => {
@@ -116,12 +116,12 @@ test('serviço: a nota escolhe a medição aprovada, a autorização nasce e só
   await ctx.pedir('financeiro', 'PUT', `/api/fin/notas/${id}/contrato`, { corpo: { contratoId: k.id, pagamento: 'autorizacao', medicaoId: mid } });
   assert.equal((await ctx.banco.query("SELECT 1 FROM autorizacoes_pagamento WHERE medicao_id = $1 AND status <> 'cancelada'", [mid])).rowCount, 1);
 
-  // O gestor aprova; só então a nota é confirmada e anexada, sem conta nova.
+  // O gestor aprova (ainda sem conta a pagar); a conta nasce quando a nota é confirmada.
   assert.equal((await ctx.pedir('gestor', 'POST', `/api/sup/autorizacoes/${ap[0].id}/aprovar`)).status, 200);
   const antes = await contas();
   const ok = await confirmar(id);
   assert.equal(ok.status, 200, JSON.stringify(ok.corpo));
-  assert.equal(await contas(), antes);
+  assert.equal(await contas(), antes + 1);
 
   // Medição de outro contrato é recusada.
   const k2 = await contrato();

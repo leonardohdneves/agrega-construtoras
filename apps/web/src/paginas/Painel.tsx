@@ -149,7 +149,7 @@ function AbaGeral({ d }: { d: Dados }) {
   const atencao: { chave: string; para: string; titulo: string; sub?: string; valor: string; tom: 'perigo' | 'aviso' }[] = [];
   if (fin) {
     if (fc?.notasParaConferir) atencao.push({ chave: 'notas', para: '/fin/notas?situacao=rascunho', titulo: plural(fin.notasParaConferir, 'nota fiscal para conferir', 'notas fiscais para conferir'), valor: 'Conferir', tom: 'aviso' });
-    if (fc?.medicoesAprovadas) atencao.push({ chave: 'medicoes', para: '/fin/medicoes-aprovadas', titulo: plural(fin.medicoesAprovadas ?? 0, 'medição aprovada esperando o pedido de autorização', 'medições aprovadas esperando o pedido de autorização'), valor: 'Ver fila', tom: 'aviso' });
+    if (fc?.medicoesAprovadas) atencao.push({ chave: 'medicoes', para: '/fin/medicoes-aprovadas', titulo: plural(fin.medicoesAprovadas ?? 0, 'medição aprovada para o financeiro tratar', 'medições aprovadas para o financeiro tratar'), valor: 'Ver fila', tom: 'aviso' });
     if (fc?.pagar.vencidas.quantidade) atencao.push({ chave: 'pv', para: '/fin/pagar-receber?tipo=despesa&situacao=vencidas', titulo: plural(fc.pagar.vencidas.quantidade, 'conta a pagar vencida', 'contas a pagar vencidas'), valor: formatarMoeda(fc.pagar.vencidas.valor), tom: 'perigo' });
     if (fc?.pagar.hoje.quantidade) atencao.push({ chave: 'ph', para: '/fin/pagar-receber?tipo=despesa&situacao=hoje', titulo: plural(fc.pagar.hoje.quantidade, 'conta a pagar hoje', 'contas a pagar hoje'), valor: formatarMoeda(fc.pagar.hoje.valor), tom: 'aviso' });
     if (fin.qualidade?.abaixoFck) atencao.push({ chave: 'fck', para: '/qual/amostras', titulo: plural(fin.qualidade.abaixoFck, 'resultado abaixo do fck (60 dias)', 'resultados abaixo do fck (60 dias)'), valor: 'Analisar', tom: 'perigo' });
@@ -432,7 +432,7 @@ function AvisosFilaFinanceiro({ fin }: { fin: ResumoFin }) {
       )}
       {!!fin.medicoesAprovadas && (
         <Link to="/fin/medicoes-aprovadas" className="alerta alerta-aviso" style={{ textDecoration: 'none' }}>
-          {fin.medicoesAprovadas === 1 ? '1 medição de serviço aprovada esperando o pedido de autorização ›' : `${fin.medicoesAprovadas} medições de serviço aprovadas esperando o pedido de autorização ›`}
+          {fin.medicoesAprovadas === 1 ? '1 medição de serviço esperando autorização ou recebimento ›' : `${fin.medicoesAprovadas} medições de serviço esperando autorização ou recebimento ›`}
         </Link>
       )}
     </>

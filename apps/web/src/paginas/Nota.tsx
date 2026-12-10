@@ -1167,7 +1167,7 @@ function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
         {!editavel && nota.contrato && (
           <div className="alerta alerta-info">
             Contrato <Link to={`/sup/contratos/${nota.contrato.id}`}>nº {nota.contrato.numero}</Link>:{' '}
-            {nota.contrato.pagamento === 'nota' ? 'esta nota gerou a conta a pagar e a medição.' : <>anexada à <Link to={`/sup/autorizacoes/${nota.contrato.autorizacao?.id}`}>autorização nº {nota.contrato.autorizacao?.numero}</Link>, que é a conta a pagar.</>}
+            {nota.contrato.pagamento === 'nota' ? 'esta nota gerou a conta a pagar e a medição.' : <>anexada à <Link to={`/sup/autorizacoes/${nota.contrato.autorizacao?.id}`}>autorização nº {nota.contrato.autorizacao?.numero}</Link>, que gerou a conta a pagar.</>}
           </div>
         )}
         {editavel && nota.direcao === 'entrada' && <PedidosParaNota key={nota.itens.map((i) => i.id + (i.pedidoItemId ?? '')).join()} nota={nota} aoLigado={carregar} />}
