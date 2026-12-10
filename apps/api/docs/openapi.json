@@ -1663,7 +1663,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:71"
+        "x-fonte": "src/rotas/usuarios.ts:72"
       },
       "post": {
         "requestBody": {
@@ -1803,7 +1803,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:100"
+        "x-fonte": "src/rotas/usuarios.ts:101"
       }
     },
     "/api/usuarios/contratos": {
@@ -1840,7 +1840,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:83"
+        "x-fonte": "src/rotas/usuarios.ts:84"
       }
     },
     "/api/usuarios/{id}": {
@@ -1983,7 +1983,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:127"
+        "x-fonte": "src/rotas/usuarios.ts:134"
       }
     },
     "/api/admin/material/{arquivo}": {
@@ -35424,7 +35424,7 @@
             "admin_sistema"
           ]
         },
-        "x-fonte": "src/rotas/interesse.ts:54"
+        "x-fonte": "src/rotas/interesse.ts:60"
       },
       "post": {
         "requestBody": {
@@ -35535,7 +35535,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/interesse.ts:39"
+        "x-fonte": "src/rotas/interesse.ts:40"
       }
     },
     "/api/interesse/{id}/apresentacao": {
@@ -35582,7 +35582,7 @@
             "admin_sistema"
           ]
         },
-        "x-fonte": "src/rotas/interesse.ts:79"
+        "x-fonte": "src/rotas/interesse.ts:85"
       }
     },
     "/api/interesse/{id}/proposta": {
@@ -35629,7 +35629,7 @@
             "admin_sistema"
           ]
         },
-        "x-fonte": "src/rotas/interesse.ts:89"
+        "x-fonte": "src/rotas/interesse.ts:95"
       }
     },
     "/api/aceite/admin/aceites": {
@@ -35666,7 +35666,7 @@
             "admin_sistema"
           ]
         },
-        "x-fonte": "src/rotas/aceite.ts:31"
+        "x-fonte": "src/rotas/aceite.ts:32"
       }
     },
     "/api/aceite/{codigo}": {
@@ -35707,7 +35707,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/aceite.ts:53"
+        "x-fonte": "src/rotas/aceite.ts:54"
       },
       "post": {
         "requestBody": {
@@ -35784,7 +35784,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/aceite.ts:74"
+        "x-fonte": "src/rotas/aceite.ts:75"
       }
     },
     "/api/assinatura/{token}": {

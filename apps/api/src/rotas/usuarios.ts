@@ -12,6 +12,7 @@ import { gerarHashSenha } from '../lib/senha.ts';
 import type { Perfil } from '../lib/token.ts';
 import { empresaDo, exigir, gravarSessao } from '../sessao.ts';
 import { revogarConexoes } from '../lib/oauth-mcp.ts';
+import { configEmail, emailBoasVindas, enviarEmSegundoPlano } from '../lib/email.ts';
 
 /** Só administradores (o dono sempre é) cadastram usuários e definem os acessos. */
 function exigirAdministrador(req: FastifyRequest) {
@@ -120,6 +121,12 @@ export function rotasUsuarios(banco: Banco) {
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'criar', entidade: 'usuarios', entidadeId: u.id, depois: u });
         return u;
       });
+      const cfg = configEmail();
+      if (cfg.ativo) {
+        const e = (await banco.query('SELECT coalesce(nullif(nome_fantasia, \'\'), razao_social) AS nome FROM empresas WHERE id = $1', [empresaId])).rows[0];
+        const quem = (await banco.query('SELECT nome FROM usuarios WHERE id = $1', [req.usuario!.id])).rows[0];
+        enviarEmSegundoPlano(emailBoasVindas({ nome: novo.nome, email: novo.email, empresa: e?.nome ?? 'sua empresa', quemCadastrou: quem?.nome ?? 'O administrador' }, cfg), cfg);
+      }
       reply.code(201);
       return { usuario: usuarioPublico(novo, await modulosDaEmpresa(banco, empresaId)) };
     });

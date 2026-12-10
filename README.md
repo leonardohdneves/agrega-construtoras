@@ -37,6 +37,10 @@ As migrações do banco (`apps/api/migrations/*.sql`) são aplicadas automaticam
 | `ADMIN_EMAIL`, `ADMIN_SENHA` | Cria o administrador do sistema no primeiro início, se ainda não existir. Depois a senha é a da tela |
 | `ADMIN_REDEFINIR` | `1` redefine a senha do administrador para `ADMIN_SENHA` na próxima subida. Tire depois de usar |
 | `SEED_DEMO`, `DEMO_SENHA` | Só no ambiente de teste: cria a Concreteira Exemplo |
+| `RESEND_API_KEY`, `EMAIL_FROM` | E-mails automáticos pelo Resend (ex.: `Agrega <avisos@agregaerp.com.br>`). Sem os dois, nenhum e-mail sai |
+| `EMAIL_AVISOS` | Quem recebe os avisos do sistema (novo interessado, proposta aceita). Padrão: `ADMIN_EMAIL` |
+| `APP_URL` | Endereço do app nos links e no logo dos e-mails. Padrão: `https://app.agregaerp.com.br` |
+| `EMAIL_CONTATO`, `SITE_URL` | Contato e site na assinatura dos e-mails. Padrão: `contato@agregaerp.com.br` e `https://agregaerp.com.br` |
 
 ## Ambiente de teste
 
