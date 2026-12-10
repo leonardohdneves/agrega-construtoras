@@ -167,13 +167,20 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
     setExatos(n === null ? resto : { ...resto, [item]: Math.round(paraValor(n) * 100) / 100 });
   }
   const totalDescontos = ds.reduce((s, x) => s + (lerNumero(x.valor) ?? 0), 0);
-
   const total =
     porItens
       ? contrato.itens.reduce((s, i) => s + valorItem(i), 0)
       : modoGlobal === 'valor'
         ? lerNumero(valorGlobal) ?? 0
         : ((lerNumero(valorGlobal) ?? 0) * (contrato.valorGlobal ?? 0)) / 100;
+
+  // Retenções do contrato sobre o valor medido (percentuais do contrato; o servidor arredonda em centavos, linha a linha).
+  const retencoesLinhas = (contrato
+    ? ([['caucao', 'Caução'], ['iss', 'ISS'], ['inss', 'INSS'], ['ir', 'IR'], ['pcc', 'PIS/COFINS/CSLL']] as const)
+        .map(([k, rotulo]) => ({ rotulo, pct: Number(contrato.retencoes[k] ?? 0), valor: Math.round(total * 100 * Number(contrato.retencoes[k] ?? 0) / 100) / 100 }))
+        .filter((r) => r.pct > 0)
+    : []);
+  const liquidoAPagar = Math.round((total - retencoesLinhas.reduce((t, r) => t + r.valor, 0) - totalDescontos) * 100) / 100;
 
   const pendenteOutras = Math.max(0, contrato.resumo.pendente - (inicial && inicial.status !== 'reprovada' ? inicial.valor : 0));
   const acumulado = contrato.resumo.medido + pendenteOutras + total;
@@ -322,12 +329,6 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
           <span className="small muted">Digite em qualquer uma das três colunas; as outras duas se calculam. O percentual aceita até 4 casas. A quantidade tem até 3 casas; o valor que você digita (ou que sai do %) é gravado exatamente como está.</span>
         </>
       )}
-      <div className="campos">
-        <div className="campo"><span className="small muted">Esta medição</span><b className="mono">{formatarMoeda(total)}</b></div>
-        <div className="campo"><span className="small muted">Acumulado do contrato{pendenteOutras > 0 ? ' (com pendentes)' : ''}</span><b className="mono">{contrato.resumo.valorContrato > 0 ? pctTxt(acumulado / contrato.resumo.valorContrato) : '—'}</b></div>
-        <div className="campo"><span className="small muted">Saldo depois</span><b className={`mono ${contrato.resumo.valorContrato - acumulado < -0.004 ? 'tom-perigo' : ''}`}>{formatarMoeda(contrato.resumo.valorContrato - acumulado)}</b></div>
-      </div>
-      <p className="small muted" style={{ margin: 0 }}>Retenções do contrato: {textoRetencoes(contrato.retencoes)}</p>
       <div className="campo">
         <span className="rotulo">Descontos a deduzir do pagamento</span>
         <span className="small muted">Adiantamentos, alimentação, EPI e outros valores que a obra desconta do terceiro.</span>
@@ -344,6 +345,27 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
         {totalDescontos > 0 && (
           <span className="small">Total de descontos: <b className="mono">{formatarMoeda(totalDescontos)}</b> · sai do valor a pagar ao fornecedor</span>
         )}
+      </div>
+      <div className="campos">
+        <div className="campo"><span className="small muted">Esta medição</span><b className="mono">{formatarMoeda(total)}</b></div>
+        <div className="campo"><span className="small muted">Acumulado do contrato{pendenteOutras > 0 ? ' (com pendentes)' : ''}</span><b className="mono">{contrato.resumo.valorContrato > 0 ? pctTxt(acumulado / contrato.resumo.valorContrato) : '—'}</b></div>
+        <div className="campo"><span className="small muted">Saldo depois</span><b className={`mono ${contrato.resumo.valorContrato - acumulado < -0.004 ? 'tom-perigo' : ''}`}>{formatarMoeda(contrato.resumo.valorContrato - acumulado)}</b></div>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>Retenções do contrato: {textoRetencoes(contrato.retencoes)}</p>
+      {/* Totalização depois dos descontos: do valor medido ao líquido a pagar, com as retenções do contrato. */}
+      <div className="card" style={{ background: 'var(--superficie-2, transparent)' }}>
+        <b>Totalização da medição</b>
+        <table className="tabela tabela-compacta" style={{ marginTop: 6 }}>
+          <tbody>
+            <tr><td>Valor medido</td><td className="mono" style={{ textAlign: 'right' }}>{formatarMoeda(total)}</td></tr>
+            {retencoesLinhas.map((r) => (
+              <tr key={r.rotulo}><td className="muted">(−) {r.rotulo} ({r.pct.toLocaleString('pt-BR')}%)</td><td className="mono muted" style={{ textAlign: 'right' }}>{formatarMoeda(r.valor)}</td></tr>
+            ))}
+            {totalDescontos > 0 && <tr><td className="muted">(−) Descontos</td><td className="mono muted" style={{ textAlign: 'right' }}>{formatarMoeda(totalDescontos)}</td></tr>}
+            <tr><td className="forte">Líquido a pagar ao fornecedor</td><td className={`mono forte ${liquidoAPagar < 0 ? 'tom-perigo' : ''}`} style={{ textAlign: 'right' }}>{formatarMoeda(liquidoAPagar)}</td></tr>
+          </tbody>
+        </table>
+        {liquidoAPagar <= 0 && total > 0 && <span className="small tom-perigo">Os descontos e as retenções não podem somar o valor todo da medição.</span>}
       </div>
       <div className="campo">
         <label htmlFor="md-obs">Observação</label>
