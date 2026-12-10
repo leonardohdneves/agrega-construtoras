@@ -306,7 +306,7 @@ export type Medicao = {
   contrato: { numero: number; objeto: string; tipo: 'itens' | 'global'; escopo?: string | null; fornecedor: FornecedorDoc; retencoes: Retencoes; valor: number; status: StatusContrato; prazoPagamentoDias: number; formaPagamento: string | null };
   periodoInicio: string; periodoFim: string; data: string; valor: number; observacao: string | null; status: StatusMedicao; criadoPor: string | null;
   base: 'quantidades' | 'percentual' | 'valor' | null; percentual: number | null;
-  descontos: { id: string; descricao: string; valor: number }[]; totalDescontos: number;
+  descontos: { id: string; descricao: string; valor: number; planoContaId: string | null; planoConta: string | null }[]; descontosCategorizaveis: boolean; totalDescontos: number;
   enviadoAprovacaoEm: string | null; aprovadoPor: string | null; aprovadoEm: string | null; aprovacaoAutomatica: boolean; motivoReprovacao: string | null;
   itens: { contratoItemId: string; descricao: string; unidade: string; quantidadeContrato: number; precoUnitario: number; totalContrato: number; anterior: number; atual: number; acumulado: number; saldo: number; valorAnterior: number; valorAtual: number; percentualAcumulado: number }[];
   totais: { contrato: number; anterior: number; atual: number; acumulado: number; saldo: number; percentualAcumulado: number };

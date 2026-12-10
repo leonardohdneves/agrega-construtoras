@@ -159,6 +159,14 @@ const esquemaLancamento = z.object({
 const exigidoLanc = (campo: string) => ({ required_error: `Envie ${campo} (o PUT regrava o lançamento inteiro; use null para limpar).` });
 const textoExigido = (max: number, campo: string) => z.string(exigidoLanc(campo)).trim().max(max).nullable().transform((v) => v || null);
 const uuidExigido = (campo: string) => z.union([z.string().uuid(), z.literal(''), z.null()], exigidoLanc(campo)).transform((v) => v || null);
+// Na edição o valor da categoria pode ser negativo: é o abatimento de um desconto de medição (a rota confere a origem).
+const valorComSinal = z.preprocess(
+  (v) => numeroBr(v) ?? undefined,
+  z.number({ required_error: 'Informe o valor da categoria.', invalid_type_error: 'O valor da categoria: valor inválido.' })
+    .min(-100_000_000, 'Valor da categoria acima do permitido.').max(100_000_000, 'Valor da categoria acima do permitido.')
+    .transform((v) => Math.round(v * 100))
+    .refine((v) => v !== 0, 'Informe o valor da categoria.'),
+);
 const esquemaEditarLancamento = z.object({
   ...camposLancamento,
   ...camposFaturamento,
@@ -167,7 +175,7 @@ const esquemaEditarLancamento = z.object({
   fornecedorId: uuidExigido('fornecedorId'),
   observacoes: textoExigido(1000, 'observacoes'),
   apropriacoes: z
-    .array(esquemaApropriacao.extend({ centroCustoId: uuidExigido('centroCustoId de cada apropriação'), veiculoId: uuidExigido('veiculoId de cada apropriação') }))
+    .array(esquemaApropriacao.extend({ valor: valorComSinal.optional(), centroCustoId: uuidExigido('centroCustoId de cada apropriação'), veiculoId: uuidExigido('veiculoId de cada apropriação') }))
     .min(1, 'Informe a categoria.')
     .max(50),
   parcelas: z.array(esquemaParcela).max(120, 'No máximo 120 parcelas.'),
@@ -283,7 +291,7 @@ async function carregarLancamento(c: Cliente, empresaId: string, id: string) {
       `SELECT a.*, pc.codigo, pc.nome AS plano_nome, cc.nome AS centro_nome, v.codigo AS veiculo_codigo
          FROM apropriacoes a JOIN plano_contas pc ON pc.id = a.plano_conta_id
          LEFT JOIN centros_custo cc ON cc.id = a.centro_custo_id LEFT JOIN veiculos v ON v.id = a.veiculo_id
-        WHERE a.lancamento_id = $1 ORDER BY a.criado_em, a.id`,
+        WHERE a.lancamento_id = $1 ORDER BY a.criado_em, (a.valor_centavos < 0), a.id`,
       [id],
     )
   ).rows;
@@ -746,7 +754,7 @@ export function rotasFinanceiro(banco: Banco) {
       const r = await banco.query(
         `SELECT l.id, l.tipo, l.competencia, l.descricao, l.documento, l.valor_total_centavos, l.status, l.origem, l.recorrencia, l.recorrencia_ordem,
                 coalesce(cl.nome_fantasia, cl.razao_social, f.nome_fantasia, f.razao_social) AS pessoa,
-                (SELECT string_agg(DISTINCT pc.nome, ', ') FROM apropriacoes a JOIN plano_contas pc ON pc.id = a.plano_conta_id WHERE a.lancamento_id = l.id) AS categorias,
+                (SELECT string_agg(DISTINCT pc.nome, ', ') FROM apropriacoes a JOIN plano_contas pc ON pc.id = a.plano_conta_id WHERE a.lancamento_id = l.id AND a.valor_centavos > 0) AS categorias,
                 (SELECT string_agg(DISTINCT v.codigo, ', ') FROM apropriacoes a JOIN veiculos v ON v.id = a.veiculo_id WHERE a.lancamento_id = l.id) AS veiculos,
                 (SELECT count(*)::int FROM parcelas p WHERE p.lancamento_id = l.id) AS parcelas,
                 (SELECT count(*)::int FROM parcelas p WHERE p.lancamento_id = l.id AND p.status = 'paga') AS pagas,
@@ -981,6 +989,8 @@ export function rotasFinanceiro(banco: Banco) {
         if (antes.status === 'cancelado') throw new ErroHttp(409, 'Lançamento cancelado não pode ser alterado.');
         if (antes.nota_id) throw new ErroHttp(409, 'Este lançamento veio de uma nota fiscal. Para mudar, reabra a nota em Notas fiscais.');
         if (antes.tipo !== d.tipo) throw new ErroHttp(400, 'Não dá para trocar entre receita e despesa. Cancele e lance de novo.');
+        if (d.apropriacoes.some((a) => (a.valor ?? 0) < 0) && !(await c.query('SELECT 1 FROM apropriacoes WHERE lancamento_id = $1 AND valor_centavos < 0', [antes.id])).rowCount)
+          throw new ErroHttp(400, 'Valor negativo só vale para o abatimento de desconto de medição.');
         await validarReferencias(c, empresaId, d);
         const parcelasAntes = (await c.query('SELECT * FROM parcelas WHERE lancamento_id = $1 ORDER BY numero FOR UPDATE', [antes.id])).rows;
         const somaPagas = parcelasAntes.filter((p) => p.status === 'paga').reduce((s, p) => s + Number(p.valor_centavos), 0);
@@ -1092,7 +1102,7 @@ export function rotasFinanceiro(banco: Banco) {
         `SELECT p.*, l.tipo, l.descricao, l.documento, l.competencia, cf.nome AS conta_nome,
                 coalesce(cl.nome_fantasia, cl.razao_social, f.nome_fantasia, f.razao_social) AS pessoa,
                 (SELECT count(*)::int FROM parcelas x WHERE x.lancamento_id = l.id) AS total_parcelas,
-                (SELECT string_agg(DISTINCT pc.nome, ', ') FROM apropriacoes a JOIN plano_contas pc ON pc.id = a.plano_conta_id WHERE a.lancamento_id = l.id) AS categorias
+                (SELECT string_agg(DISTINCT pc.nome, ', ') FROM apropriacoes a JOIN plano_contas pc ON pc.id = a.plano_conta_id WHERE a.lancamento_id = l.id AND a.valor_centavos > 0) AS categorias
            FROM parcelas p JOIN lancamentos l ON l.id = p.lancamento_id
            LEFT JOIN contas_financeiras cf ON cf.id = p.conta_financeira_id
            LEFT JOIN clientes cl ON cl.id = l.cliente_id LEFT JOIN fornecedores f ON f.id = l.fornecedor_id

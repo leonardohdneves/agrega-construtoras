@@ -118,7 +118,7 @@ async function lancamentosComOutraCategoria(c: Cliente, empresaId: string, contr
        JOIN lancamentos l ON l.id IN (a.lancamento_id, a.lancamento_impostos_id)
       WHERE a.empresa_id = $1 AND a.contrato_id = $2 AND l.excluido_em IS NULL AND l.status <> 'cancelado'
         AND EXISTS (SELECT 1 FROM parcelas p WHERE p.lancamento_id = l.id AND p.status = 'aberta')
-        AND EXISTS (SELECT 1 FROM apropriacoes ap WHERE ap.lancamento_id = l.id AND ap.plano_conta_id <> $3)`,
+        AND EXISTS (SELECT 1 FROM apropriacoes ap WHERE ap.lancamento_id = l.id AND ap.valor_centavos > 0 AND ap.plano_conta_id <> $3)`,
     [empresaId, contratoId, planoContaId],
   );
   return r.rows.map((x) => x.id as string);
@@ -354,6 +354,27 @@ const esquemaContrato = z.object({
     .default([]),
 });
 
+/** Categoria de desconto: despesa, ativa e que aceite lançamento. */
+async function validarCategoriasDesconto(c: Cliente, empresaId: string, planos: (string | null | undefined)[]) {
+  for (const id of new Set(planos.filter(Boolean) as string[])) {
+    const pc = (await c.query('SELECT tipo, aceita_lancamento, ativo, nome FROM plano_contas WHERE id = $1 AND empresa_id = $2', [id, empresaId])).rows[0];
+    if (!pc) throw new ErroHttp(400, 'Categoria do desconto não encontrada no plano de contas.');
+    if (pc.tipo !== 'despesa') throw new ErroHttp(400, `"${pc.nome}" é categoria de receita. O desconto abate uma categoria de despesa.`);
+    if (!pc.aceita_lancamento) throw new ErroHttp(400, `"${pc.nome}" é um grupo. Escolha uma categoria dentro dele.`);
+    if (!pc.ativo) throw new ErroHttp(400, `A categoria "${pc.nome}" está desativada.`);
+  }
+}
+
+/** A autorização desta medição já tem conta a pagar ativa? */
+async function medicaoTemConta(c: Banco | Cliente, medicaoId: string): Promise<boolean> {
+  const r = await c.query(
+    `SELECT 1 FROM autorizacoes_pagamento a JOIN lancamentos l ON l.id = a.lancamento_id
+      WHERE a.medicao_id = $1 AND a.status = 'aprovada' AND l.status <> 'cancelado' AND l.excluido_em IS NULL LIMIT 1`,
+    [medicaoId],
+  );
+  return !!r.rowCount;
+}
+
 async function validarContrato(c: Cliente, empresaId: string, d: z.infer<typeof esquemaContrato>) {
   if (d.obraId && !(await c.query('SELECT 1 FROM obras WHERE id = $1 AND empresa_id = $2 AND ativo', [d.obraId, empresaId])).rowCount)
     throw new ErroHttp(400, 'Obra não encontrada.');
@@ -453,8 +474,9 @@ async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuari
       [m.id],
     )
   ).rows[0];
-  const descontos = (await c.query('SELECT id, descricao, valor_centavos FROM medicoes_descontos WHERE medicao_id = $1 ORDER BY ordem', [m.id])).rows;
+  const descontos = (await c.query('SELECT d.id, d.descricao, d.valor_centavos, d.plano_conta_id, pc.codigo, pc.nome FROM medicoes_descontos d LEFT JOIN plano_contas pc ON pc.id = d.plano_conta_id WHERE d.medicao_id = $1 ORDER BY d.ordem', [m.id])).rows;
   const totalDescontos = descontos.reduce((s, x) => s + Number(x.valor_centavos), 0);
+  const contaAtiva = await medicaoTemConta(c, m.id);
   return {
     id: m.id as string,
     numero: m.numero as number,
@@ -468,7 +490,9 @@ async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuari
     observacao: m.observacao as string | null,
     base: m.base as 'quantidades' | 'percentual' | 'valor' | null,
     percentual: m.percentual === null ? null : Number(m.percentual),
-    descontos: descontos.map((x) => ({ id: x.id as string, descricao: x.descricao as string, valor: reais(x.valor_centavos)! })),
+    descontos: descontos.map((x) => ({ id: x.id as string, descricao: x.descricao as string, valor: reais(x.valor_centavos)!, planoContaId: (x.plano_conta_id ?? null) as string | null, planoConta: x.plano_conta_id ? `${x.codigo} ${x.nome}` : null })),
+    /** A categoria do desconto vale até a conta a pagar nascer. */
+    descontosCategorizaveis: m.status !== 'cancelada' && !contaAtiva,
     totalDescontos: reais(totalDescontos)!,
     status: m.status as 'rascunho' | 'aguardando_aprovacao' | 'aprovada' | 'reprovada' | 'cancelada',
     criadoPor: m.criado_por as string | null,
@@ -571,7 +595,7 @@ const esquemaMedicao = z.object({
   percentual: z.union([positivo('Percentual inválido.'), z.null()]).optional().default(null),
   // Valores a deduzir do pagamento ao terceiro (adiantamento, alimentação, EPI...).
   descontos: z
-    .array(z.object({ descricao: z.string({ required_error: 'Informe o que é o desconto.' }).trim().min(1, 'Informe o que é o desconto.').max(120), valor: positivo('Valor do desconto inválido.') }))
+    .array(z.object({ descricao: z.string({ required_error: 'Informe o que é o desconto.' }).trim().min(1, 'Informe o que é o desconto.').max(120), valor: positivo('Valor do desconto inválido.'), planoContaId: uuidOpc }))
     .max(50, 'Até 50 descontos por medição.')
     .optional()
     .default([]),
@@ -641,9 +665,10 @@ async function gravarMedicao(c: Cliente, empresaId: string, medicaoId: string, k
   const descontos = d.descontos ?? [];
   const somaDescontos = descontos.reduce((s, x) => s + cent(x.valor), 0);
   if (somaDescontos > total) throw new ErroHttp(400, 'Os descontos passam do valor da medição.');
+  await validarCategoriasDesconto(c, empresaId, descontos.map((x) => x.planoContaId));
   await c.query('DELETE FROM medicoes_descontos WHERE medicao_id = $1', [medicaoId]);
   for (const [i, x] of descontos.entries())
-    await c.query('INSERT INTO medicoes_descontos (empresa_id, medicao_id, ordem, descricao, valor_centavos) VALUES ($1,$2,$3,$4,$5)', [empresaId, medicaoId, i + 1, x.descricao, cent(x.valor)]);
+    await c.query('INSERT INTO medicoes_descontos (empresa_id, medicao_id, ordem, descricao, valor_centavos, plano_conta_id) VALUES ($1,$2,$3,$4,$5,$6)', [empresaId, medicaoId, i + 1, x.descricao, cent(x.valor), x.planoContaId ?? null]);
   const base = porItens ? (k.tipo === 'itens' && d.percentual !== null ? 'percentual' : 'quantidades') : d.valor !== null ? 'valor' : d.percentual !== null ? 'percentual' : null;
   await c.query('UPDATE medicoes SET valor_centavos = $2, base = $3, percentual = $4, atualizado_em = now() WHERE id = $1', [medicaoId, total, base, base === 'quantidades' ? null : d.percentual]);
   return total;
@@ -740,7 +765,7 @@ export async function gerarContasAPagar(c: Cliente, empresaId: string, autorizac
   const competencia = a.tipo === 'medicao' ? a.periodo_fim : a.data;
   const ref = a.tipo === 'medicao' ? `Medição ${a.sequencia} · contrato ${k.numero}` : `Liberação da caução · contrato ${k.numero}`;
   const doc = `AP ${String(a.numero).padStart(4, '0')}${a.documento ? ` · ${a.documento}` : ''}`;
-  const lanc = async (descricao: string, valor: number, fornecedorId: string | null, parcelas: { venc: string; valor: number; obs: string | null }[]) => {
+  const lanc = async (descricao: string, valor: number, fornecedorId: string | null, parcelas: { venc: string; valor: number; obs: string | null }[], abatimentos: { descricao: string; valor: number; plano: string }[] = []) => {
     const l = (
       await c.query(
         `INSERT INTO lancamentos (empresa_id, tipo, competencia, descricao, documento, valor_total_centavos, fornecedor_id, origem, observacoes, criado_por_id)
@@ -748,13 +773,21 @@ export async function gerarContasAPagar(c: Cliente, empresaId: string, autorizac
         [empresaId, competencia, descricao, doc, valor, fornecedorId, `Gerado pela autorização de pagamento nº ${a.numero} (Suprimentos).`, usuarioId],
       )
     ).rows[0];
-    await c.query('INSERT INTO apropriacoes (empresa_id, lancamento_id, plano_conta_id, centro_custo_id, descricao, valor_centavos) VALUES ($1,$2,$3,$4,$5,$6)', [empresaId, l.id, k.plano_conta_id, k.centro_custo_id, ref, valor]);
+    await c.query('INSERT INTO apropriacoes (empresa_id, lancamento_id, plano_conta_id, centro_custo_id, descricao, valor_centavos) VALUES ($1,$2,$3,$4,$5,$6)', [empresaId, l.id, k.plano_conta_id, k.centro_custo_id, ref, valor + abatimentos.reduce((s, x) => s + x.valor, 0)]);
+    for (const x of abatimentos)
+      await c.query('INSERT INTO apropriacoes (empresa_id, lancamento_id, plano_conta_id, centro_custo_id, descricao, valor_centavos) VALUES ($1,$2,$3,$4,$5,$6)', [empresaId, l.id, x.plano, k.centro_custo_id, `Desconto: ${x.descricao}`.slice(0, 200), -x.valor]);
     for (const [i, p] of parcelas.entries())
       await c.query('INSERT INTO parcelas (empresa_id, lancamento_id, numero, vencimento, valor_centavos, forma_pagamento, observacoes) VALUES ($1,$2,$3,$4,$5,$6,$7)', [empresaId, l.id, i + 1, p.venc, p.valor, a.forma_pagamento, p.obs]);
     await auditar(c, { empresaId, usuarioId, acao: 'criar', entidade: 'lancamentos', entidadeId: l.id, depois: { origem: 'suprimentos', autorizacao: a.numero, valor: valor / 100 } });
     return l.id as string;
   };
-  const principal = await lanc(`${k.fornecedor} · ${ref} · ${k.objeto}`.slice(0, 300), Number(a.liquido_centavos), k.fornecedor_id, [{ venc: a.vencimento, valor: Number(a.liquido_centavos), obs: null }]);
+  // Desconto com categoria: o serviço entra sem ele e a categoria escolhida é abatida. Sem categoria, só reduz o serviço.
+  const abatimentos = a.medicao_id
+    ? (await c.query('SELECT descricao, valor_centavos, plano_conta_id FROM medicoes_descontos WHERE medicao_id = $1 AND plano_conta_id IS NOT NULL ORDER BY ordem', [a.medicao_id])).rows.map((x) => ({
+        descricao: x.descricao as string, valor: Number(x.valor_centavos), plano: x.plano_conta_id as string,
+      }))
+    : [];
+  const principal = await lanc(`${k.fornecedor} · ${ref} · ${k.objeto}`.slice(0, 300), Number(a.liquido_centavos), k.fornecedor_id, [{ venc: a.vencimento, valor: Number(a.liquido_centavos), obs: null }], abatimentos);
   const impostos = [
     ['ISS retido', Number(a.iss_centavos)],
     ['INSS retido', Number(a.inss_centavos)],
@@ -1083,7 +1116,7 @@ export function rotasContratos(banco: Banco) {
         const k = await carregarContrato(c, empresaId, req.params.id, true);
         const ids = await lancamentosComOutraCategoria(c, empresaId, k.id, k.plano_conta_id);
         for (const id of ids) {
-          await c.query('UPDATE apropriacoes SET plano_conta_id = $2 WHERE lancamento_id = $1', [id, k.plano_conta_id]);
+          await c.query('UPDATE apropriacoes SET plano_conta_id = $2 WHERE lancamento_id = $1 AND valor_centavos > 0', [id, k.plano_conta_id]);
           await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'lancamentos', entidadeId: id, depois: { acao: 'categoria do contrato aplicada', contrato: k.numero } });
         }
         n = ids.length;
@@ -1246,6 +1279,28 @@ export function rotasContratos(banco: Banco) {
         await encaminharAoGestor(c, empresaId, u.id, m.id);
         await renumerarMedicoes(c, k.id as string);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'medicoes', entidadeId: m.id, antes: { valor: Number(m.valor_centavos) / 100 }, depois: { valor: v / 100 } });
+      });
+      return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };
+    });
+
+    // Categoria dos descontos: pode mudar mesmo com a medição aprovada, enquanto a conta a pagar não existir.
+    const corpoPostDescontosCategorias = z.object({ descontos: z.array(z.object({ id: z.string().regex(UUID, 'Desconto inválido.'), planoContaId: uuidOpc })).min(1).max(50) });
+    app.post<{ Params: { id: string } }>('/medicoes/:id/descontos-categorias', { schema: { body: corpoPostDescontosCategorias } }, async (req) => {
+      const d = corpoPostDescontosCategorias.parse(req.body);
+      const empresaId = empresaDo(req);
+      const u = usuarioDe(req);
+      await emTransacao(banco, async (c) => {
+        const m = await medicaoPara(c, empresaId, req.params.id);
+        if (m.status === 'cancelada') throw new ErroHttp(409, 'Medição cancelada não muda.');
+        // Trava a autorização: o recebimento pelo financeiro não pode gerar a conta no meio da troca.
+        await c.query('SELECT 1 FROM autorizacoes_pagamento WHERE medicao_id = $1 FOR UPDATE', [m.id]);
+        if (await medicaoTemConta(c, m.id)) throw new ErroHttp(409, 'A conta a pagar desta medição já foi gerada. Ajuste as categorias no próprio lançamento.');
+        await validarCategoriasDesconto(c, empresaId, d.descontos.map((x) => x.planoContaId));
+        for (const x of d.descontos) {
+          const r = await c.query('UPDATE medicoes_descontos SET plano_conta_id = $3 WHERE id = $1 AND medicao_id = $2', [x.id, m.id, x.planoContaId ?? null]);
+          if (!r.rowCount) throw naoEncontrado('Desconto');
+        }
+        await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'medicoes', entidadeId: m.id, depois: { acao: 'categorias dos descontos', descontos: d.descontos } });
       });
       return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };
     });

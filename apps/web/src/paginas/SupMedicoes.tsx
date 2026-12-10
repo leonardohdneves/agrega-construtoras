@@ -3,7 +3,7 @@ import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSessao } from '../sessao';
-import { api, ErroApi, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, hojeLocal, lerNumero, moedaCampo, NOMES_FORMA, somarDias, type FormaPagamento } from '../api';
+import { api, ErroApi, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, hojeLocal, lerNumero, moedaCampo, NOMES_FORMA, somarDias, type FormaPagamento, type PlanoConta } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
 import {
   Assinatura,
@@ -22,6 +22,60 @@ import {
   type MedicaoResumo,
   type Retencoes,
 } from '../componentes/Suprimentos';
+
+/** Categorias de despesa que um desconto pode abater. */
+function usePlanosDespesa(): PlanoConta[] {
+  const [planos, setPlanos] = useState<PlanoConta[]>([]);
+  useEffect(() => {
+    api<{ contas: PlanoConta[] }>('/fin/plano-contas').then((r) => setPlanos(r.contas.filter((p) => p.tipo === 'despesa' && p.aceitaLancamento && p.ativo))).catch(() => {});
+  }, []);
+  return planos;
+}
+
+/** Escolha da categoria do desconto; a categoria já gravada aparece mesmo se saiu da lista. */
+function CategoriaDesconto({ rotulo, valor, nome, planos, aoMudar }: { rotulo: string; valor: string; nome?: string | null; planos: PlanoConta[]; aoMudar: (v: string) => void }) {
+  return (
+    <select aria-label={rotulo} style={{ flex: '1 1 220px', maxWidth: 340 }} value={valor} onChange={(e) => aoMudar(e.target.value)}>
+      <option value="">Sem categoria (só reduz o serviço)</option>
+      {valor && !planos.some((p) => p.id === valor) && <option value={valor}>{nome ?? 'Categoria atual'}</option>}
+      {planos.map((p) => <option key={p.id} value={p.id}>{p.codigo} {p.nome}</option>)}
+    </select>
+  );
+}
+
+/** Na medição já lançada: define a categoria dos descontos enquanto a conta a pagar não existe. */
+function CategoriasDosDescontos({ medicao, aoSalvar }: { medicao: Medicao; aoSalvar: (m: Medicao) => void }) {
+  const planos = usePlanosDespesa();
+  const [cats, setCats] = useState<Record<string, string>>(() => Object.fromEntries(medicao.descontos.map((x) => [x.id, x.planoContaId ?? ''])));
+  const [erro, setErro] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const mudou = medicao.descontos.some((x) => (cats[x.id] ?? '') !== (x.planoContaId ?? ''));
+  async function salvar() {
+    setErro('');
+    setOcupado(true);
+    try {
+      const r = await api<{ medicao: Medicao }>(`/sup/medicoes/${medicao.id}/descontos-categorias`, { corpo: { descontos: medicao.descontos.map((x) => ({ id: x.id, planoContaId: cats[x.id] || null })) } });
+      aoSalvar(r.medicao);
+    } catch (e) {
+      setErro((e as Error).message);
+    }
+    setOcupado(false);
+  }
+  return (
+    <div className="nao-imprimir" style={{ marginBottom: 12 }}>
+      <b className="small">Categoria dos descontos</b>
+      <div className="small muted">Escolha a categoria em que esse gasto foi lançado. No recebimento, o serviço entra sem o desconto e essa categoria é abatida. O valor a pagar não muda.</div>
+      {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
+      {medicao.descontos.map((x) => (
+        <div key={x.id} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
+          <span style={{ flex: '1 1 220px' }}>{x.descricao} <span className="mono">{formatarMoeda(x.valor)}</span></span>
+          <CategoriaDesconto rotulo={`Categoria do desconto ${x.descricao}`} valor={cats[x.id] ?? ''} nome={x.planoConta} planos={planos} aoMudar={(v) => setCats({ ...cats, [x.id]: v })} />
+        </div>
+      ))}
+      <button type="button" className="btn btn-secundario" style={{ marginTop: 8 }} disabled={!mudou || ocupado} onClick={() => void salvar()}>{ocupado ? 'Salvando…' : 'Salvar categorias'}</button>
+    </div>
+  );
+}
 
 const FILTROS = [
   { id: '', texto: 'Recentes' },
@@ -118,7 +172,8 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
     ),
   );
   const [pctTodos, setPctTodos] = useState('');
-  const [ds, setDs] = useState<{ descricao: string; valor: string }[]>(() => (inicial?.descontos ?? []).map((x) => ({ descricao: x.descricao, valor: moedaCampo(x.valor) })));
+  const [ds, setDs] = useState<{ descricao: string; valor: string; plano: string; planoNome?: string | null }[]>(() => (inicial?.descontos ?? []).map((x) => ({ descricao: x.descricao, valor: moedaCampo(x.valor), plano: x.planoContaId ?? '', planoNome: x.planoConta })));
+  const planos = usePlanosDespesa();
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const { usuario } = useSessao();
@@ -185,7 +240,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
   const pendenteOutras = Math.max(0, contrato.resumo.pendente - (inicial && inicial.status !== 'reprovada' ? inicial.valor : 0));
   const acumulado = contrato.resumo.medido + pendenteOutras + total;
 
-  function atualizarDesconto(n: number, campo: 'descricao' | 'valor', v: string) {
+  function atualizarDesconto(n: number, campo: 'descricao' | 'valor' | 'plano', v: string) {
     setDs(ds.map((x, i) => (i === n ? { ...x, [campo]: v } : x)));
   }
 
@@ -208,7 +263,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
         if (!x.descricao.trim()) throw new Error('Informe o que é cada desconto (ex.: adiantamento, alimentação, EPI).');
         const v = lerNumero(x.valor);
         if (!v || v <= 0) throw new Error(`Valor inválido para o desconto "${x.descricao.trim()}".`);
-        descontos.push({ descricao: x.descricao.trim(), valor: v });
+        descontos.push({ descricao: x.descricao.trim(), valor: v, planoContaId: x.plano || null });
       }
       corpo.descontos = descontos;
       if (semAfericao !== null) corpo.justificativaSemAfericao = semAfericao.trim();
@@ -331,16 +386,17 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
       )}
       <div className="campo">
         <span className="rotulo">Descontos a deduzir do pagamento</span>
-        <span className="small muted">Adiantamentos, alimentação, EPI e outros valores que a obra desconta do terceiro.</span>
+        <span className="small muted">Adiantamentos, alimentação, EPI e outros valores que a obra desconta do terceiro. Se o gasto já foi lançado no financeiro, escolha a categoria dele: ela é abatida e o serviço aparece pelo custo cheio.</span>
         {ds.map((x, n) => (
           <div key={n} style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 6 }}>
             <input aria-label={`Descrição do desconto ${n + 1}`} style={{ flex: '1 1 220px' }} maxLength={120} value={x.descricao} placeholder="Ex.: adiantamento, alimentação, EPI" onChange={(e) => atualizarDesconto(n, 'descricao', e.target.value)} />
             <input aria-label={`Valor do desconto ${n + 1}`} className="mono" inputMode="decimal" style={{ maxWidth: 140 }} value={x.valor} placeholder="0,00" onChange={(e) => atualizarDesconto(n, 'valor', e.target.value)} />
+            <CategoriaDesconto rotulo={`Categoria do desconto ${n + 1}`} valor={x.plano} nome={x.planoNome} planos={planos} aoMudar={(v) => atualizarDesconto(n, 'plano', v)} />
             <button type="button" className="btn btn-link" onClick={() => setDs(ds.filter((_, i) => i !== n))}>Remover</button>
           </div>
         ))}
         <div>
-          <button type="button" className="btn btn-link" style={{ paddingLeft: 0 }} onClick={() => setDs([...ds, { descricao: '', valor: '' }])}>+ Adicionar desconto</button>
+          <button type="button" className="btn btn-link" style={{ paddingLeft: 0 }} onClick={() => setDs([...ds, { descricao: '', valor: '', plano: '' }])}>+ Adicionar desconto</button>
         </div>
         {totalDescontos > 0 && (
           <span className="small">Total de descontos: <b className="mono">{formatarMoeda(totalDescontos)}</b> · sai do valor a pagar ao fornecedor</span>
@@ -670,10 +726,13 @@ export function MedicaoDetalhe() {
               <div className="small" style={{ marginBottom: 8 }}>
                 <b>Descontos a deduzir do pagamento:</b>{' '}
                 {m.descontos.map((x, n) => (
-                  <span key={x.id}>{n > 0 && ' · '}{x.descricao} <span className="mono">{formatarMoeda(x.valor)}</span></span>
+                  <span key={x.id}>{n > 0 && ' · '}{x.descricao} <span className="mono">{formatarMoeda(x.valor)}</span>{x.planoConta && <span className="muted"> ({x.planoConta})</span>}</span>
                 ))}{' '}
                 = <b className="mono">{formatarMoeda(m.totalDescontos)}</b> · líquido a pagar após descontos <b className="mono">{formatarMoeda(m.retencoesPrevistas.liquidoAPagar)}</b>
               </div>
+            )}
+            {m.descontos.length > 0 && m.descontosCategorizaveis && !editavel && (
+              <CategoriasDosDescontos key={m.id} medicao={m} aoSalvar={(n) => { setM(n); setAviso('Categorias dos descontos salvas.'); }} />
             )}
             {m.observacao && <p className="small"><b>Observação:</b> {m.observacao}</p>}
           </div>
