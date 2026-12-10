@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 482 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 483 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -359,7 +359,7 @@ Total: 482 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Financeiro
 
-75 rotas.
+76 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -437,6 +437,7 @@ Total: 482 rotas, 12 públicas, 4 do legado da concreteira.
 | `POST /api/fin/conciliacao/linhas/{id}/desfazer` | Desfaz o que a conciliação fez: estorna a baixa, cancela o lançamento criado ou exclui a transferência criada. | Dono, Gestor, Financeiro |  |  |
 | `POST /api/fin/conciliacao/sugerir` |  | Dono, Gestor, Financeiro |  | `contaId`* |
 | `DELETE /api/fin/conciliacao/extratos/{id}` | Remove um extrato importado por engano (só se nenhuma linha dele estiver conciliada). | Dono, Gestor, Financeiro |  |  |
+| `GET /api/rel/financeiro/pessoa` | Os lançamentos que formam o total de um fornecedor/credor ou cliente do relatório (mesmo filtro e mesmo agrupamento do /financeiro). | Dono, Gestor, Financeiro | `tipo`, `nome` |  |
 | `GET /api/rel/financeiro` |  | Dono, Gestor, Financeiro |  |  |
 
 ## Gerencial

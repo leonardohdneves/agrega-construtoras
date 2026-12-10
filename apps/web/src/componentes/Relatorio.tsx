@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api, formatarData, formatarMoeda, formatarNumero } from '../api';
 import { ATALHOS, type Periodo } from './Periodo';
@@ -77,6 +77,7 @@ export function TabelaRelatorio<T>({
   arquivo,
   vazio = 'Nada no período.',
   limite,
+  expansao,
 }: {
   titulo: string;
   descricao?: ReactNode;
@@ -85,18 +86,30 @@ export function TabelaRelatorio<T>({
   arquivo: string;
   vazio?: string;
   limite?: number;
+  /** Conteúdo que abre sob a linha (os lançamentos que formam o total). Com ele, a linha ganha seta e fica clicável. */
+  expansao?: (linha: T) => ReactNode;
 }) {
   const [todas, setTodas] = useState(false);
+  const [abertas, setAbertas] = useState<Set<number>>(new Set());
+  const alternar = (i: number) => setAbertas((s) => { const n = new Set(s); if (n.has(i)) n.delete(i); else n.add(i); return n; });
   const visiveis = limite && !todas ? linhas.slice(0, limite) : linhas;
   const temTotal = colunas.some((c) => c.total);
+  const todasAbertas = visiveis.length > 0 && visiveis.every((_, i) => abertas.has(i));
   return (
     <section className="card relatorio">
       <div className="cartao-topo">
         <h2>{titulo}</h2>
         {linhas.length > 0 && (
-          <button className="btn btn-link nao-imprimir" type="button" onClick={() => baixarCsv(arquivo, paraCsv(colunas, linhas))}>
-            Baixar planilha
-          </button>
+          <span className="nao-imprimir" style={{ display: 'flex', gap: 18 }}>
+            {expansao && (
+              <button className="btn btn-link" type="button" onClick={() => setAbertas(todasAbertas ? new Set() : new Set(visiveis.map((_, i) => i)))}>
+                {todasAbertas ? 'Recolher tudo' : 'Expandir tudo'}
+              </button>
+            )}
+            <button className="btn btn-link" type="button" onClick={() => baixarCsv(arquivo, paraCsv(colunas, linhas))}>
+              Baixar planilha
+            </button>
+          </span>
         )}
       </div>
       {descricao && <p className="small muted" style={{ marginTop: 0 }}>{descricao}</p>}
@@ -115,19 +128,40 @@ export function TabelaRelatorio<T>({
               </tr>
             </thead>
             <tbody>
-              {visiveis.map((l, i) => (
-                <tr key={i}>
-                  {colunas.map((c) => {
-                    const num = NUMERICOS.includes(c.formato ?? 'texto');
-                    const d = c.destaque?.(l);
-                    return (
-                      <td key={c.titulo} className={`${num ? 'mono num' : ''} ${d ? `tom-${d}` : ''}`}>
-                        {c.render ? c.render(l) : formatar(c.valor(l), c.formato)}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
+              {visiveis.map((l, i) => {
+                const aberta = abertas.has(i);
+                return (
+                  <Fragment key={i}>
+                    <tr className={expansao ? `linha-expansivel${aberta ? ' aberta' : ''}` : undefined} onClick={expansao ? () => alternar(i) : undefined}>
+                      {colunas.map((c, k) => {
+                        const num = NUMERICOS.includes(c.formato ?? 'texto');
+                        const d = c.destaque?.(l);
+                        return (
+                          <td key={c.titulo} className={`${num ? 'mono num' : ''} ${d ? `tom-${d}` : ''}`}>
+                            {expansao && k === 0 && (
+                              <button
+                                type="button"
+                                className="seta-expansao nao-imprimir"
+                                aria-expanded={aberta}
+                                aria-label={`${aberta ? 'Recolher' : 'Mostrar'} os lançamentos de ${String(c.valor(l) ?? '')}`}
+                                onClick={(e) => { e.stopPropagation(); alternar(i); }}
+                              >
+                                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M4.5 2.5 9 7l-4.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                              </button>
+                            )}
+                            {c.render ? c.render(l) : formatar(c.valor(l), c.formato)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                    {expansao && aberta && (
+                      <tr className="linha-detalhe">
+                        <td colSpan={colunas.length}>{expansao(l)}</td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              })}
             </tbody>
             {temTotal && (
               <tfoot>

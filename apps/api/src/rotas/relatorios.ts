@@ -136,6 +136,35 @@ export function rotasRelatorios(banco: Banco) {
     });
 
     // ======================= Financeiro =======================
+    // Os lançamentos que formam o total de um fornecedor/credor ou cliente do relatório (mesmo filtro e mesmo agrupamento do /financeiro).
+    app.get<{ Querystring: Record<string, string | undefined> }>('/financeiro/pessoa', async (req) => {
+      const empresaId = empresaDo(req);
+      const { inicio, fim } = periodo(req.query, 3);
+      const tipo = req.query.tipo === 'receita' ? 'receita' : 'despesa';
+      const nome = String(req.query.nome ?? '').slice(0, 300);
+      const LIMITE = 300;
+      const r = await banco.query(
+        `SELECT l.id, l.competencia, l.descricao, l.documento, l.valor_total_centavos AS v,
+                (SELECT string_agg(DISTINCT pc.nome, ', ') FROM apropriacoes a JOIN plano_contas pc ON pc.id = a.plano_conta_id WHERE a.lancamento_id = l.id) AS categorias,
+                (SELECT count(*)::int FROM parcelas p WHERE p.lancamento_id = l.id AND p.status = 'paga') AS pagas,
+                (SELECT count(*)::int FROM parcelas p WHERE p.lancamento_id = l.id AND p.status = 'aberta') AS abertas
+           FROM lancamentos l LEFT JOIN fornecedores f ON f.id = l.fornecedor_id LEFT JOIN clientes c ON c.id = l.cliente_id
+          WHERE l.empresa_id = $1 AND l.status = 'confirmado' AND l.excluido_em IS NULL AND l.competencia >= $2 AND l.competencia < $3
+            AND l.tipo = $4 AND coalesce(f.nome_fantasia, f.razao_social, c.nome_fantasia, c.razao_social, 'Não informado') = $5
+          ORDER BY l.competencia DESC, l.id LIMIT ${LIMITE + 1}`,
+        [empresaId, inicio, fim, tipo, nome],
+      );
+      const temMais = r.rows.length > LIMITE;
+      return {
+        temMais,
+        lancamentos: r.rows.slice(0, LIMITE).map((x) => ({
+          id: x.id as string, competencia: x.competencia as string, descricao: x.descricao as string, documento: (x.documento ?? null) as string | null,
+          categorias: (x.categorias ?? null) as string | null, valor: reais(x.v),
+          situacao: (x.pagas > 0 && x.abertas === 0 ? 'paga' : x.pagas > 0 ? 'parcial' : 'aberta') as 'paga' | 'parcial' | 'aberta',
+        })),
+      };
+    });
+
     app.get<{ Querystring: Record<string, string | undefined> }>('/financeiro', async (req) => {
       const empresaId = empresaDo(req);
       const { meses, inicio, fim, hoje } = periodo(req.query, 3);

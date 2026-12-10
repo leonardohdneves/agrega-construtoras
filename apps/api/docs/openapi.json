@@ -10865,6 +10865,64 @@
         ]
       }
     },
+    "/api/rel/financeiro/pessoa": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Financeiro"
+        ],
+        "operationId": "get_rel_financeiro_pessoa",
+        "summary": "Os lançamentos que formam o total de um fornecedor/credor ou cliente do relatório (mesmo filtro e mesmo agrupamento d...",
+        "description": "Os lançamentos que formam o total de um fornecedor/credor ou cliente do relatório (mesmo filtro e mesmo agrupamento do /financeiro).",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "financeiro",
+          "perfis": [
+            "dono",
+            "gestor",
+            "financeiro"
+          ]
+        },
+        "x-fonte": "src/rotas/relatorios.ts:140",
+        "parameters": [
+          {
+            "name": "tipo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "nome",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
     "/api/rel/financeiro": {
       "get": {
         "responses": {
@@ -10900,7 +10958,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:139"
+        "x-fonte": "src/rotas/relatorios.ts:168"
       }
     },
     "/api/rel/administrativo": {
@@ -10938,7 +10996,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:217"
+        "x-fonte": "src/rotas/relatorios.ts:246"
       }
     },
     "/api/rel/configuracoes": {
@@ -10975,7 +11033,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:260"
+        "x-fonte": "src/rotas/relatorios.ts:289"
       }
     },
     "/api/rel/gerencial": {
@@ -11013,7 +11071,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:290"
+        "x-fonte": "src/rotas/relatorios.ts:319"
       }
     },
     "/api/rel/comercial": {
@@ -11052,7 +11110,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:344"
+        "x-fonte": "src/rotas/relatorios.ts:373"
       }
     },
     "/api/rel/indicadores": {
@@ -11090,7 +11148,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:387"
+        "x-fonte": "src/rotas/relatorios.ts:416"
       }
     },
     "/api/prod/insumos": {
