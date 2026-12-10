@@ -124,7 +124,7 @@ export function ContasPagarReceber() {
           <span className="muted">Cada parcela tem vencimento; ao dar baixa, o valor sai (pagamento) ou entra (recebimento) no saldo da conta escolhida.</span>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button type="button" className="btn" aria-expanded={painelImpressao} onClick={() => setPainelImpressao(!painelImpressao)}>
+          <button type="button" className="btn btn-secundario" aria-expanded={painelImpressao} onClick={() => setPainelImpressao(!painelImpressao)}>
             Imprimir
           </button>
           <Link className="btn btn-primario" to={`/fin/lancamentos/novo?tipo=${tipo}`}>
