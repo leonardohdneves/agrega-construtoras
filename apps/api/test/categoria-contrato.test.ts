@@ -167,3 +167,28 @@ test('definir as retenções do contrato recalcula a autorização ainda sem pag
   // Só dono/gestor mexe nas retenções do contrato.
   assert.equal((await ctx.pedir('comprador', 'POST', `/api/sup/contratos/${k.id}/retencoes`, { corpo: { retencoes: { caucao: 0, iss: 0, inss: 0, ir: 0, pcc: 0 } } })).status, 403);
 });
+
+test('lista de contratos: filtra por prestador e devolve as opções da situação', { skip: semBanco }, async () => {
+  const novoFornecedor = async (nome: string) => (await ctx.pedir('dono', 'POST', '/api/adm/fornecedores', { corpo: { razaoSocial: nome } })).corpo.fornecedor.id as string;
+  const fa = await novoFornecedor('Prestador Alfa Lista');
+  const fb = await novoFornecedor('Prestador Beta Lista');
+  const criar = async (fornecedorId: string, objeto: string) => {
+    const c = await ctx.pedir('dono', 'POST', '/api/sup/contratos', { corpo: { fornecedorId, objeto, tipo: 'itens', inicio: hoje, planoContaId: planos[0], centroCustoId: centro, itens: [{ descricao: 'Serviço', unidade: 'm2', quantidade: 1, precoUnitario: 100 }] } });
+    assert.equal(c.status, 201, JSON.stringify(c.corpo));
+    return c.corpo.contrato.id as string;
+  };
+  const a1 = await criar(fa, 'Obra A1');
+  const a2 = await criar(fa, 'Obra A2');
+  const b1 = await criar(fb, 'Obra B1');
+
+  const todos = (await ctx.pedir('dono', 'GET', '/api/sup/contratos')).corpo;
+  assert.ok([a1, a2, b1].every((id) => todos.contratos.some((k: { id: string }) => k.id === id)));
+  const nomes = todos.fornecedores.map((x: { nome: string }) => x.nome);
+  assert.ok(nomes.includes('Prestador Alfa Lista') && nomes.includes('Prestador Beta Lista'));
+
+  const so = (await ctx.pedir('dono', 'GET', `/api/sup/contratos?fornecedorId=${fa}`)).corpo;
+  assert.deepEqual(so.contratos.map((k: { id: string }) => k.id).sort(), [a1, a2].sort());
+  // As opções não somem quando um prestador está escolhido.
+  assert.ok(so.fornecedores.some((x: { id: string }) => x.id === fb));
+  assert.equal((await ctx.pedir('dono', 'GET', '/api/sup/contratos?fornecedorId=nao-e-id')).status, 400);
+});
