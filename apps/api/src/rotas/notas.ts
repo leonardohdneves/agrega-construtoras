@@ -743,6 +743,8 @@ export function rotasNotas(banco: Banco) {
            LEFT JOIN LATERAL (SELECT * FROM autorizacoes_pagamento x WHERE x.medicao_id = m.id AND x.status IN ('aguardando_aprovacao', 'aprovada') ORDER BY x.numero DESC LIMIT 1) a ON true
           WHERE m.empresa_id = $1 AND m.status = 'aprovada' AND m.nota_id IS NULL
             AND NOT EXISTS (SELECT 1 FROM notas_fiscais n WHERE n.autorizacao_id = a.id AND n.status = 'confirmada' AND n.excluido_em IS NULL)
+            -- Autorização aprovada com o número da nota informado (campo documento): a nota já foi lançada e a conta a pagar existe.
+            AND NOT (a.status = 'aprovada' AND coalesce(btrim(a.documento), '') <> '')
           ORDER BY m.numero DESC LIMIT 500`,
         [empresaDo(req)],
       );
