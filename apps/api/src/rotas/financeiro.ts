@@ -119,7 +119,7 @@ export const esquemaBaixa = z.object({
 const camposLancamento = {
   tipo: z.enum(['receita', 'despesa']),
   competencia: dataObrig('Data de competência inválida.'),
-  descricao: z.string({ required_error: 'Descreva o lançamento.' }).trim().min(2, 'Descreva o lançamento.').max(200),
+  descricao: z.string({ required_error: 'Descreva o lançamento.' }).trim().min(2, 'Descreva o lançamento.').max(300),
   documento: textoOpc(60),
   clienteId: uuidOpc,
   fornecedorId: uuidOpc,

@@ -5687,7 +5687,7 @@
                   "descricao": {
                     "type": "string",
                     "minLength": 2,
-                    "maxLength": 200
+                    "maxLength": 300
                   },
                   "documento": {
                     "type": "string",
@@ -6351,7 +6351,7 @@
                   "descricao": {
                     "type": "string",
                     "minLength": 2,
-                    "maxLength": 200
+                    "maxLength": 300
                   },
                   "documento": {
                     "type": "string",

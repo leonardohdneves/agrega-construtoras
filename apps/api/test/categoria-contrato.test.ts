@@ -83,3 +83,15 @@ test('lançamento de autorização não é cancelado sozinho nem aceita nota se 
   assert.equal(conf.status, 409, JSON.stringify(conf.corpo));
   assert.match(JSON.stringify(conf.corpo), /foi cancelado/);
 });
+
+test('lançamento gerado com descrição longa (até 300) pode ser editado', { skip: semBanco }, async () => {
+  const base = { tipo: 'despesa', competencia: hoje, descricao: 'Curta', valorTotal: 100, parcelas: [{ vencimento: '2027-01-10', valor: 100 }] };
+  const c = await ctx.pedir('dono', 'POST', '/api/fin/lancamentos', { corpo: { ...base, apropriacoes: [{ planoContaId: planos[0], centroCustoId: centro }] } });
+  assert.equal(c.status, 201, JSON.stringify(c.corpo));
+  const id = c.corpo.lancamento.id;
+  const completo = { ...base, documento: null, clienteId: null, fornecedorId: null, observacoes: null, apropriacoes: [{ planoContaId: planos[0], centroCustoId: centro, veiculoId: null }] };
+  const ok = await ctx.pedir('dono', 'PUT', `/api/fin/lancamentos/${id}`, { corpo: { ...completo, descricao: 'X'.repeat(280) } });
+  assert.equal(ok.status, 200, JSON.stringify(ok.corpo));
+  const demais = await ctx.pedir('dono', 'PUT', `/api/fin/lancamentos/${id}`, { corpo: { ...completo, descricao: 'Y'.repeat(301) } });
+  assert.equal(demais.status, 400);
+});
