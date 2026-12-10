@@ -8,7 +8,7 @@ import type { Banco, Cliente } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { auditar } from '../auditoria.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
-import { lerQuery, opcaoQuery } from '../lib/consulta.ts';
+import { idQuery, lerQuery, opcaoQuery } from '../lib/consulta.ts';
 import { hojeBrasil } from '../lib/frota.ts';
 import { somarDias, somarMeses } from '../lib/financeiro.ts';
 import { renumerarMedicoes } from '../lib/medicao-ordem.ts';
@@ -901,15 +901,28 @@ export function rotasContratos(banco: Banco) {
     // ----- Contratos
     app.get<{ Querystring: Record<string, string | undefined> }>('/contratos', async (req) => {
       const empresaId = empresaDo(req);
-      const status = lerQuery({ status: opcaoQuery('status', ['rascunho', 'aguardando_aprovacao', 'reprovado', 'vigente', 'encerrado', 'cancelado'] as const) }, req.query).status ?? null;
+      const q = lerQuery({ status: opcaoQuery('status', ['rascunho', 'aguardando_aprovacao', 'reprovado', 'vigente', 'encerrado', 'cancelado'] as const), fornecedorId: idQuery('fornecedorId') }, req.query);
+      const status = q.status ?? null;
+      const centros = await centrosPermitidos(banco, empresaId, req.usuario);
       const ids = (
         await banco.query(
           `SELECT id FROM contratos WHERE empresa_id = $1 AND ($2::text IS NULL OR status = $2) AND ($2::text IS NOT NULL OR status IN ('rascunho', 'aguardando_aprovacao', 'reprovado', 'vigente'))
-              AND ($3::uuid[] IS NULL OR centro_custo_id = ANY($3::uuid[]))
+              AND ($3::uuid[] IS NULL OR centro_custo_id = ANY($3::uuid[])) AND ($4::uuid IS NULL OR fornecedor_id = $4)
             ORDER BY array_position(ARRAY['aguardando_aprovacao','reprovado','rascunho','vigente','encerrado','cancelado'], status), numero DESC LIMIT 300`,
-          [empresaId, status, await centrosPermitidos(banco, empresaId, req.usuario)],
+          [empresaId, status, centros, q.fornecedorId ?? null],
         )
       ).rows;
+      // Opções do filtro: prestadores com contrato nesta mesma situação, sem aplicar o filtro de prestador.
+      const fornecedores = (
+        await banco.query(
+          `SELECT DISTINCT f.id, coalesce(f.nome_fantasia, f.razao_social) AS nome
+             FROM contratos k JOIN fornecedores f ON f.id = k.fornecedor_id
+            WHERE k.empresa_id = $1 AND ($2::text IS NULL OR k.status = $2) AND ($2::text IS NOT NULL OR k.status IN ('rascunho', 'aguardando_aprovacao', 'reprovado', 'vigente'))
+              AND ($3::uuid[] IS NULL OR k.centro_custo_id = ANY($3::uuid[]))
+            ORDER BY nome`,
+          [empresaId, status, centros],
+        )
+      ).rows.map((x) => ({ id: x.id as string, nome: x.nome as string }));
       const contratos = [];
       for (const x of ids) {
         const k = await detalharContrato(banco, empresaId, x.id);
@@ -919,7 +932,7 @@ export function rotasContratos(banco: Banco) {
           medicoesPendentes: k.resumo.medicoesPendentes, medicoesSemAutorizacao: k.resumo.medicoesSemAutorizacao, caucaoALiberar: k.resumo.caucaoALiberar,
         });
       }
-      return { contratos };
+      return { contratos, fornecedores };
     });
 
     app.get<{ Params: { id: string } }>('/contratos/:id', async (req) => ({ contrato: await detalharContrato(banco, empresaDo(req), req.params.id, usuarioDe(req)) }));

@@ -35,14 +35,22 @@ const pctTxt = (n: number) => `${(n * 100).toLocaleString('pt-BR', { maximumFrac
 export function SupContratos() {
   const [params, setParams] = useSearchParams();
   const filtro = params.get('status') ?? '';
+  // Filtro por prestador, guardado na própria URL.
+  const prestadorId = /^[0-9a-f-]{36}$/i.test(params.get('fornecedor') ?? '') ? (params.get('fornecedor') as string) : '';
+  const [opcoes, setOpcoes] = useState<{ id: string; nome: string }[]>([]);
   const [lista, setLista] = useState<ContratoResumo[] | null>(null);
   const [erro, setErro] = useState('');
   useEffect(() => {
     setLista(null);
-    api<{ contratos: ContratoResumo[] }>(`/sup/contratos${filtro ? `?status=${filtro}` : ''}`)
-      .then((r) => setLista(r.contratos))
+    const qs = [filtro ? `status=${filtro}` : '', prestadorId ? `fornecedorId=${prestadorId}` : ''].filter(Boolean).join('&');
+    api<{ contratos: ContratoResumo[]; fornecedores: { id: string; nome: string }[] }>(`/sup/contratos${qs ? `?${qs}` : ''}`)
+      .then((r) => {
+        setLista(r.contratos);
+        setOpcoes(r.fornecedores);
+      })
       .catch((e) => setErro((e as Error).message));
-  }, [filtro]);
+  }, [filtro, prestadorId]);
+  const mudarParams = (status: string, prestador: string) => setParams({ ...(status ? { status } : {}), ...(prestador ? { fornecedor: prestador } : {}) }, { replace: true });
 
   return (
     <>
@@ -56,10 +64,19 @@ export function SupContratos() {
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       <div className="segmentado tres-opcoes" role="group" aria-label="Situação" style={{ maxWidth: 480 }}>
         {FILTROS.map((f) => (
-          <button key={f.id} type="button" aria-pressed={filtro === f.id} className={filtro === f.id ? 'ativo' : ''} onClick={() => setParams(f.id ? { status: f.id } : {}, { replace: true })}>
+          <button key={f.id} type="button" aria-pressed={filtro === f.id} className={filtro === f.id ? 'ativo' : ''} onClick={() => mudarParams(f.id, prestadorId)}>
             {f.texto}
           </button>
         ))}
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '12px 0' }}>
+        <label htmlFor="filtro-prestador" className="small muted">Prestador</label>
+        <select id="filtro-prestador" value={prestadorId} onChange={(e) => mudarParams(filtro, e.target.value)} style={{ maxWidth: 320 }}>
+          <option value="">Todos os prestadores</option>
+          {prestadorId && !opcoes.some((x) => x.id === prestadorId) && <option value={prestadorId}>Selecionado (sem contratos neste filtro)</option>}
+          {opcoes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+        </select>
+        {prestadorId && <button type="button" className="btn btn-link" onClick={() => mudarParams(filtro, '')}>Limpar</button>}
       </div>
       <div className="card tabela-caixa">
         {!lista ? (
