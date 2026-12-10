@@ -65,6 +65,28 @@ function calcularRetencoes(k: LinhaContrato, bruto: number) {
   return { ...r, liquido: bruto - r.caucao - r.iss - r.inss - r.ir - r.pcc };
 }
 
+/**
+ * Autorizações de medição ainda sem pagamento cujas retenções gravadas diferem das do contrato hoje
+ * (o contrato foi alterado depois, ou a autorização nasceu sem retenção). Só entram as que não têm parcela paga.
+ */
+async function autorizacoesComRetencaoDesatualizada(c: Cliente, empresaId: string, k: Record<string, any>) {
+  const r = await c.query(
+    `SELECT a.* FROM autorizacoes_pagamento a
+      WHERE a.empresa_id = $1 AND a.contrato_id = $2 AND a.tipo = 'medicao' AND a.status IN ('aguardando_aprovacao', 'aprovada')
+        AND NOT EXISTS (SELECT 1 FROM parcelas p WHERE p.lancamento_id IN (a.lancamento_id, a.lancamento_impostos_id) AND p.status = 'paga')
+      ORDER BY a.numero`,
+    [empresaId, k.id],
+  );
+  const saida: { a: Record<string, any>; ret: ReturnType<typeof calcularRetencoes>; liquido: number }[] = [];
+  for (const a of r.rows) {
+    const ret = calcularRetencoes(k as LinhaContrato, Number(a.bruto_centavos));
+    const liquido = ret.liquido - Number(a.descontos_centavos ?? 0);
+    const igual = ret.caucao === Number(a.caucao_centavos) && ret.iss === Number(a.iss_centavos) && ret.inss === Number(a.inss_centavos) && ret.ir === Number(a.ir_centavos) && ret.pcc === Number(a.pcc_centavos);
+    if (!igual && liquido > 0) saida.push({ a, ret, liquido });
+  }
+  return saida;
+}
+
 /** Lançamentos das autorizações do contrato que ainda têm parcela em aberto e estão com categoria diferente da do contrato. */
 async function lancamentosComOutraCategoria(c: Cliente, empresaId: string, contratoId: string, planoContaId: string): Promise<string[]> {
   const r = await c.query(
@@ -196,6 +218,12 @@ async function detalharContrato(c: Cliente, empresaId: string, id: string, usuar
     planoConta: `${k.plano_codigo} ${k.plano_nome}`,
     /** Quantos lançamentos em aberto deste contrato estão com outra categoria (o contrato foi trocado depois de gerados). */
     lancamentosOutraCategoria: (await lancamentosComOutraCategoria(c, empresaId, k.id as string, k.plano_conta_id as string)).length,
+    /** Autorizações sem pagamento com retenção diferente da do contrato hoje: dá para recalcular. */
+    autorizacoesRetencaoDesatualizada: (await autorizacoesComRetencaoDesatualizada(c, empresaId, k)).map((x) => ({
+      numero: x.a.numero as number,
+      liquidoAtual: Number(x.a.liquido_centavos) / 100,
+      liquidoNovo: x.liquido / 100,
+    })),
     centroCustoId: k.centro_custo_id as string | null,
     centroCusto: k.centro_custo as string | null,
     prazoPagamentoDias: k.prazo_pagamento_dias as number,
@@ -976,6 +1004,33 @@ export function rotasContratos(banco: Banco) {
       k.tipo === 'global'
         ? Number(k.valor_global_centavos)
         : Number((await c.query('SELECT coalesce(sum(round(quantidade * preco_unitario_centavos)), 0) AS v FROM contratos_itens WHERE contrato_id = $1', [k.id])).rows[0].v);
+
+    // Recalcula as retenções das autorizações ainda sem pagamento pelas % atuais do contrato e regera as contas a pagar delas.
+    // As com parcela paga ficam como estão. A nota anexada passa para o novo lançamento.
+    app.post<{ Params: { id: string } }>('/contratos/:id/recalcular-retencoes', async (req) => {
+      const empresaId = empresaDo(req);
+      const u = usuarioDe(req);
+      let n = 0;
+      await emTransacao(banco, async (c) => {
+        const k = await carregarContrato(c, empresaId, req.params.id, true);
+        for (const x of await autorizacoesComRetencaoDesatualizada(c, empresaId, k)) {
+          const antigos = [x.a.lancamento_id, x.a.lancamento_impostos_id].filter(Boolean) as string[];
+          await c.query(
+            'UPDATE autorizacoes_pagamento SET caucao_centavos = $2, iss_centavos = $3, inss_centavos = $4, ir_centavos = $5, pcc_centavos = $6, liquido_centavos = $7, atualizado_em = now() WHERE id = $1',
+            [x.a.id, x.ret.caucao, x.ret.iss, x.ret.inss, x.ret.ir, x.ret.pcc, x.liquido],
+          );
+          if (x.a.status === 'aprovada' && x.a.lancamento_id) {
+            await cancelarContasAPagar(c, x.a, u.id);
+            await gerarContasAPagar(c, empresaId, x.a.id, u.id);
+            const novo = (await c.query('SELECT lancamento_id FROM autorizacoes_pagamento WHERE id = $1', [x.a.id])).rows[0].lancamento_id;
+            await c.query('UPDATE notas_fiscais SET lancamento_id = $2 WHERE autorizacao_id = $1 AND lancamento_id = ANY($3::uuid[])', [x.a.id, novo, antigos]);
+          }
+          await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'autorizacoes_pagamento', entidadeId: x.a.id, antes: { liquido: Number(x.a.liquido_centavos) / 100 }, depois: { acao: 'retenções recalculadas pelo contrato', liquido: x.liquido / 100 } });
+          n++;
+        }
+      });
+      return { recalculadas: n, contrato: await detalharContrato(banco, empresaId, req.params.id, u) };
+    });
 
     // Aplica a categoria atual do contrato aos lançamentos gerados por ele que ainda têm parcela em aberto.
     // Lançamentos já quitados ficam como estão: o histórico pago não muda.
