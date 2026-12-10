@@ -1,0 +1,58 @@
+// Categoria do contrato aplicada aos lançamentos gerados por ele que ainda têm parcela em aberto.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { prepararAppTeste, semBanco, type ContextoTeste } from './apoio/app-teste.ts';
+
+let ctx: ContextoTeste;
+let planos: string[] = [];
+let centro = '';
+let fornecedor = '';
+const hoje = '2026-12-08';
+
+before(async () => {
+  if (semBanco) return;
+  ctx = await prepararAppTeste('teste_categoria_contrato');
+  await ctx.pedir('dono', 'POST', '/api/fin/plano-contas/padrao');
+  planos = (await ctx.banco.query(`SELECT id FROM plano_contas WHERE empresa_id = $1 AND tipo = 'despesa' AND aceita_lancamento ORDER BY codigo LIMIT 2`, [ctx.empresas.a])).rows.map((r) => r.id as string);
+  const obra = (await ctx.pedir('dono', 'POST', '/api/eng/obras', { corpo: { nome: 'Obra' } })).corpo.obra.id;
+  centro = (await ctx.banco.query('SELECT centro_custo_id AS c FROM obras WHERE id = $1', [obra])).rows[0].c;
+  fornecedor = (await ctx.pedir('dono', 'POST', '/api/adm/fornecedores', { corpo: { razaoSocial: 'Drill' } })).corpo.fornecedor.id;
+});
+after(async () => {
+  if (ctx) await ctx.fechar();
+});
+
+test('trocar a categoria do contrato avisa e aplica só aos lançamentos em aberto', { skip: semBanco }, async () => {
+  const c = await ctx.pedir('dono', 'POST', '/api/sup/contratos', { corpo: { fornecedorId: fornecedor, objeto: 'Contenção', tipo: 'itens', inicio: hoje, planoContaId: planos[0], centroCustoId: centro, itens: [{ descricao: 'Parede', unidade: 'm2', quantidade: 100, precoUnitario: 100 }] } });
+  assert.equal(c.status, 201, JSON.stringify(c.corpo));
+  const k = c.corpo.contrato;
+  await ctx.banco.query("UPDATE contratos SET status = 'vigente' WHERE id = $1", [k.id]);
+  const m = await ctx.pedir('dono', 'POST', '/api/sup/medicoes', { corpo: { contratoId: k.id, periodoInicio: hoje, periodoFim: hoje, itens: [{ contratoItemId: k.itens[0].id, quantidade: 10 }] } });
+  const mid = m.corpo.medicao.id;
+  await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${mid}/enviar-aprovacao`);
+  await ctx.pedir('dono', 'POST', `/api/sup/medicoes/${mid}/aprovar`);
+  const a = (await ctx.pedir('dono', 'POST', '/api/sup/autorizacoes', { corpo: { medicaoId: mid, vencimento: '2027-01-10' } })).corpo.autorizacao;
+  await ctx.pedir('dono', 'POST', `/api/sup/autorizacoes/${a.id}/aprovar`);
+
+  const sem = (await ctx.pedir('dono', 'GET', `/api/sup/contratos/${k.id}`)).corpo.contrato;
+  assert.equal(sem.lancamentosOutraCategoria, 0, 'recém-gerado: nada divergente');
+
+  // O contrato é trocado depois da geração do lançamento.
+  await ctx.banco.query('UPDATE contratos SET plano_conta_id = $2 WHERE id = $1', [k.id, planos[1]]);
+  const dep = (await ctx.pedir('dono', 'GET', `/api/sup/contratos/${k.id}`)).corpo.contrato;
+  assert.equal(dep.lancamentosOutraCategoria, 1);
+
+  const r = await ctx.pedir('dono', 'POST', `/api/sup/contratos/${k.id}/aplicar-categoria`);
+  assert.equal(r.status, 200, JSON.stringify(r.corpo));
+  assert.deepEqual([r.corpo.aplicados, r.corpo.contrato.lancamentosOutraCategoria], [1, 0]);
+  const lid = (await ctx.banco.query('SELECT lancamento_id AS l FROM autorizacoes_pagamento WHERE id = $1', [a.id])).rows[0].l;
+  const cats = (await ctx.banco.query('SELECT DISTINCT plano_conta_id AS p FROM apropriacoes WHERE lancamento_id = $1', [lid])).rows.map((x) => x.p);
+  assert.deepEqual(cats, [planos[1]]);
+
+  // Parcela paga: o lançamento quitado não muda mais.
+  await ctx.banco.query('UPDATE contratos SET plano_conta_id = $2 WHERE id = $1', [k.id, planos[0]]);
+  const conta = (await ctx.pedir('dono', 'POST', '/api/fin/contas', { corpo: { nome: 'Caixa', tipo: 'caixa', saldoInicial: 0 } })).corpo.conta.id;
+  await ctx.banco.query("UPDATE parcelas SET status = 'paga', data_pagamento = $2, conta_financeira_id = $3, valor_pago_centavos = valor_centavos WHERE lancamento_id = $1", [lid, hoje, conta]);
+  const quitado = (await ctx.pedir('dono', 'GET', `/api/sup/contratos/${k.id}`)).corpo.contrato;
+  assert.equal(quitado.lancamentosOutraCategoria, 0);
+});

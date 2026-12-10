@@ -502,6 +502,21 @@ export function ContratoDetalhe() {
               <span className="rotulo">Pagamento e apropriação</span>
               <span>{k.prazoPagamentoDias} dias após a autorização{k.formaPagamento ? ` · ${NOMES_FORMA[k.formaPagamento as FormaPagamento] ?? k.formaPagamento}` : ''}</span>
               <span>Categoria: {k.planoConta}</span>
+              {!!k.lancamentosOutraCategoria && (
+                <span className="alerta alerta-aviso" role="status" style={{ display: 'block' }}>
+                  {k.lancamentosOutraCategoria === 1 ? '1 lançamento em aberto deste contrato está' : `${k.lancamentosOutraCategoria} lançamentos em aberto deste contrato estão`} com outra categoria (o contrato foi trocado depois que {k.lancamentosOutraCategoria === 1 ? 'ele foi gerado' : 'foram gerados'}).{' '}
+                  <button
+                    type="button"
+                    className="btn btn-secundario"
+                    disabled={ocupado}
+                    onClick={() => {
+                      if (window.confirm(`Aplicar a categoria "${k.planoConta}" aos lançamentos em aberto deste contrato? Os já pagos não mudam.`)) acao('aplicar-categoria', 'Categoria do contrato aplicada aos lançamentos em aberto.');
+                    }}
+                  >
+                    Aplicar a categoria do contrato
+                  </button>
+                </span>
+              )}
               {k.centroCusto && <span>Centro de custo: {k.centroCusto}</span>}
               {k.dataAssinatura && <span>Assinado em {formatarData(k.dataAssinatura)}</span>}
             </div>

@@ -283,7 +283,7 @@ export type Contrato = {
   motivoReprovacao: string | null; podeAprovar: boolean; regrasAprovacao: string; fornecedorId: string; fornecedor: FornecedorDoc; objeto: string; tipo: 'itens' | 'global';
   /** Escopo e modalidade vindos da solicitação de serviço: definem as cláusulas da minuta. */
   escopo?: EscopoServico | null; modalidade?: ModalidadeEmpreitada | null;
-  dataAssinatura: string | null; inicio: string; fim: string | null; vencido: boolean; valorGlobal: number | null; planoContaId: string; planoConta: string;
+  dataAssinatura: string | null; inicio: string; fim: string | null; vencido: boolean; valorGlobal: number | null; planoContaId: string; planoConta: string; lancamentosOutraCategoria?: number;
   centroCustoId: string | null; centroCusto: string | null; prazoPagamentoDias: number; formaPagamento: string | null; retencoes: Retencoes; observacao: string | null;
   enderecoContratante: string | null; enderecoContratada: string | null; prazoCorrecaoDias: number | null; garantiaMeses: number | null;
   encerradoEm: string | null; criadoPor: string | null;
