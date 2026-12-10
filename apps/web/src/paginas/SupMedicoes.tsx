@@ -722,7 +722,7 @@ export function MedicaoDetalhe() {
                   {/* Como nos insumos: a nota é lançada pelo financeiro, que escolhe a medição; a autorização nasce pela alçada. */}
                   {liberaSemAfericao ? (
                     <>
-                      <Link className="btn btn-primario" to="/fin/notas/nova">Receber com Nota Fiscal</Link>
+                      <Link className="btn btn-primario" to={`/fin/lancamentos?aba=notas&medicao=${m.id}`}>Receber com Nota Fiscal</Link>
                       <button className="btn btn-secundario" type="button" onClick={() => setModo('autorizar')}>Só pedir a autorização</button>
                     </>
                   ) : (

@@ -44,6 +44,16 @@ export function Notas({ embutida = false }: { embutida?: boolean } = {}) {
   const [erro, setErro] = useState('');
   const [importando, setImportando] = useState(false);
   const [resultados, setResultados] = useState<Resultado[]>([]);
+  // Vindo de "Receber com Nota Fiscal" de uma medição: a nota importada já abre ligada a ela.
+  const medicaoId = /^[0-9a-f-]{36}$/i.test(params.get('medicao') ?? '') ? params.get('medicao')! : null;
+  const [medicao, setMedicao] = useState<{ numero: number; fornecedor: string; contratoNumero: number; objeto: string; valor: number } | null>(null);
+  useEffect(() => {
+    if (!medicaoId) return setMedicao(null);
+    api<{ medicoes: { id: string; numero: number; fornecedor: string; contratoNumero: number; objeto: string; valor: number }[] }>('/fin/medicoes-aprovadas')
+      .then((r) => setMedicao(r.medicoes.find((x) => x.id === medicaoId) ?? null))
+      .catch(() => setMedicao(null));
+  }, [medicaoId]);
+  const abrirNota = (id: string) => `/fin/notas/${id}${medicaoId ? `?medicao=${medicaoId}` : ''}`;
   const [busca, setBusca] = useState('');
   const arquivo = useRef<HTMLInputElement>(null);
   const arquivoPdf = useRef<HTMLInputElement>(null);
@@ -72,7 +82,7 @@ export function Notas({ embutida = false }: { embutida?: boolean } = {}) {
     carregar();
   }, [carregar]);
 
-  const ir = (p: Record<string, string>) => setParams({ ...(embutida ? { aba: 'notas' } : {}), mes, situacao: filtro, ...p }, { replace: true });
+  const ir = (p: Record<string, string>) => setParams({ ...(embutida ? { aba: 'notas' } : {}), ...(medicaoId ? { medicao: medicaoId } : {}), mes, situacao: filtro, ...p }, { replace: true });
 
   async function importar(arquivos: FileList | null) {
     if (!arquivos?.length) return;
@@ -99,6 +109,8 @@ export function Notas({ embutida = false }: { embutida?: boolean } = {}) {
     setImportando(false);
     if (arquivo.current) arquivo.current.value = '';
     await carregar();
+    // Uma só nota importada para a medição: vai direto conferir a ligação.
+    if (medicaoId && res.length === 1 && res[0].ok && res[0].notaId) navegar(abrirNota(res[0].notaId));
   }
 
   async function importarPdf(arquivos: FileList | null) {
@@ -138,6 +150,7 @@ export function Notas({ embutida = false }: { embutida?: boolean } = {}) {
     setImportando(false);
     if (arquivoPdf.current) arquivoPdf.current.value = '';
     await carregar();
+    if (medicaoId && res.length === 1 && res[0].ok && res[0].notaId) navegar(abrirNota(res[0].notaId));
   }
 
   async function criarPelaChave(chave: string, imagem?: Blob | null) {
@@ -173,6 +186,14 @@ export function Notas({ embutida = false }: { embutida?: boolean } = {}) {
 
   return (
     <>
+      {medicaoId && (
+        <div className="alerta alerta-aviso" role="status">
+          <b>Receber a medição{medicao ? ` nº ${String(medicao.numero).padStart(4, '0')}` : ''} com nota fiscal.</b>{' '}
+          {medicao ? `${medicao.fornecedor} · contrato ${String(medicao.contratoNumero).padStart(4, '0')} · ${formatarMoeda(medicao.valor)}. ` : ''}
+          Importe o XML ou o PDF da nota: a IA lê a nota, o sistema reconhece o prestador e a nota já abre ligada a esta medição, para você conferir.{' '}
+          <button className="btn btn-link" type="button" onClick={() => ir({ medicao: '' })}>Fechar</button>
+        </div>
+      )}
       <div className="cabecalho">
         {!embutida && (
           <div className="titulo">
@@ -229,7 +250,7 @@ export function Notas({ embutida = false }: { embutida?: boolean } = {}) {
                   <div className="small">{r.texto}</div>
                 </span>
                 {r.notaId ? (
-                  <Link to={`/fin/notas/${r.notaId}`} className={`selo ${r.ok ? 'selo-aviso' : 'selo-neutro'}`} style={{ textDecoration: 'none' }}>
+                  <Link to={abrirNota(r.notaId)} className={`selo ${r.ok ? 'selo-aviso' : 'selo-neutro'}`} style={{ textDecoration: 'none' }}>
                     {r.ok ? 'Conferir ›' : 'Ver nota ›'}
                   </Link>
                 ) : (

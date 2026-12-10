@@ -16,7 +16,7 @@ type Candidato = {
 };
 
 /** Nota de fornecedor com contrato: liga os dois e diz qual gera a conta a pagar, para não pagar duas vezes. */
-export function ContratoDaNota({ nota, aoMudar }: { nota: NotaFiscal; aoMudar: () => void }) {
+export function ContratoDaNota({ nota, aoMudar, medicaoSugerida = null }: { nota: NotaFiscal; aoMudar: () => void; medicaoSugerida?: string | null }) {
   const [contratos, setContratos] = useState<Candidato[]>([]);
   const [contratoId, setContratoId] = useState(nota.contrato?.id ?? '');
   const [pagamento, setPagamento] = useState<'nota' | 'autorizacao'>(nota.contrato?.pagamento ?? 'autorizacao');
@@ -35,11 +35,23 @@ export function ContratoDaNota({ nota, aoMudar }: { nota: NotaFiscal; aoMudar: (
         const k = r.contratos.find((x) => x.id === nota.contrato?.id);
         const m = apId ? k?.medicoes.find((x) => x.autorizacao?.id === apId) : undefined;
         if (m) setMedicaoId(m.id);
+        // Veio de uma medição: escolhe o contrato dela e a própria medição (quem confere salva).
+        if (medicaoSugerida && !nota.contrato) {
+          const dona = r.contratos.find((x) => x.medicoes.some((y) => y.id === medicaoSugerida));
+          if (dona) {
+            setContratoId(dona.id);
+            setPagamento('autorizacao');
+            setMedicaoId(medicaoSugerida);
+            setAviso('Medição escolhida a partir da fila do financeiro. Confira e salve o contrato para ligar a nota.');
+          } else {
+            setErro('Esta nota não é do prestador da medição escolhida, ou a medição já tem nota. Confira o fornecedor da nota.');
+          }
+        }
       })
       .catch(() => setContratos([]));
   }, [nota.id, nota.fornecedorId]);
 
-  if (!contratos.length && !nota.contrato) return null;
+  if (!contratos.length && !nota.contrato) return medicaoSugerida && erro ? <div className="alerta alerta-erro" role="alert" style={{ marginBottom: 12 }}>{erro}</div> : null;
   const k = contratos.find((x) => x.id === contratoId);
 
   function escolher(id: string) {

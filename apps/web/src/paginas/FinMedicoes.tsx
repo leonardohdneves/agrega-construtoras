@@ -102,7 +102,7 @@ export function FinMedicoes() {
                     {m.etapa === 'aguardando_nota' && m.autorizacao && (
                       <>
                         AP nº {numeroDoc(m.autorizacao.numero)} · líquido {formatarMoeda(m.autorizacao.liquido)} · vence {formatarData(m.autorizacao.vencimento)}
-                        <div><Link className="btn btn-secundario" to="/fin/notas/nova">Receber com Nota Fiscal</Link></div>
+                        <div><Link className="btn btn-secundario" to={`/fin/lancamentos?aba=notas&medicao=${m.id}`}>Receber com Nota Fiscal</Link></div>
                       </>
                     )}
                   </td>
