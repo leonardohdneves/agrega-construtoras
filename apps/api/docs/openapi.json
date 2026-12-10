@@ -6688,7 +6688,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1051"
+        "x-fonte": "src/rotas/financeiro.ts:1053"
       }
     },
     "/api/fin/parcelas/{id}/baixar": {
@@ -6807,7 +6807,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1108"
+        "x-fonte": "src/rotas/financeiro.ts:1110"
       }
     },
     "/api/fin/parcelas/{id}/recibo": {
@@ -6855,7 +6855,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1116"
+        "x-fonte": "src/rotas/financeiro.ts:1118"
       }
     },
     "/api/fin/parcelas/baixar-lote": {
@@ -6962,7 +6962,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1154"
+        "x-fonte": "src/rotas/financeiro.ts:1156"
       }
     },
     "/api/fin/parcelas/{id}/estornar": {
@@ -7010,7 +7010,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1164"
+        "x-fonte": "src/rotas/financeiro.ts:1166"
       }
     },
     "/api/fin/parcelas/{id}": {
@@ -7080,7 +7080,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1189"
+        "x-fonte": "src/rotas/financeiro.ts:1191"
       }
     },
     "/api/fin/resumo": {
@@ -7122,7 +7122,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1212"
+        "x-fonte": "src/rotas/financeiro.ts:1214"
       }
     },
     "/api/fin/medicoes-aprovadas": {
@@ -7904,7 +7904,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1853"
+        "x-fonte": "src/rotas/notas.ts:1856"
       }
     },
     "/api/fin/notas/{id}/pedido": {
@@ -9636,7 +9636,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1824"
+        "x-fonte": "src/rotas/notas.ts:1827"
       }
     },
     "/api/fin/notas/{id}/cancelar": {
@@ -9685,7 +9685,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1837"
+        "x-fonte": "src/rotas/notas.ts:1840"
       }
     },
     "/api/fin/regras-apropriacao": {
@@ -9723,7 +9723,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1870"
+        "x-fonte": "src/rotas/notas.ts:1873"
       },
       "post": {
         "requestBody": {
@@ -9848,7 +9848,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1908"
+        "x-fonte": "src/rotas/notas.ts:1911"
       }
     },
     "/api/fin/regras-apropriacao/{id}": {
@@ -9915,7 +9915,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/notas.ts:1928"
+        "x-fonte": "src/rotas/notas.ts:1931"
       }
     },
     "/api/fin/conciliacao/resumo": {

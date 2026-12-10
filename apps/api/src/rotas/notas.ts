@@ -1712,6 +1712,9 @@ export function rotasNotas(banco: Banco) {
           if (a && a.status === 'aguardando_aprovacao') throw new ErroHttp(409, `A autorização ${a.numero} espera a aprovação do gestor. Confirme a nota depois que ela for aprovada.`);
           if (!a || a.status !== 'aprovada' || !a.lancamento_id) throw new ErroHttp(409, 'Escolha uma medição aprovada, com autorização de pagamento aprovada, para anexar esta nota.');
           if (a.usada) throw new ErroHttp(409, `A autorização ${a.numero} já tem outra nota anexada.`);
+          const lancAp = (await c.query('SELECT status FROM lancamentos WHERE id = $1', [a.lancamento_id])).rows[0];
+          if (!lancAp || lancAp.status === 'cancelado' || (await c.query('SELECT 1 FROM lancamentos WHERE id = $1 AND excluido_em IS NOT NULL', [a.lancamento_id])).rowCount)
+            throw new ErroHttp(409, `O lançamento da autorização ${a.numero} foi cancelado, e a nota não gera outro. Cancele a autorização (Suprimentos) e peça uma nova para a medição.`);
           if (d.baixa) throw new ErroHttp(400, 'O pagamento é o da autorização: dê a baixa em Contas a pagar.');
           await c.query(
             `UPDATE notas_fiscais SET status = 'confirmada', lancamento_id = $2, conferido_por_id = $3, conferido_em = now(), atualizado_em = now() WHERE id = $1`,
