@@ -6807,7 +6807,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1110"
+        "x-fonte": "src/rotas/financeiro.ts:1128"
       }
     },
     "/api/fin/parcelas/{id}/recibo": {
@@ -6855,7 +6855,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1118"
+        "x-fonte": "src/rotas/financeiro.ts:1136"
       }
     },
     "/api/fin/parcelas/baixar-lote": {
@@ -6962,7 +6962,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1156"
+        "x-fonte": "src/rotas/financeiro.ts:1174"
       }
     },
     "/api/fin/parcelas/{id}/estornar": {
@@ -7010,7 +7010,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1166"
+        "x-fonte": "src/rotas/financeiro.ts:1184"
       }
     },
     "/api/fin/parcelas/{id}": {
@@ -7080,7 +7080,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1191"
+        "x-fonte": "src/rotas/financeiro.ts:1209"
       }
     },
     "/api/fin/resumo": {
@@ -7122,7 +7122,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/financeiro.ts:1214"
+        "x-fonte": "src/rotas/financeiro.ts:1232"
       }
     },
     "/api/fin/medicoes-aprovadas": {

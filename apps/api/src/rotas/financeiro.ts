@@ -1057,7 +1057,7 @@ export function rotasFinanceiro(banco: Banco) {
         {
           tipo: opcaoQuery('tipo', ['receita', 'despesa'] as const),
           situacao: opcaoQuery('situacao', ['abertas', 'vencidas', 'hoje', 'semana', 'mes', 'pagas', 'todas'] as const),
-          de: diaQuery('de'), ate: diaQuery('ate'), contaId: idQuery('contaId'),
+          de: diaQuery('de'), ate: diaQuery('ate'), contaId: idQuery('contaId'), pessoaId: idQuery('pessoaId'),
         },
         req.query,
       );
@@ -1085,6 +1085,9 @@ export function rotasFinanceiro(banco: Banco) {
       }
       if (situacao === 'todas') status = null;
       const contaId = q.contaId ?? null;
+      // Pessoa do lançamento: o fornecedor nas despesas, o cliente nas receitas.
+      const colunaPessoa = tipo === 'despesa' ? 'l.fornecedor_id' : 'l.cliente_id';
+      const pessoaId = q.pessoaId ?? null;
       const r = await banco.query(
         `SELECT p.*, l.tipo, l.descricao, l.documento, l.competencia, cf.nome AS conta_nome,
                 coalesce(cl.nome_fantasia, cl.razao_social, f.nome_fantasia, f.razao_social) AS pessoa,
@@ -1097,14 +1100,29 @@ export function rotasFinanceiro(banco: Banco) {
             AND ($3::text IS NULL OR p.status = $3) AND ($3::text IS NOT NULL OR p.status <> 'cancelada')
             AND ($4::date IS NULL OR ${campoData} >= $4) AND ($5::date IS NULL OR ${campoData} <= $5)
             AND ($6::uuid IS NULL OR p.conta_financeira_id = $6)
+            AND ($7::uuid IS NULL OR ${colunaPessoa} = $7)
           ORDER BY ${situacao === 'pagas' ? 'p.data_pagamento DESC' : 'p.vencimento'}, l.descricao, p.numero
           LIMIT 2001`,
-        [empresaId, tipo, status, de, ate, contaId],
+        [empresaId, tipo, status, de, ate, contaId, pessoaId],
       );
+      // Opções do filtro: quem tem parcela neste mesmo período e situação, sem aplicar o filtro de pessoa.
+      const pessoas = (
+        await banco.query(
+          `SELECT DISTINCT pe.id, coalesce(pe.nome_fantasia, pe.razao_social) AS nome
+             FROM parcelas p JOIN lancamentos l ON l.id = p.lancamento_id
+             JOIN ${tipo === 'despesa' ? 'fornecedores' : 'clientes'} pe ON pe.id = ${colunaPessoa}
+            WHERE p.empresa_id = $1 AND l.tipo = $2 AND l.excluido_em IS NULL AND l.status = 'confirmado'
+              AND ($3::text IS NULL OR p.status = $3) AND ($3::text IS NOT NULL OR p.status <> 'cancelada')
+              AND ($4::date IS NULL OR ${campoData} >= $4) AND ($5::date IS NULL OR ${campoData} <= $5)
+              AND ($6::uuid IS NULL OR p.conta_financeira_id = $6)
+            ORDER BY nome`,
+          [empresaId, tipo, status, de, ate, contaId],
+        )
+      ).rows.map((x) => ({ id: x.id as string, nome: x.nome as string }));
       const temMais = cortarLista(r.rows, 2000);
       const parcelas = r.rows.map((p) => parcelaPublica(p, hoje));
       const total = parcelas.reduce((s, p) => s + (situacao === 'pagas' ? p.valorPago ?? 0 : p.valor ?? 0), 0);
-      return { temMais, tipo, situacao, de, ate, parcelas, total: Math.round(total * 100) / 100 };
+      return { temMais, tipo, situacao, de, ate, parcelas, pessoas, total: Math.round(total * 100) / 100 };
     });
 
     app.post<{ Params: { id: string } }>('/parcelas/:id/baixar', { schema: { body: esquemaBaixa } }, async (req) => {

@@ -32,7 +32,9 @@ export function ContasPagarReceber() {
   const [params, setParams] = useSearchParams();
   const tipo: TipoLanc = params.get('tipo') === 'receita' ? 'receita' : 'despesa';
   const situacao = (FILTROS.some((f) => f.id === params.get('situacao')) ? params.get('situacao') : 'abertas') as Situacao;
-  const [lista, setLista] = useState<{ parcelas: Parcela[]; total: number } | null>(null);
+  // Filtro por fornecedor (a pagar) ou cliente (a receber), guardado na própria URL.
+  const pessoaId = /^[0-9a-f-]{36}$/i.test(params.get('pessoa') ?? '') ? (params.get('pessoa') as string) : '';
+  const [lista, setLista] = useState<{ parcelas: Parcela[]; total: number; pessoas: { id: string; nome: string }[] } | null>(null);
   const [contas, setContas] = useState<ContaFinanceira[]>([]);
   const [baixando, setBaixando] = useState<string | null>(null);
   const [erro, setErro] = useState('');
@@ -46,12 +48,12 @@ export function ContasPagarReceber() {
 
   const carregar = useCallback(async () => {
     try {
-      const r = await api<{ parcelas: Parcela[]; total: number }>(`/fin/parcelas?tipo=${tipo}&situacao=${situacao}`);
+      const r = await api<{ parcelas: Parcela[]; total: number; pessoas: { id: string; nome: string }[] }>(`/fin/parcelas?tipo=${tipo}&situacao=${situacao}${pessoaId ? `&pessoaId=${pessoaId}` : ''}`);
       setLista(r);
     } catch (e) {
       setErro((e as Error).message);
     }
-  }, [tipo, situacao]);
+  }, [tipo, situacao, pessoaId]);
 
   useEffect(() => {
     setLista(null);
@@ -65,7 +67,11 @@ export function ContasPagarReceber() {
   function mudar(p: Record<string, string>) {
     setAviso('');
     setErro('');
-    setParams({ tipo, situacao, ...p }, { replace: true });
+    const novo: Record<string, string> = { tipo, situacao, ...(pessoaId ? { pessoa: pessoaId } : {}), ...p };
+    // Ao trocar entre pagar e receber, o filtro de pessoa (fornecedor ou cliente) não vale mais.
+    if ('tipo' in p) delete novo.pessoa;
+    if (!novo.pessoa) delete novo.pessoa;
+    setParams(novo, { replace: true });
   }
 
   async function estornar(p: Parcela) {
@@ -101,7 +107,7 @@ export function ContasPagarReceber() {
     if (periodo.de > periodo.ate) return setErro('A data inicial não pode ser depois da final.');
     setImprimindo(true);
     try {
-      const r = await api<{ parcelas: Parcela[]; temMais: boolean }>(`/fin/parcelas?tipo=${tipo}&situacao=${mostrar}&de=${periodo.de}&ate=${periodo.ate}`);
+      const r = await api<{ parcelas: Parcela[]; temMais: boolean }>(`/fin/parcelas?tipo=${tipo}&situacao=${mostrar}&de=${periodo.de}&ate=${periodo.ate}${pessoaId ? `&pessoaId=${pessoaId}` : ''}`);
       if (r.temMais) return setErro('O período tem mais de 2.000 parcelas. Reduza o intervalo de datas para imprimir.');
       if (r.parcelas.length === 0) return setErro('Nenhuma parcela neste período. Ajuste as datas ou a opção "Mostrar".');
       setFolha({ tipo, mostrar, de: periodo.de, ate: periodo.ate, parcelas: r.parcelas });
@@ -184,6 +190,15 @@ export function ContasPagarReceber() {
             {f.id === 'pagas' && tipo === 'receita' ? 'Recebidas no mês' : f.texto}
           </button>
         ))}
+        <div className="campo-inline" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <label htmlFor="filtro-pessoa" className="small muted">{tipo === 'despesa' ? 'Fornecedor' : 'Cliente'}</label>
+          <select id="filtro-pessoa" value={pessoaId} onChange={(e) => mudar({ pessoa: e.target.value })} style={{ maxWidth: 260 }}>
+            <option value="">{tipo === 'despesa' ? 'Todos os fornecedores' : 'Todos os clientes'}</option>
+            {pessoaId && !(lista?.pessoas ?? []).some((x) => x.id === pessoaId) && <option value={pessoaId}>Selecionado (sem contas neste filtro)</option>}
+            {(lista?.pessoas ?? []).map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}
+          </select>
+          {pessoaId && <button type="button" className="btn btn-link" onClick={() => mudar({ pessoa: '' })}>Limpar</button>}
+        </div>
       </div>
 
       <div className="card tabela-caixa nao-imprimir">
