@@ -855,6 +855,9 @@ function LinhaItem({
 type Dup = { chave: number; vencimento: string; valor: string; numero: string | null };
 
 function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
+  // Vindo de "Receber com Nota Fiscal" de uma medição: o contrato e a medição já vêm escolhidos na nota.
+  const [paramsMedicao] = useSearchParams();
+  const medicaoSugerida = /^[0-9a-f-]{36}$/i.test(paramsMedicao.get('medicao') ?? '') ? paramsMedicao.get('medicao') : null;
   const local = useLocation();
   const navegar = useNavigate();
   const [nota, setNota] = useState<NotaFiscal | null>(null);
@@ -1160,7 +1163,7 @@ function DetalheNota({ id, cadastros }: { id: string; cadastros: Cadastros }) {
             </button>
           </div>
         )}
-        {editavel && nota.direcao === 'entrada' && !nota.pedido && <ContratoDaNota key={`${nota.id}-${nota.fornecedorId}`} nota={nota} aoMudar={carregar} />}
+        {editavel && nota.direcao === 'entrada' && !nota.pedido && <ContratoDaNota key={`${nota.id}-${nota.fornecedorId}`} nota={nota} aoMudar={carregar} medicaoSugerida={medicaoSugerida} />}
         {!editavel && nota.contrato && (
           <div className="alerta alerta-info">
             Contrato <Link to={`/sup/contratos/${nota.contrato.id}`}>nº {nota.contrato.numero}</Link>:{' '}
