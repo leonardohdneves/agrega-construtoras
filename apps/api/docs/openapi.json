@@ -623,7 +623,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/passkeys.ts:59"
+        "x-fonte": "src/rotas/passkeys.ts:60"
       }
     },
     "/api/auth/passkeys": {
@@ -670,7 +670,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/passkeys.ts:83"
+        "x-fonte": "src/rotas/passkeys.ts:84"
       }
     },
     "/api/auth/passkeys/{id}": {
@@ -727,7 +727,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/passkeys.ts:88"
+        "x-fonte": "src/rotas/passkeys.ts:89"
       }
     },
     "/api/auth/passkey/entrar/opcoes": {
@@ -757,7 +757,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/passkeys.ts:97"
+        "x-fonte": "src/rotas/passkeys.ts:98"
       }
     },
     "/api/auth/passkey/entrar": {
@@ -811,7 +811,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/passkeys.ts:106"
+        "x-fonte": "src/rotas/passkeys.ts:107"
       }
     },
     "/api/empresa": {
