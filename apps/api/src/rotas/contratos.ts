@@ -65,6 +65,20 @@ function calcularRetencoes(k: LinhaContrato, bruto: number) {
   return { ...r, liquido: bruto - r.caucao - r.iss - r.inss - r.ir - r.pcc };
 }
 
+/** Lançamentos das autorizações do contrato que ainda têm parcela em aberto e estão com categoria diferente da do contrato. */
+async function lancamentosComOutraCategoria(c: Cliente, empresaId: string, contratoId: string, planoContaId: string): Promise<string[]> {
+  const r = await c.query(
+    `SELECT DISTINCT l.id
+       FROM autorizacoes_pagamento a
+       JOIN lancamentos l ON l.id IN (a.lancamento_id, a.lancamento_impostos_id)
+      WHERE a.empresa_id = $1 AND a.contrato_id = $2 AND l.excluido_em IS NULL AND l.status <> 'cancelado'
+        AND EXISTS (SELECT 1 FROM parcelas p WHERE p.lancamento_id = l.id AND p.status = 'aberta')
+        AND EXISTS (SELECT 1 FROM apropriacoes ap WHERE ap.lancamento_id = l.id AND ap.plano_conta_id <> $3)`,
+    [empresaId, contratoId, planoContaId],
+  );
+  return r.rows.map((x) => x.id as string);
+}
+
 async function detalharContrato(c: Cliente, empresaId: string, id: string, usuario?: { perfil: string; administrador: boolean }) {
   const k = (
     await c.query(
@@ -180,6 +194,8 @@ async function detalharContrato(c: Cliente, empresaId: string, id: string, usuar
     valorGlobal: reais(k.valor_global_centavos),
     planoContaId: k.plano_conta_id as string,
     planoConta: `${k.plano_codigo} ${k.plano_nome}`,
+    /** Quantos lançamentos em aberto deste contrato estão com outra categoria (o contrato foi trocado depois de gerados). */
+    lancamentosOutraCategoria: (await lancamentosComOutraCategoria(c, empresaId, k.id as string, k.plano_conta_id as string)).length,
     centroCustoId: k.centro_custo_id as string | null,
     centroCusto: k.centro_custo as string | null,
     prazoPagamentoDias: k.prazo_pagamento_dias as number,
@@ -960,6 +976,24 @@ export function rotasContratos(banco: Banco) {
       k.tipo === 'global'
         ? Number(k.valor_global_centavos)
         : Number((await c.query('SELECT coalesce(sum(round(quantidade * preco_unitario_centavos)), 0) AS v FROM contratos_itens WHERE contrato_id = $1', [k.id])).rows[0].v);
+
+    // Aplica a categoria atual do contrato aos lançamentos gerados por ele que ainda têm parcela em aberto.
+    // Lançamentos já quitados ficam como estão: o histórico pago não muda.
+    app.post<{ Params: { id: string } }>('/contratos/:id/aplicar-categoria', async (req) => {
+      const empresaId = empresaDo(req);
+      const u = usuarioDe(req);
+      let n = 0;
+      await emTransacao(banco, async (c) => {
+        const k = await carregarContrato(c, empresaId, req.params.id, true);
+        const ids = await lancamentosComOutraCategoria(c, empresaId, k.id, k.plano_conta_id);
+        for (const id of ids) {
+          await c.query('UPDATE apropriacoes SET plano_conta_id = $2 WHERE lancamento_id = $1', [id, k.plano_conta_id]);
+          await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'lancamentos', entidadeId: id, depois: { acao: 'categoria do contrato aplicada', contrato: k.numero } });
+        }
+        n = ids.length;
+      });
+      return { aplicados: n, contrato: await detalharContrato(banco, empresaId, req.params.id, u) };
+    });
 
     app.post<{ Params: { id: string } }>('/contratos/:id/enviar-aprovacao', async (req) => {
       const empresaId = empresaDo(req);

@@ -14835,7 +14835,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:834"
+        "x-fonte": "src/rotas/contratos.ts:850"
       },
       "post": {
         "requestBody": {
@@ -15147,7 +15147,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:859"
+        "x-fonte": "src/rotas/contratos.ts:875"
       }
     },
     "/api/sup/contratos/{id}": {
@@ -15197,7 +15197,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:857"
+        "x-fonte": "src/rotas/contratos.ts:873"
       },
       "put": {
         "requestBody": {
@@ -15519,7 +15519,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:886"
+        "x-fonte": "src/rotas/contratos.ts:902"
       }
     },
     "/api/sup/contratos/{id}/prazos": {
@@ -15616,7 +15616,59 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:923"
+        "x-fonte": "src/rotas/contratos.ts:939"
+      }
+    },
+    "/api/sup/contratos/{id}/aplicar-categoria": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Suprimentos"
+        ],
+        "operationId": "post_sup_contratos_id_aplicar_categoria",
+        "summary": "Aplica a categoria atual do contrato aos lançamentos gerados por ele que ainda têm parcela em aberto. Lançamentos já ...",
+        "description": "Aplica a categoria atual do contrato aos lançamentos gerados por ele que ainda têm parcela em aberto. Lançamentos já quitados ficam como estão: o histórico pago não muda.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "suprimentos",
+          "perfis": [
+            "dono",
+            "gestor",
+            "engenheiro_obra",
+            "comprador",
+            "administrativo"
+          ]
+        },
+        "x-fonte": "src/rotas/contratos.ts:982"
       }
     },
     "/api/sup/contratos/{id}/enviar-aprovacao": {
@@ -15666,7 +15718,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:964"
+        "x-fonte": "src/rotas/contratos.ts:998"
       }
     },
     "/api/sup/contratos/{id}/aprovar": {
@@ -15716,7 +15768,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:980"
+        "x-fonte": "src/rotas/contratos.ts:1014"
       }
     },
     "/api/sup/contratos/{id}/reprovar": {
@@ -15787,7 +15839,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:995"
+        "x-fonte": "src/rotas/contratos.ts:1029"
       }
     },
     "/api/sup/contratos/{id}/encerrar": {
@@ -16023,7 +16075,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1022"
+        "x-fonte": "src/rotas/contratos.ts:1056"
       },
       "post": {
         "requestBody": {
@@ -16220,7 +16272,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1075"
+        "x-fonte": "src/rotas/contratos.ts:1109"
       }
     },
     "/api/sup/medicoes/{id}": {
@@ -16270,7 +16322,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1051"
+        "x-fonte": "src/rotas/contratos.ts:1085"
       },
       "put": {
         "requestBody": {
@@ -16477,7 +16529,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1101"
+        "x-fonte": "src/rotas/contratos.ts:1135"
       }
     },
     "/api/sup/contratos/{id}/material": {
@@ -16546,7 +16598,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1054"
+        "x-fonte": "src/rotas/contratos.ts:1088"
       }
     },
     "/api/sup/contratos/{id}/os-a-medir": {
@@ -16596,7 +16648,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1070"
+        "x-fonte": "src/rotas/contratos.ts:1104"
       }
     },
     "/api/sup/medicoes/{id}/enviar-aprovacao": {
@@ -16646,7 +16698,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1123"
+        "x-fonte": "src/rotas/contratos.ts:1157"
       }
     },
     "/api/sup/medicoes/{id}/aprovar": {
@@ -16696,7 +16748,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1139"
+        "x-fonte": "src/rotas/contratos.ts:1173"
       }
     },
     "/api/sup/medicoes/{id}/reprovar": {
@@ -16767,7 +16819,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1153"
+        "x-fonte": "src/rotas/contratos.ts:1187"
       }
     },
     "/api/sup/medicoes/{id}/cancelar": {
@@ -16817,7 +16869,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1168"
+        "x-fonte": "src/rotas/contratos.ts:1202"
       }
     },
     "/api/sup/autorizacoes": {
@@ -16856,7 +16908,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1185"
+        "x-fonte": "src/rotas/contratos.ts:1219"
       },
       "post": {
         "requestBody": {
@@ -17017,7 +17069,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1241"
+        "x-fonte": "src/rotas/contratos.ts:1275"
       }
     },
     "/api/sup/autorizacoes/{id}": {
@@ -17066,7 +17118,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1211"
+        "x-fonte": "src/rotas/contratos.ts:1245"
       }
     },
     "/api/sup/autorizacoes/leitura": {
@@ -17106,7 +17158,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1214"
+        "x-fonte": "src/rotas/contratos.ts:1248"
       },
       "post": {
         "requestBody": {
@@ -17173,7 +17225,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1219"
+        "x-fonte": "src/rotas/contratos.ts:1253"
       }
     },
     "/api/sup/autorizacoes/{id}/aprovar": {
@@ -17222,7 +17274,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1255"
+        "x-fonte": "src/rotas/contratos.ts:1289"
       }
     },
     "/api/sup/autorizacoes/{id}/reprovar": {
@@ -17292,7 +17344,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1270"
+        "x-fonte": "src/rotas/contratos.ts:1304"
       }
     },
     "/api/sup/autorizacoes/{id}/cancelar": {
@@ -17341,7 +17393,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1284"
+        "x-fonte": "src/rotas/contratos.ts:1318"
       }
     },
     "/api/sup/relatorios/contratos": {
@@ -17380,7 +17432,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1300",
+        "x-fonte": "src/rotas/contratos.ts:1334",
         "parameters": [
           {
             "name": "de",
