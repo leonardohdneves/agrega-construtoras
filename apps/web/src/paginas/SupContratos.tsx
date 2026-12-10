@@ -502,6 +502,22 @@ export function ContratoDetalhe() {
               <span className="rotulo">Pagamento e apropriação</span>
               <span>{k.prazoPagamentoDias} dias após a autorização{k.formaPagamento ? ` · ${NOMES_FORMA[k.formaPagamento as FormaPagamento] ?? k.formaPagamento}` : ''}</span>
               <span>Categoria: {k.planoConta}</span>
+              {!!k.autorizacoesRetencaoDesatualizada?.length && (
+                <span className="alerta alerta-aviso" role="status" style={{ display: 'block' }}>
+                  {k.autorizacoesRetencaoDesatualizada.length === 1 ? '1 autorização sem pagamento está' : `${k.autorizacoesRetencaoDesatualizada.length} autorizações sem pagamento estão`} com retenções diferentes das do contrato:{' '}
+                  {k.autorizacoesRetencaoDesatualizada.map((a) => `AP ${String(a.numero).padStart(4, '0')} (líquido ${formatarMoeda(a.liquidoAtual)} → ${formatarMoeda(a.liquidoNovo)})`).join('; ')}.{' '}
+                  <button
+                    type="button"
+                    className="btn btn-secundario"
+                    disabled={ocupado}
+                    onClick={() => {
+                      if (window.confirm('Recalcular as retenções dessas autorizações pelas % atuais do contrato? As contas a pagar delas serão geradas de novo com o novo líquido e as retenções, e a nota anexada continua ligada. As já pagas não mudam. Se alguma teve retenção ajustada à mão, esse ajuste será substituído.')) acao('recalcular-retencoes', 'Retenções recalculadas e contas a pagar regeradas.');
+                    }}
+                  >
+                    Recalcular retenções
+                  </button>
+                </span>
+              )}
               {!!k.lancamentosOutraCategoria && (
                 <span className="alerta alerta-aviso" role="status" style={{ display: 'block' }}>
                   {k.lancamentosOutraCategoria === 1 ? '1 lançamento em aberto deste contrato está' : `${k.lancamentosOutraCategoria} lançamentos em aberto deste contrato estão`} com outra categoria (o contrato foi trocado depois que {k.lancamentosOutraCategoria === 1 ? 'ele foi gerado' : 'foram gerados'}).{' '}

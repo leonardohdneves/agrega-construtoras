@@ -14835,7 +14835,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:850"
+        "x-fonte": "src/rotas/contratos.ts:878"
       },
       "post": {
         "requestBody": {
@@ -15147,7 +15147,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:875"
+        "x-fonte": "src/rotas/contratos.ts:903"
       }
     },
     "/api/sup/contratos/{id}": {
@@ -15197,7 +15197,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:873"
+        "x-fonte": "src/rotas/contratos.ts:901"
       },
       "put": {
         "requestBody": {
@@ -15519,7 +15519,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:902"
+        "x-fonte": "src/rotas/contratos.ts:930"
       }
     },
     "/api/sup/contratos/{id}/prazos": {
@@ -15616,7 +15616,59 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:939"
+        "x-fonte": "src/rotas/contratos.ts:967"
+      }
+    },
+    "/api/sup/contratos/{id}/recalcular-retencoes": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Suprimentos"
+        ],
+        "operationId": "post_sup_contratos_id_recalcular_retencoes",
+        "summary": "Recalcula as retenções das autorizações ainda sem pagamento pelas % atuais do contrato e regera as contas a pagar del...",
+        "description": "Recalcula as retenções das autorizações ainda sem pagamento pelas % atuais do contrato e regera as contas a pagar delas. As com parcela paga ficam como estão. A nota anexada passa para o novo lançamento.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "suprimentos",
+          "perfis": [
+            "dono",
+            "gestor",
+            "engenheiro_obra",
+            "comprador",
+            "administrativo"
+          ]
+        },
+        "x-fonte": "src/rotas/contratos.ts:1010"
       }
     },
     "/api/sup/contratos/{id}/aplicar-categoria": {
@@ -15668,7 +15720,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:982"
+        "x-fonte": "src/rotas/contratos.ts:1037"
       }
     },
     "/api/sup/contratos/{id}/enviar-aprovacao": {
@@ -15718,7 +15770,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:998"
+        "x-fonte": "src/rotas/contratos.ts:1053"
       }
     },
     "/api/sup/contratos/{id}/aprovar": {
@@ -15768,7 +15820,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1014"
+        "x-fonte": "src/rotas/contratos.ts:1069"
       }
     },
     "/api/sup/contratos/{id}/reprovar": {
@@ -15839,7 +15891,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1029"
+        "x-fonte": "src/rotas/contratos.ts:1084"
       }
     },
     "/api/sup/contratos/{id}/encerrar": {
@@ -16075,7 +16127,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1056"
+        "x-fonte": "src/rotas/contratos.ts:1111"
       },
       "post": {
         "requestBody": {
@@ -16272,7 +16324,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1109"
+        "x-fonte": "src/rotas/contratos.ts:1164"
       }
     },
     "/api/sup/medicoes/{id}": {
@@ -16322,7 +16374,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1085"
+        "x-fonte": "src/rotas/contratos.ts:1140"
       },
       "put": {
         "requestBody": {
@@ -16529,7 +16581,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1135"
+        "x-fonte": "src/rotas/contratos.ts:1190"
       }
     },
     "/api/sup/contratos/{id}/material": {
@@ -16598,7 +16650,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1088"
+        "x-fonte": "src/rotas/contratos.ts:1143"
       }
     },
     "/api/sup/contratos/{id}/os-a-medir": {
@@ -16648,7 +16700,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1104"
+        "x-fonte": "src/rotas/contratos.ts:1159"
       }
     },
     "/api/sup/medicoes/{id}/enviar-aprovacao": {
@@ -16698,7 +16750,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1157"
+        "x-fonte": "src/rotas/contratos.ts:1212"
       }
     },
     "/api/sup/medicoes/{id}/aprovar": {
@@ -16748,7 +16800,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1173"
+        "x-fonte": "src/rotas/contratos.ts:1228"
       }
     },
     "/api/sup/medicoes/{id}/reprovar": {
@@ -16819,7 +16871,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1187"
+        "x-fonte": "src/rotas/contratos.ts:1242"
       }
     },
     "/api/sup/medicoes/{id}/cancelar": {
@@ -16869,7 +16921,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1202"
+        "x-fonte": "src/rotas/contratos.ts:1257"
       }
     },
     "/api/sup/autorizacoes": {
@@ -16908,7 +16960,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1219"
+        "x-fonte": "src/rotas/contratos.ts:1274"
       },
       "post": {
         "requestBody": {
@@ -17069,7 +17121,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1275"
+        "x-fonte": "src/rotas/contratos.ts:1330"
       }
     },
     "/api/sup/autorizacoes/{id}": {
@@ -17118,7 +17170,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1245"
+        "x-fonte": "src/rotas/contratos.ts:1300"
       }
     },
     "/api/sup/autorizacoes/leitura": {
@@ -17158,7 +17210,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1248"
+        "x-fonte": "src/rotas/contratos.ts:1303"
       },
       "post": {
         "requestBody": {
@@ -17225,7 +17277,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1253"
+        "x-fonte": "src/rotas/contratos.ts:1308"
       }
     },
     "/api/sup/autorizacoes/{id}/aprovar": {
@@ -17274,7 +17326,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1289"
+        "x-fonte": "src/rotas/contratos.ts:1344"
       }
     },
     "/api/sup/autorizacoes/{id}/reprovar": {
@@ -17344,7 +17396,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1304"
+        "x-fonte": "src/rotas/contratos.ts:1359"
       }
     },
     "/api/sup/autorizacoes/{id}/cancelar": {
@@ -17393,7 +17445,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1318"
+        "x-fonte": "src/rotas/contratos.ts:1373"
       }
     },
     "/api/sup/relatorios/contratos": {
@@ -17432,7 +17484,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/contratos.ts:1334",
+        "x-fonte": "src/rotas/contratos.ts:1389",
         "parameters": [
           {
             "name": "de",
