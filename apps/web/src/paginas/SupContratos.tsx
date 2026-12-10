@@ -377,6 +377,9 @@ export function ContratoDetalhe() {
   const local = useLocation();
   const [aviso, setAviso] = useState((local.state as { aviso?: string } | null)?.aviso ?? '');
   const [editar, setEditar] = useState(false);
+  // Painel "Calcular retenções": % do contrato e a prévia do que muda nas autorizações ainda sem pagamento.
+  const [retAberto, setRetAberto] = useState(false);
+  const [retForm, setRetForm] = useState<Record<keyof Retencoes, string>>({ caucao: '', iss: '', inss: '', ir: '', pcc: '' });
   const [ocupado, setOcupado] = useState(false);
   const [reprovar, setReprovar] = useState<string | null>(null);
   const [emitindo, setEmitindo] = useState(false);
@@ -395,10 +398,13 @@ export function ContratoDetalhe() {
       setK((await api<{ contrato: Contrato }>(`/sup/contratos/${k.id}/${rota}`, { metodo: 'POST', corpo })).contrato);
       setAviso(msg);
       setReprovar(null);
+      setOcupado(false);
+      return true;
     } catch (e) {
       setErro((e as Error).message);
     }
     setOcupado(false);
+    return false;
   }
 
   async function liberarCaucao() {
@@ -502,6 +508,21 @@ export function ContratoDetalhe() {
               <span className="rotulo">Pagamento e apropriação</span>
               <span>{k.prazoPagamentoDias} dias após a autorização{k.formaPagamento ? ` · ${NOMES_FORMA[k.formaPagamento as FormaPagamento] ?? k.formaPagamento}` : ''}</span>
               <span>Categoria: {k.planoConta}</span>
+              <span>Retenções: {textoRetencoes(k.retencoes)}</span>
+              {['dono', 'gestor'].includes(quemMuda?.perfil ?? '') && (k.status === 'rascunho' || k.status === 'reprovado' || k.status === 'vigente') && (
+                <span>
+                  <button
+                    type="button"
+                    className="btn btn-secundario"
+                    onClick={() => {
+                      setRetForm(Object.fromEntries((['caucao', 'iss', 'inss', 'ir', 'pcc'] as const).map((r) => [r, k.retencoes[r] ? String(k.retencoes[r]).replace('.', ',') : ''])) as Record<keyof Retencoes, string>);
+                      setRetAberto(!retAberto);
+                    }}
+                  >
+                    Calcular retenções
+                  </button>
+                </span>
+              )}
               {!!k.autorizacoesRetencaoDesatualizada?.length && (
                 <span className="alerta alerta-aviso" role="status" style={{ display: 'block' }}>
                   {k.autorizacoesRetencaoDesatualizada.length === 1 ? '1 autorização sem pagamento está' : `${k.autorizacoesRetencaoDesatualizada.length} autorizações sem pagamento estão`} com retenções diferentes das do contrato:{' '}
@@ -537,6 +558,65 @@ export function ContratoDetalhe() {
               {k.dataAssinatura && <span>Assinado em {formatarData(k.dataAssinatura)}</span>}
             </div>
           </div>
+
+          {retAberto && (
+            <div className="card nao-imprimir" style={{ marginTop: 12 }}>
+              <h2 style={{ marginTop: 0 }}>Calcular retenções</h2>
+              <p className="small muted" style={{ marginTop: 0 }}>
+                Informe as porcentagens que valem para este contrato. Elas são calculadas sobre o valor bruto de cada medição. Ao aplicar, as autorizações que ainda não foram pagas são recalculadas (e as contas a pagar delas, se já geradas, são feitas de novo).
+              </p>
+              <div className="campos">
+                {(['caucao', 'iss', 'inss', 'ir', 'pcc'] as const).map((r) => (
+                  <div className="campo" key={r}>
+                    <label htmlFor={`cr-${r}`}>{{ caucao: 'Caução (%)', iss: 'ISS (%)', inss: 'INSS (%)', ir: 'IR (%)', pcc: 'PIS/COFINS/CSLL (%)' }[r]}</label>
+                    <input id={`cr-${r}`} className="mono" inputMode="decimal" value={retForm[r]} onChange={(e) => setRetForm({ ...retForm, [r]: e.target.value })} placeholder="0" />
+                  </div>
+                ))}
+              </div>
+              {(() => {
+                const pct = Object.fromEntries((['caucao', 'iss', 'inss', 'ir', 'pcc'] as const).map((r) => [r, lerNumero(retForm[r]) ?? 0])) as Record<keyof Retencoes, number>;
+                const linhas = (k.autorizacoesSemPagamento ?? []).map((a) => {
+                  const ret = Math.round(Object.values(pct).reduce((t, p) => t + Math.round(a.bruto * 100 * p / 100), 0)) / 100;
+                  return { ...a, ret, liquidoNovo: Math.round((a.bruto - ret - a.descontos) * 100) / 100 };
+                });
+                return linhas.length ? (
+                  <div className="tabela-caixa" style={{ marginTop: 12 }}>
+                    <table className="tabela tabela-compacta">
+                      <thead><tr><th>Autorização</th><th style={{ textAlign: 'right' }}>Bruto</th><th style={{ textAlign: 'right' }}>Retenções</th><th style={{ textAlign: 'right' }}>Descontos</th><th style={{ textAlign: 'right' }}>Líquido hoje</th><th style={{ textAlign: 'right' }}>Líquido novo</th></tr></thead>
+                      <tbody>
+                        {linhas.map((a) => (
+                          <tr key={a.numero}>
+                            <td>AP {String(a.numero).padStart(4, '0')}</td>
+                            <td className="mono" style={{ textAlign: 'right' }}>{formatarMoeda(a.bruto)}</td>
+                            <td className="mono" style={{ textAlign: 'right' }}>{formatarMoeda(a.ret)}</td>
+                            <td className="mono" style={{ textAlign: 'right' }}>{formatarMoeda(a.descontos)}</td>
+                            <td className="mono" style={{ textAlign: 'right' }}>{formatarMoeda(a.liquidoAtual)}</td>
+                            <td className={`mono forte ${a.liquidoNovo <= 0 ? 'tom-perigo' : ''}`} style={{ textAlign: 'right' }}>{formatarMoeda(a.liquidoNovo)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : <p className="small muted">Nenhuma autorização aguardando pagamento: as porcentagens valem para as próximas medições.</p>;
+              })()}
+              <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                <button
+                  type="button"
+                  className="btn btn-primario"
+                  disabled={ocupado}
+                  onClick={async () => {
+                    const ok = await acao('retencoes', 'Retenções do contrato salvas e autorizações recalculadas.', {
+                      retencoes: Object.fromEntries((['caucao', 'iss', 'inss', 'ir', 'pcc'] as const).map((r) => [r, lerNumero(retForm[r]) ?? 0])),
+                    });
+                    if (ok) setRetAberto(false);
+                  }}
+                >
+                  Aplicar retenções
+                </button>
+                <button type="button" className="btn btn-link" onClick={() => setRetAberto(false)}>Cancelar</button>
+              </div>
+            </div>
+          )}
 
           {k.itens.length > 0 && (
             <div className="card tabela-caixa">
