@@ -1183,3 +1183,20 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
   /* html e body têm 100% de altura (medida na folha padrão): num documento curto isso empurra uma folha extra em branco. */
   html:has(body.folha-padrao), body.folha-padrao { height: auto !important; }
 }
+
+/* Relatórios: linha que abre os lançamentos que formam o total */
+.relatorio .linha-expansivel { cursor: pointer; }
+.relatorio .linha-expansivel:hover td { background: var(--surface-sunken); }
+.relatorio .linha-expansivel.aberta td { background: var(--surface-sunken); }
+.seta-expansao { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; border: 0; border-radius: 8px; background: transparent; color: var(--ink-muted); cursor: pointer; margin-right: 6px; vertical-align: middle; transition: transform .15s; }
+.seta-expansao:hover { background: var(--surface-sunken); }
+.linha-expansivel.aberta .seta-expansao { transform: rotate(90deg); color: var(--action); }
+.relatorio .linha-detalhe > td { padding: 0 12px 14px 48px; background: var(--surface-sunken); }
+.detalhe-relatorio { border-left: 3px solid var(--action); border-radius: 0 12px 12px 0; background: var(--surface-card); border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); overflow: hidden; }
+.relatorio .detalhe-relatorio .tabela thead th { background: var(--surface-card); text-transform: uppercase; font-size: 11px; }
+.relatorio .detalhe-relatorio .tabela tbody tr td { background: var(--surface-card); }
+.rodape-detalhe { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 12px; background: var(--surface-sunken); border-top: 1px solid var(--border); }
+@media (max-width: 700px) {
+  .detalhe-relatorio .col-doc, .detalhe-relatorio .col-cat { display: none; }
+  .relatorio .linha-detalhe > td { padding-left: 12px; }
+}

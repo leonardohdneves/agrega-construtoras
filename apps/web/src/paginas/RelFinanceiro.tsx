@@ -1,4 +1,6 @@
-import { NOMES_FORMA, NOMES_LINHA_DRE, formatarData, type FormaPagamento, type LinhaDre } from '../api';
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api, NOMES_FORMA, NOMES_LINHA_DRE, formatarData, formatarMoeda, type FormaPagamento, type LinhaDre } from '../api';
 import { mesCurto, SeletorPeriodo } from '../componentes/Periodo';
 import { CabecalhoRelatorio, TabelaRelatorio, useRelatorio } from '../componentes/Relatorio';
 
@@ -29,6 +31,57 @@ const FAIXAS: { id: Resp['aging'][number]['faixa']; texto: string }[] = [
   { id: 'ate90', texto: '61 a 90 dias' },
   { id: 'mais90', texto: 'Mais de 90 dias' },
 ];
+
+type LancamentoDaPessoa = { id: string; competencia: string; descricao: string; documento: string | null; categorias: string | null; valor: number; situacao: 'paga' | 'parcial' | 'aberta' };
+const SITUACAO_LANC = { paga: { texto: 'Pago', classe: 'selo-ok' }, parcial: { texto: 'Parcial', classe: 'selo-aviso' }, aberta: { texto: 'Em aberto', classe: 'selo-aviso' } } as const;
+
+/** Os lançamentos que formam o total de um fornecedor ou cliente, com a conferência da soma. */
+function LancamentosDaPessoa({ tipo, nome, de, ate, total }: { tipo: 'receita' | 'despesa'; nome: string; de: string; ate: string; total: number }) {
+  const [dados, setDados] = useState<{ lancamentos: LancamentoDaPessoa[]; temMais: boolean } | null>(null);
+  const [erro, setErro] = useState('');
+  useEffect(() => {
+    let vivo = true;
+    api<{ lancamentos: LancamentoDaPessoa[]; temMais: boolean }>(`/rel/financeiro/pessoa?de=${de}&ate=${ate}&tipo=${tipo}&nome=${encodeURIComponent(nome)}`)
+      .then((d) => vivo && setDados(d))
+      .catch((e) => vivo && setErro((e as Error).message));
+    return () => {
+      vivo = false;
+    };
+  }, [tipo, nome, de, ate]);
+  if (erro) return <div className="alerta alerta-erro" role="alert">{erro}</div>;
+  if (!dados) return <p className="small muted" style={{ margin: 0 }}>Carregando os lançamentos…</p>;
+  const soma = Math.round(dados.lancamentos.reduce((s, l) => s + l.valor * 100, 0)) / 100;
+  const confere = !dados.temMais && Math.abs(soma - total) < 0.005;
+  return (
+    <div className="detalhe-relatorio">
+      <table className="tabela tabela-compacta">
+        <thead>
+          <tr><th>Competência</th><th>Descrição</th><th className="col-doc">Documento</th><th className="col-cat">Categoria</th><th>Situação</th><th style={{ textAlign: 'right' }}>Valor</th><th className="nao-imprimir" /></tr>
+        </thead>
+        <tbody>
+          {dados.lancamentos.map((l) => (
+            <tr key={l.id}>
+              <td className="mono">{formatarData(l.competencia)}</td>
+              <td>{l.descricao}</td>
+              <td className="col-doc small muted">{l.documento ?? '—'}</td>
+              <td className="col-cat small muted">{l.categorias ?? '—'}</td>
+              <td><span className={`selo ${SITUACAO_LANC[l.situacao].classe}`}>{SITUACAO_LANC[l.situacao].texto}</span></td>
+              <td className="mono num">{formatarMoeda(l.valor)}</td>
+              <td className="nao-imprimir"><Link to={`/fin/lancamentos/${l.id}`}>Abrir ›</Link></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="rodape-detalhe small">
+        <span>
+          Soma {dados.lancamentos.length === 1 ? 'do lançamento' : `dos ${dados.lancamentos.length} lançamentos`}: <b className="mono">{formatarMoeda(soma)}</b>{' '}
+          {confere ? <span className="tom-ok">✓ confere com o valor</span> : dados.temMais ? <span className="muted">(lista limitada aos 300 mais recentes)</span> : <span className="tom-perigo">não confere com o valor da linha</span>}
+        </span>
+        {nome === 'Não informado' && <span className="muted">Abra o lançamento para informar o fornecedor ou o cliente.</span>}
+      </div>
+    </div>
+  );
+}
 
 export function RelFinanceiro() {
   const { periodo, aba, dados: r, erro, mudar } = useRelatorio<Resp>('/rel/financeiro', 'despesas', '3m');
@@ -88,6 +141,7 @@ export function RelFinanceiro() {
           arquivo={`${aba}_${sufixo}`}
           limite={30}
           linhas={r.porPessoa.filter((p) => p.tipo === (aba === 'fornecedores' ? 'despesa' : 'receita'))}
+          expansao={(p) => <LancamentosDaPessoa tipo={p.tipo} nome={p.nome} de={periodo.de} ate={periodo.ate} total={p.valor} />}
           colunas={[
             { titulo: aba === 'fornecedores' ? 'Fornecedor / credor' : 'Cliente', valor: (p) => p.nome },
             { titulo: 'Lançamentos', valor: (p) => p.lancamentos, formato: 'numero', total: true },
