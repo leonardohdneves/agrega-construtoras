@@ -1,6 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, type Empresa, type Usuario } from './api';
-import { entrarComChaveDeAcesso } from './componentes/chaveAcesso';
+import { desbloquearComChaveDeAcesso, entrarComChaveDeAcesso } from './componentes/chaveAcesso';
+
+export type EstadoAparelho = { cadastrado: boolean; bloqueado: boolean };
+const SEM_APARELHO: EstadoAparelho = { cadastrado: false, bloqueado: false };
 
 type Sessao = {
   carregando: boolean;
@@ -10,6 +13,8 @@ type Sessao = {
   entrarComChave: () => Promise<void>;
   sair: () => Promise<void>;
   recarregar: () => Promise<void>;
+  aparelho: EstadoAparelho;
+  desbloquear: () => Promise<void>;
 };
 
 const Contexto = createContext<Sessao | null>(null);
@@ -18,15 +23,18 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [carregando, setCarregando] = useState(true);
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [empresa, setEmpresa] = useState<Empresa | null>(null);
+  const [aparelho, setAparelho] = useState<EstadoAparelho>(SEM_APARELHO);
 
   const recarregar = useCallback(async () => {
     try {
-      const r = await api<{ usuario: Usuario; empresa: Empresa | null }>('/auth/eu');
+      const r = await api<{ usuario: Usuario; empresa: Empresa | null; aparelho?: EstadoAparelho }>('/auth/eu');
       setUsuario(r.usuario);
       setEmpresa(r.empresa);
+      setAparelho(r.aparelho ?? SEM_APARELHO);
     } catch {
       setUsuario(null);
       setEmpresa(null);
+      setAparelho(SEM_APARELHO);
     } finally {
       setCarregando(false);
     }
@@ -34,6 +42,18 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     recarregar();
+  }, [recarregar]);
+
+  // Qualquer chamada recusada pelo aparelho bloqueado faz a tela de desbloqueio aparecer.
+  useEffect(() => {
+    const aoBloquear = () => void recarregar();
+    window.addEventListener('agrega:aparelho-bloqueado', aoBloquear);
+    return () => window.removeEventListener('agrega:aparelho-bloqueado', aoBloquear);
+  }, [recarregar]);
+
+  const desbloquear = useCallback(async () => {
+    await desbloquearComChaveDeAcesso();
+    await recarregar();
   }, [recarregar]);
 
   const entrar = useCallback(
@@ -53,9 +73,12 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     await api('/auth/sair', { metodo: 'POST' }).catch(() => {});
     setUsuario(null);
     setEmpresa(null);
+    setAparelho(SEM_APARELHO);
   }, []);
 
-  return <Contexto.Provider value={{ carregando, usuario, empresa, entrar, entrarComChave, sair, recarregar }}>{children}</Contexto.Provider>;
+  return (
+    <Contexto.Provider value={{ carregando, usuario, empresa, entrar, entrarComChave, sair, recarregar, aparelho, desbloquear }}>{children}</Contexto.Provider>
+  );
 }
 
 export function useSessao(): Sessao {

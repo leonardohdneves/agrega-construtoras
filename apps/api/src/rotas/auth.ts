@@ -6,7 +6,7 @@ import { ErroHttp } from '../lib/erros.ts';
 import { conferirSenha, gerarHashSenha } from '../lib/senha.ts';
 import { esquemaEmail, esquemaSenha } from '../esquemas.ts';
 import { empresaPublica, usuarioPublico } from '../formatos.ts';
-import { apagarSessao, criarTokenSessao, exigir, gravarSessao } from '../sessao.ts';
+import { apagarSessao, criarTokenSessao, estadoAparelho, exigir, exigirSessaoBasica, gravarSessao } from '../sessao.ts';
 import { config } from '../config.ts';
 import { destinoPermitido, emitirCodigo, renovar, revogarConexoes, segredoConfere, trocarCodigo } from '../lib/oauth-mcp.ts';
 
@@ -32,7 +32,8 @@ export function rotasAuth(banco: Banco) {
         if (!u || !ok || !u.ativo) throw new ErroHttp(401, MSG_LOGIN);
         if (u.empresa_id && !u.empresa_ativa) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
         await banco.query('UPDATE usuarios SET ultimo_acesso = now() WHERE id = $1', [u.id]);
-        gravarSessao(reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao });
+        // Entrar com a senha também libera o aparelho: a senha é a alternativa à biometria.
+        gravarSessao(reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao, desbloqueioEm: Math.floor(Date.now() / 1000) });
         return { usuario: usuarioPublico(u, u.empresa_id ? u.modulos_contratados : undefined) };
       },
     );
@@ -42,7 +43,7 @@ export function rotasAuth(banco: Banco) {
       return { ok: true };
     });
 
-    app.get('/eu', { preHandler: exigir(banco) }, async (req) => {
+    app.get('/eu', { preHandler: exigirSessaoBasica(banco) }, async (req) => {
       const u = (await banco.query('SELECT * FROM usuarios WHERE id = $1', [req.usuario!.id])).rows[0];
       let empresa = null;
       let contratados: string[] | undefined;
@@ -51,7 +52,7 @@ export function rotasAuth(banco: Banco) {
         empresa = e ? empresaPublica(e) : null;
         contratados = e?.modulos_contratados;
       }
-      return { usuario: usuarioPublico(u, contratados), empresa };
+      return { usuario: usuarioPublico(u, contratados), empresa, aparelho: await estadoAparelho(banco, req) };
     });
 
     const corpoPutSenha = z.object({ senhaAtual: z.string().min(1, 'Informe a senha atual.'), novaSenha: esquemaSenha });

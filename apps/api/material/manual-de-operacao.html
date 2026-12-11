@@ -6,7 +6,7 @@
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"></noscript>
 <style>
-@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega construtoras · Manual de operação · versão 1.12"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
+@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega construtoras · Manual de operação · versão 1.13"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
 :root { --ink:#1f2328; --muted:#4a4f57; --cinza:#6b7078; --line:#dedbd5; --accent:#1f5fad; --accent-escuro:#174a8a; --soft:#e7eff9; --warn:#78350f; --warnbg:#fdf0d5; --capa:#1f2328; }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; }
@@ -64,7 +64,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <p class="sub">Engenharia, suprimentos, estoque e patrimônio, medições, financeiro e gerencial para construtoras e incorporadoras.</p>
   </div>
   <div class="rod">
-    <p>Versão 1.12 · novembro de 2026</p>
+    <p>Versão 1.13 · dezembro de 2026</p>
     <p>Para dono, gestor, engenharia, orçamento, compras, almoxarife, financeiro, administrativo e vendas.</p>
   </div>
 </section>
@@ -574,6 +574,13 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <p>Na seção Relatórios: logo, cores e impressão, escolha a cor principal e a cor secundária da empresa e clique em Salvar cores. O administrador faz essa escolha. As cores valem para os relatórios de visita e para os documentos impressos.</p>
   <h2>Usuários e acessos</h2>
   <p>Cadastre cada pessoa com um perfil, ajuste os módulos e defina quem é administrador. Para o almoxarife e o engenheiro de obra, as obras são definidas no cadastro da obra (capítulo 3).</p>
+  <h2>Bloqueio do aparelho com biometria</h2>
+  <p>Quem cadastrou a biometria (chave de acesso, em <b>Minha conta</b>) tem o Agrega bloqueado neste aparelho depois de <b>30 minutos sem uso</b>. Ao voltar, a tela pede a digital ou o rosto para desbloquear.</p>
+  <ul>
+    <li><span>Se a biometria falhar, o aparelho não tiver, ou a pessoa preferir, <b>Entrar com senha</b> funciona. Entrar com a senha também libera o aparelho.</span></li>
+    <li><span>O bloqueio vale só para o aparelho onde a biometria foi cadastrada. Em outros aparelhos, o login segue o de sempre.</span></li>
+    <li><span>Para tirar o bloqueio de um aparelho, remova a chave em <b>Minha conta</b>.</span></li>
+  </ul>
   <h2>Minha conta e mural de avisos</h2>
   <p>Em Minha conta, cada pessoa troca a própria senha. O Mural de avisos serve para recados à equipe.</p>
   <h2>Backup da empresa (dono)</h2>

@@ -36,3 +36,15 @@ export async function cadastrarChaveDeAcesso(nome: string): Promise<void> {
   }
   await api('/auth/passkey/registro', { corpo: { desafioId, nome: nome || undefined, resposta } });
 }
+
+/** Desbloqueia o aparelho com a biometria dele, sem sair da conta. */
+export async function desbloquearComChaveDeAcesso(): Promise<void> {
+  const { opcoes, desafioId } = await api<{ opcoes: Parameters<typeof startAuthentication>[0]['optionsJSON']; desafioId: string }>('/auth/passkey/desbloqueio/opcoes', { metodo: 'POST' });
+  let resposta;
+  try {
+    resposta = await startAuthentication({ optionsJSON: opcoes });
+  } catch (e) {
+    throw mensagem(e);
+  }
+  await api('/auth/passkey/desbloqueio', { corpo: { desafioId, resposta } });
+}
