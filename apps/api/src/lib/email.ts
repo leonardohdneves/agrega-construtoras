@@ -9,7 +9,16 @@ export type Email = {
   texto: string;
   html?: string;
   responderPara?: string;
+  /** Nome que aparece como remetente (o endereço continua o de EMAIL_FROM). */
+  nomeRemetente?: string;
 };
+
+/** Troca o nome do remetente mantendo o endereço: "Agrega <a@b>" + "Fulano" → "Fulano <a@b>". */
+export function remetenteComNome(de: string, nome?: string): string {
+  if (!nome) return de;
+  const endereco = de.match(/<([^>]+)>/)?.[1] ?? de;
+  return `${nome.replace(/[<>"\r\n]/g, '')} <${endereco}>`;
+}
 
 type Ambiente = Record<string, string | undefined>;
 
@@ -46,7 +55,7 @@ export async function enviarEmail(
       method: 'POST',
       headers: { Authorization: `Bearer ${cfg.apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: cfg.de,
+        from: remetenteComNome(cfg.de, email.nomeRemetente),
         to: para,
         subject: email.assunto.replace(/[\r\n]+/g, ' ').slice(0, 200),
         text: email.texto,
@@ -94,7 +103,21 @@ export type Conteudo = {
   depois?: string[];
   /** Por que a pessoa recebeu este e-mail (rodapé). */
   motivo: string;
+  /** Assinatura pessoal; sem ela, assina a Equipe Agrega. */
+  assinatura?: Assinatura;
 };
+
+export type Assinatura = { nome: string; cargo: string; email: string; foto: string };
+
+/** Assinatura pessoal do CEO, usada nas boas-vindas. Pode ser trocada por variáveis de ambiente. */
+export function assinaturaCeo(env: Ambiente = process.env): Assinatura {
+  return {
+    nome: env.CEO_NOME?.trim() || 'Leonardo Neves',
+    cargo: env.CEO_CARGO?.trim() || 'CEO · Agrega',
+    email: env.CEO_EMAIL?.trim() || 'leonardoneves@agregaerp.com.br',
+    foto: 'assinatura-leonardo.png',
+  };
+}
 
 const temValor = (v: unknown) => v !== null && v !== undefined && v !== '';
 
@@ -104,7 +127,9 @@ export function montarTexto(c: Conteudo, cfg: ConfigEmail): string {
   if (dados.length) blocos.push(...dados.map(([r, v]) => `${r}: ${v}`), '');
   if (c.botao) blocos.push(`${c.botao.texto}: ${c.botao.url}`, '');
   for (const p of c.depois ?? []) blocos.push(p, '');
-  blocos.push('--', 'Equipe Agrega', 'Software de gestão para a construção civil', `${cfg.contato} · ${cfg.site.replace(/^https?:\/\//, '')}`, '', c.motivo);
+  const site = cfg.site.replace(/^https?:\/\//, '');
+  const a = c.assinatura;
+  blocos.push('--', ...(a ? [a.nome, a.cargo, `${a.email} · ${site}`] : ['Equipe Agrega', 'Software de gestão para a construção civil', `${cfg.contato} · ${site}`]), '', c.motivo);
   return blocos.join('\n');
 }
 
@@ -150,12 +175,7 @@ export function montarHtml(c: Conteudo, cfg: ConfigEmail): string {
       ${(c.depois ?? []).map(p).join('')}
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px;border-top:1px solid ${COR.linha};"><tr><td style="padding:20px 0 22px;">
         <table role="presentation" cellpadding="0" cellspacing="0"><tr>
-          <td valign="middle" style="padding-right:14px;"><img src="${esc(cfg.appUrl)}/email/simbolo-agrega.png" width="40" height="40" alt="" style="display:block;border:0;"></td>
-          <td valign="middle" style="border-left:2px solid ${COR.azul};padding-left:14px;">
-            <div style="font-family:${FONTE_TITULO};font-size:15px;line-height:20px;font-weight:700;color:${COR.grafite};">Equipe Agrega</div>
-            <div style="font-family:${FONTE_TEXTO};font-size:13px;line-height:19px;color:${COR.suave};">Software de gestão para a construção civil</div>
-            <div style="font-family:${FONTE_TEXTO};font-size:13px;line-height:19px;"><a href="mailto:${esc(cfg.contato)}" style="color:${COR.azul};text-decoration:none;">${esc(cfg.contato)}</a> <span style="color:${COR.linha};">|</span> <a href="${esc(cfg.site)}" style="color:${COR.azul};text-decoration:none;">${esc(siteCurto)}</a></div>
-          </td>
+          ${assinaturaHtml(c.assinatura, cfg)}
         </tr></table>
       </td></tr></table>
     </td></tr>
@@ -165,6 +185,27 @@ export function montarHtml(c: Conteudo, cfg: ConfigEmail): string {
   </table>
 </td></tr></table>
 </body></html>`;
+}
+
+function assinaturaHtml(a: Assinatura | undefined, cfg: ConfigEmail): string {
+  const siteCurto = cfg.site.replace(/^https?:\/\//, '');
+  const link = (href: string, t: string) => `<a href="${esc(href)}" style="color:${COR.azul};text-decoration:none;">${esc(t)}</a>`;
+  const contatos = (mail: string) =>
+    `<div style="font-family:${FONTE_TEXTO};font-size:13px;line-height:19px;">${link('mailto:' + mail, mail)} <span style="color:${COR.linha};">|</span> ${link(cfg.site, siteCurto)}</div>`;
+  if (!a)
+    return `<td valign="middle" style="padding-right:14px;"><img src="${esc(cfg.appUrl)}/email/simbolo-agrega.png" width="40" height="40" alt="" style="display:block;border:0;"></td>
+          <td valign="middle" style="border-left:2px solid ${COR.azul};padding-left:14px;">
+            <div style="font-family:${FONTE_TITULO};font-size:15px;line-height:20px;font-weight:700;color:${COR.grafite};">Equipe Agrega</div>
+            <div style="font-family:${FONTE_TEXTO};font-size:13px;line-height:19px;color:${COR.suave};">Software de gestão para a construção civil</div>
+            ${contatos(cfg.contato)}
+          </td>`;
+  return `<td valign="middle" style="padding-right:16px;"><img src="${esc(cfg.appUrl)}/email/${esc(a.foto)}" width="72" height="72" alt="${esc(a.nome)}" style="display:block;border:0;border-radius:50%;"></td>
+          <td valign="middle" style="border-left:2px solid ${COR.azul};padding-left:16px;">
+            <div style="font-family:${FONTE_TITULO};font-size:16px;line-height:22px;font-weight:700;color:${COR.grafite};">${esc(a.nome)}</div>
+            <div style="font-family:${FONTE_TEXTO};font-size:13px;line-height:19px;color:${COR.suave};">${esc(a.cargo)}</div>
+            ${contatos(a.email)}
+            <img src="${esc(cfg.appUrl)}/email/logo-agrega.png" width="78" height="20" alt="agrega" style="display:block;border:0;width:78px;height:auto;margin-top:8px;">
+          </td>`;
 }
 
 function montar(para: string | string[], assunto: string, c: Conteudo, cfg: ConfigEmail, responderPara?: string): Email {
@@ -263,14 +304,17 @@ export function emailPropostaAceita(a: Aceite, cfg: ConfigEmail): Email | null {
 
 export type NovoUsuario = { nome: string; email: string; empresa: string; quemCadastrou: string };
 
-export function emailBoasVindas(u: NovoUsuario, cfg: ConfigEmail): Email {
-  return montar(
+export function emailBoasVindas(u: NovoUsuario, cfg: ConfigEmail, ceo: Assinatura = assinaturaCeo()): Email {
+  const e = montar(
     u.email,
     `Bem-vindo ao Agrega, ${primeiroNome(u.nome)}`,
     {
       previa: `${u.quemCadastrou} criou seu acesso ao Agrega na ${u.empresa}.`,
       titulo: `Bem-vindo ao Agrega, ${primeiroNome(u.nome)}!`,
-      paragrafos: [`${u.quemCadastrou} criou seu acesso ao Agrega na ${u.empresa}. A partir de agora você acompanha obras, compras e o dia a dia da empresa em um só lugar, no computador ou no celular.`],
+      paragrafos: [
+        `Aqui é o ${primeiroNome(ceo.nome)}, CEO da Agrega. ${u.quemCadastrou} criou seu acesso ao Agrega na ${u.empresa}, e é muito bom ter você com a gente.`,
+        'Criei o Agrega para que a construtora acompanhe obras, orçamento, compras, financeiro e o diário de obra em um só lugar, no computador ou no celular.',
+      ],
       dados: [
         ['Empresa', u.empresa],
         ['Endereço', cfg.appUrl.replace(/^https?:\/\//, '')],
@@ -279,11 +323,14 @@ export function emailBoasVindas(u: NovoUsuario, cfg: ConfigEmail): Email {
       botao: { texto: 'Acessar o Agrega', url: cfg.appUrl },
       depois: [
         `A senha provisória é passada por ${u.quemCadastrou}. No primeiro acesso, o Agrega pede para você criar a sua própria senha.`,
-        'Ficou com alguma dúvida? É só responder este e-mail.',
+        'Se tiver qualquer dúvida ou sugestão, é só responder este e-mail. Ele chega direto para mim.',
+        'Um abraço,',
       ],
       motivo: `Você recebeu este e-mail porque ${u.quemCadastrou} cadastrou seu acesso ao Agrega.`,
+      assinatura: ceo,
     },
     cfg,
-    cfg.contato,
+    ceo.email,
   );
+  return { ...e, nomeRemetente: `${ceo.nome} · Agrega` };
 }
