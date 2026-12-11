@@ -143,7 +143,7 @@ export function montarHtml(c: Conteudo, cfg: ConfigEmail): string {
             .map(
               ([r, v], i) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"${i ? ` style="border-top:1px solid ${COR.linha};"` : ''}><tr>
               <td width="38%" valign="top" style="padding:8px 12px 8px 0;font-family:${FONTE_TEXTO};font-size:13px;line-height:20px;color:${COR.suave};">${esc(r)}</td>
-              <td valign="top" style="padding:8px 0;font-family:${FONTE_TEXTO};font-size:14px;line-height:20px;color:${COR.grafite};font-weight:600;white-space:pre-line;">${esc(v)}</td>
+              <td valign="top" style="padding:8px 0;font-family:${FONTE_TEXTO};font-size:14px;line-height:20px;color:${COR.grafite};font-weight:600;white-space:pre-line;overflow-wrap:anywhere;">${esc(v)}</td>
             </tr></table>`,
             )
             .join('')}
@@ -160,14 +160,14 @@ export function montarHtml(c: Conteudo, cfg: ConfigEmail): string {
   return `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light">
 <title>${esc(c.titulo)}</title></head>
-<body style="margin:0;padding:0;background:${COR.fundo};">
+<body style="margin:0;padding:0;background-color:#F4F5FC">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;">${esc(c.previa)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${COR.fundo};"><tr><td align="center" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="#F4F5FC" background="${esc(cfg.appUrl)}/email/email-fundo.png" style="background-color:#F4F5FC;background-image:url('${esc(cfg.appUrl)}/email/email-fundo.png');background-size:cover;background-position:center top;background-repeat:no-repeat"><tr><td align="center" style="padding:32px 16px;">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;">
     <tr><td style="padding:0 4px 18px;">
       <a href="${esc(cfg.site)}" target="_blank"><img src="${esc(cfg.appUrl)}/email/logo-agrega.png" width="132" height="34" alt="agrega" style="display:block;border:0;width:132px;height:auto;font-family:${FONTE_TITULO};font-size:24px;font-weight:800;color:${COR.grafite};"></a>
     </td></tr>
-    <tr><td style="background:#ffffff;border-radius:14px;border-top:4px solid ${COR.azul};padding:34px 36px 12px;">
+    <tr><td style="background:#ffffff;border-radius:14px;border:1px solid #E4E7F0;border-top:4px solid ${COR.azul};padding:34px 36px 12px;">
       <h1 style="margin:0 0 18px;font-family:${FONTE_TITULO};font-size:22px;line-height:30px;font-weight:700;color:${COR.grafite};">${esc(c.titulo)}</h1>
       ${c.paragrafos.map(p).join('')}
       ${tabela}
@@ -199,11 +199,12 @@ function assinaturaHtml(a: Assinatura | undefined, cfg: ConfigEmail): string {
             <div style="font-family:${FONTE_TEXTO};font-size:13px;line-height:19px;color:${COR.suave};">Software de gestão para a construção civil</div>
             ${contatos(cfg.contato)}
           </td>`;
-  return `<td valign="middle" style="padding-right:16px;"><img src="${esc(cfg.appUrl)}/email/${esc(a.foto)}" width="72" height="72" alt="${esc(a.nome)}" style="display:block;border:0;border-radius:50%;"></td>
-          <td valign="middle" style="border-left:2px solid ${COR.azul};padding-left:16px;">
+  return `<td valign="middle" style="padding-right:12px;"><img src="${esc(cfg.appUrl)}/email/${esc(a.foto)}" width="60" height="60" alt="${esc(a.nome)}" style="display:block;border:0;border-radius:50%;"></td>
+          <td valign="middle" style="border-left:2px solid ${COR.azul};padding-left:12px;">
             <div style="font-family:${FONTE_TITULO};font-size:16px;line-height:22px;font-weight:700;color:${COR.grafite};">${esc(a.nome)}</div>
             <div style="font-family:${FONTE_TEXTO};font-size:13px;line-height:19px;color:${COR.suave};">${esc(a.cargo)}</div>
-            ${contatos(a.email)}
+            <div style="font-family:${FONTE_TEXTO};font-size:13px;line-height:19px;overflow-wrap:anywhere;">${link('mailto:' + a.email, a.email)}</div>
+            <div style="font-family:${FONTE_TEXTO};font-size:13px;line-height:19px;">${link(cfg.site, siteCurto)}</div>
             <img src="${esc(cfg.appUrl)}/email/logo-agrega.png" width="78" height="20" alt="agrega" style="display:block;border:0;width:78px;height:auto;margin-top:8px;">
           </td>`;
 }
