@@ -6,6 +6,7 @@ import { AvisoVersao } from './componentes/AvisoVersao';
 import './estilos.css';
 import type { Perfil } from './api';
 import { ProvedorSessao, useSessao } from './sessao';
+import { Bloqueio } from './paginas/Bloqueio';
 import { podeAcessar } from './acesso';
 import { Layout } from './componentes/Layout';
 import { Entrar } from './paginas/Entrar';
@@ -94,10 +95,11 @@ registerSW({
 const COMERCIAL: Perfil[] = ['dono', 'gestor', 'vendedor'];
 
 function Protegido({ children, perfis }: { children: ReactNode; perfis?: Perfil[] }) {
-  const { carregando, usuario } = useSessao();
+  const { carregando, usuario, aparelho } = useSessao();
   const local = useLocation();
   if (carregando) return <div className="carregando">Carregando…</div>;
   if (!usuario) return <Navigate to="/entrar" replace state={{ de: local.pathname }} />;
+  if (aparelho.bloqueado) return <Bloqueio />;
   // Primeiro acesso: antes de qualquer outra tela, a pessoa troca a senha inicial.
   if (usuario.senhaProvisoria && local.pathname !== '/conta') return <Navigate to="/conta" replace />;
   if (!podeAcessar(usuario, perfis, local.pathname)) return <Navigate to="/" replace />;

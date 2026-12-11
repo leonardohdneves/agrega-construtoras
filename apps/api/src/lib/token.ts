@@ -26,6 +26,8 @@ export type DadosSessao = {
   ver?: number;
   /** Quando a sessão começou (login), em segundos. Não muda nas renovações. Ausente em tokens antigos: vale o iat. */
   ini?: number;
+  /** Último desbloqueio pelo aparelho (biometria), em segundos. Ausente quando o aparelho ainda não desbloqueou. */
+  des?: number;
   iat: number;
   exp: number;
 };

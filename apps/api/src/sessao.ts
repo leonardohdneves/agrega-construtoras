@@ -50,12 +50,12 @@ export function instalarSessao(app: FastifyInstance): void {
 }
 
 /** Quem é o dono do token, em que versão de sessão ele está (usuarios.sessao_versao) e quando a sessão começou. */
-export type DonoDoToken = Pick<UsuarioSessao, 'id' | 'empresaId' | 'perfil'> & { sessaoVersao?: number; inicio?: number };
+export type DonoDoToken = Pick<UsuarioSessao, 'id' | 'empresaId' | 'perfil'> & { sessaoVersao?: number; inicio?: number; desbloqueioEm?: number };
 
 /** Token de sessão (12 horas): vai no cookie do navegador ou, para o servidor MCP, no corpo da resposta do OAuth. */
 export function criarTokenSessao(u: DonoDoToken): string {
   const agora = Math.floor(Date.now() / 1000);
-  return criarToken({ sub: u.id, emp: u.empresaId, per: u.perfil, ver: u.sessaoVersao ?? 0, ini: u.inicio ?? agora }, config.jwtSecret, VALIDADE, agora);
+  return criarToken({ sub: u.id, emp: u.empresaId, per: u.perfil, ver: u.sessaoVersao ?? 0, ini: u.inicio ?? agora, des: u.desbloqueioEm }, config.jwtSecret, VALIDADE, agora);
 }
 
 export function gravarSessao(reply: FastifyReply, u: DonoDoToken): void {
@@ -88,6 +88,33 @@ export function caminhoDaRota(req: FastifyRequest): string {
 
 /** Guarda de rota: exige usuário ativo e, se informados, um dos perfis. */
 export function exigir(banco: Banco, ...perfis: Perfil[]) {
+  return guardaDeSessao(banco, perfis, true);
+}
+
+/**
+ * Só a identidade da sessão (usuário ativo, senha não provisória): sem perfil e sem a trava do aparelho.
+ * Usada pelo próprio cadastro/desbloqueio do aparelho e por GET /auth/eu, que informa se o aparelho está bloqueado.
+ */
+export function exigirSessaoBasica(banco: Banco) {
+  return guardaDeSessao(banco, [], false);
+}
+
+/** Cookie com o id da credencial do aparelho que tem desbloqueio ativo (não é segredo: a prova é a assinatura). */
+export const COOKIE_APARELHO = 'agrega_aparelho';
+/** Depois do desbloqueio pela biometria, o aparelho fica liberado por este tempo; depois pede de novo. */
+const JANELA_DESBLOQUEIO = 60 * 30;
+
+/** O aparelho desta requisição tem cadastro e ainda não foi desbloqueado (ou o desbloqueio expirou)? */
+export async function aparelhoBloqueado(banco: Banco, req: FastifyRequest): Promise<boolean> {
+  const credencial = req.sessaoPorCookie ? req.cookies?.[COOKIE_APARELHO] : undefined;
+  if (!credencial || !req.sessao) return false;
+  const r = await banco.query('SELECT 1 FROM usuario_aparelhos WHERE usuario_id = $1 AND credencial_id = $2', [req.sessao.sub, credencial]);
+  if (!r.rows.length) return false;
+  const agora = Math.floor(Date.now() / 1000);
+  return !(req.sessao.des !== undefined && agora - req.sessao.des <= JANELA_DESBLOQUEIO);
+}
+
+function guardaDeSessao(banco: Banco, perfis: Perfil[], completa: boolean) {
   return async function (req: FastifyRequest, reply: FastifyReply): Promise<void> {
     if (!req.sessao) throw naoAutenticado();
     const r = await banco.query(
@@ -107,10 +134,13 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
     const contratados = u.empresa_id ? contratoComBase(u.modulos_contratados) : undefined;
     const senhaProvisoria = !!u.senha_provisoria;
     req.usuario = { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, empresaId: u.empresa_id, administrador, modulos: modulosEfetivos(u.perfil, lista, contratados), senhaProvisoria };
-    if (senhaProvisoria && !ROTAS_COM_SENHA_PROVISORIA.has(`${req.method} ${caminhoDaRota(req)}`)) {
+    if (senhaProvisoria && (!completa || !ROTAS_COM_SENHA_PROVISORIA.has(`${req.method} ${caminhoDaRota(req)}`))) {
       throw new ErroHttp(403, 'Troque a senha inicial para continuar.', { senhaProvisoria: true });
     }
-    if (!acessoPermitido({ perfil: u.perfil, modulos: lista, perfisRota: perfis, url: caminhoDaRota(req), metodo: req.method, contratados })) throw semPermissao();
+    if (completa) {
+      if (!acessoPermitido({ perfil: u.perfil, modulos: lista, perfisRota: perfis, url: caminhoDaRota(req), metodo: req.method, contratados })) throw semPermissao();
+      if (await aparelhoBloqueado(banco, req)) throw new ErroHttp(423, 'Desbloqueie o aparelho para continuar.', { aparelhoBloqueado: true });
+    }
     renovarSessao(req, reply);
   };
 }
@@ -126,7 +156,7 @@ function renovarSessao(req: FastifyRequest, reply: FastifyReply): void {
   const agora = Math.floor(Date.now() / 1000);
   const inicio = s.ini ?? s.iat;
   if (s.exp - agora > RENOVAR_FALTANDO || agora - inicio > SESSAO_MAXIMA) return;
-  gravarSessao(reply, { id: s.sub, empresaId: s.emp, perfil: s.per, sessaoVersao: s.ver ?? 0, inicio });
+  gravarSessao(reply, { id: s.sub, empresaId: s.emp, perfil: s.per, sessaoVersao: s.ver ?? 0, inicio, desbloqueioEm: s.des });
 }
 
 /** Id da empresa do usuário logado; o administrador do sistema não tem empresa própria. */

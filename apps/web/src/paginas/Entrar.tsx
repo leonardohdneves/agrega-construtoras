@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useSessao } from '../sessao';
 import { Logo } from '../componentes/Logo';
+import { suportado } from '../lib/webauthn';
 
 export function Entrar() {
   const { usuario, entrar } = useSessao();
@@ -19,8 +20,12 @@ export function Entrar() {
     setErro('');
     setEnviando(true);
     try {
-      await entrar(email, senha);
+      const aparelho = await entrar(email, senha);
       const destino = (local.state as { de?: string } | null)?.de ?? '/';
+      if (aparelho && !aparelho.cadastrado && suportado()) {
+        navegar('/conta', { replace: true, state: { ativarBiometria: true, destino } });
+        return;
+      }
       navegar(destino, { replace: true });
     } catch (err) {
       setErro((err as Error).message);

@@ -36,6 +36,7 @@ export async function api<T = any>(caminho: string, opcoes: { metodo?: string; c
   }
   conferirVersao(resp);
   const dados = await resp.json().catch(() => ({}));
+  if (resp.status === 423 && dados?.aparelhoBloqueado) window.dispatchEvent(new Event('agrega:aparelho-bloqueado'));
   if (!resp.ok) throw new ErroApi(resp.status, dados?.erro ?? 'Não foi possível concluir. Tente de novo.', dados ?? {});
   return dados as T;
 }

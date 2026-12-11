@@ -6,7 +6,7 @@
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"></noscript>
 <style>
-@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega construtoras · Manual de operação · versão 1.12"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
+@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega construtoras · Manual de operação · versão 1.13"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
 :root { --ink:#1f2328; --muted:#4a4f57; --cinza:#6b7078; --line:#dedbd5; --accent:#1f5fad; --accent-escuro:#174a8a; --soft:#e7eff9; --warn:#78350f; --warnbg:#fdf0d5; --capa:#1f2328; }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; }
@@ -64,7 +64,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <p class="sub">Engenharia, suprimentos, estoque e patrimônio, medições, financeiro e gerencial para construtoras e incorporadoras.</p>
   </div>
   <div class="rod">
-    <p>Versão 1.12 · novembro de 2026</p>
+    <p>Versão 1.13 · dezembro de 2026</p>
     <p>Para dono, gestor, engenharia, orçamento, compras, almoxarife, financeiro, administrativo e vendas.</p>
   </div>
 </section>
@@ -576,6 +576,15 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <p>Cadastre cada pessoa com um perfil, ajuste os módulos e defina quem é administrador. Para o almoxarife e o engenheiro de obra, as obras são definidas no cadastro da obra (capítulo 3).</p>
   <h2>Minha conta e mural de avisos</h2>
   <p>Em Minha conta, cada pessoa troca a própria senha. O Mural de avisos serve para recados à equipe.</p>
+  <h2>Desbloqueio no aparelho (biometria ou PIN)</h2>
+  <p>Em <b>Minha conta</b>, a pessoa pode ativar o desbloqueio pelo próprio aparelho: Face ID, Touch ID ou PIN do celular ou do computador. A chave fica no aparelho; o servidor guarda só a chave pública.</p>
+  <ul>
+    <li><span>Depois do login, se o aparelho suportar, o sistema convida a ativar. O convite é recomendado, mas a pessoa pode escolher <b>Agora não</b>.</span></li>
+    <li><span>Com o desbloqueio ativo, ao reabrir o Agrega depois de <b>30 minutos sem uso</b>, a tela pede a biometria antes de mostrar qualquer dado.</span></li>
+    <li><span>Se a biometria falhar ou o aparelho não tiver, a <b>senha continua funcionando</b> pela opção <b>Entrar com senha</b>.</span></li>
+    <li><span>Desativar fica em Minha conta, em <b>Desativar neste aparelho</b>. Só afeta este aparelho.</span></li>
+  </ul>
+  <p>Para o desbloqueio funcionar, o site precisa estar em HTTPS e a variável <b>PUBLIC_BASE_URL</b> precisa estar configurada no servidor com o endereço público do Agrega. Sem ela, o aparelho não consegue ser cadastrado e a tela mostra que o recurso não está configurado.</p>
   <h2>Backup da empresa (dono)</h2>
   <p>Na seção Backup da empresa, em Configurações › Empresa, o dono guarda uma cópia de todos os dados da construtora, com a data do momento. Clique em Fazer backup agora. Os backups ficam listados e podem ser baixados por 30 dias. Para restaurar um backup, é preciso apoio técnico.</p>
   <h2>Exportação de dados</h2>
