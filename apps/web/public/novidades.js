@@ -19,8 +19,8 @@
   const set = (k, v, s = localStorage) => { try { s.setItem(k, v); } catch { /* modo privado */ } };
   const chave = () => `agrega.novidades.${cfg.app}.${cfg.usuario || cfg.nome || ''}`;
   const simbolo = (c, fg = '#fff') => `<svg viewBox="0 0 34 30" aria-hidden="true"><circle cx="9" cy="19" r="8" fill="${c}"/><circle cx="19" cy="8" r="6" fill="${fg}"/><circle cx="20" cy="22" r="7" fill="${fg}"/><circle cx="29" cy="13" r="3.5" fill="${c}"/></svg>`;
-  const ROT = { novidade: 'Novidade', aviso: 'Aviso', publicidade: 'Publicidade', produto: 'Produto Agrega' };
-  const EMO = { novidade: '✨', aviso: '📌', publicidade: '📣' };
+  const ROT = { novidade: 'Novidade', aviso: 'Aviso', publicidade: 'Publicidade', produto: 'Produto Agrega', blog: 'Do blog' };
+  const EMO = { novidade: '✨', aviso: '📌', publicidade: '📣', blog: '📰' };
   const fdia = s => (s ? s.split('-').reverse().join('/') : '');
 
   function css() {
@@ -99,7 +99,7 @@
     return `<section class="agn-sl" data-i="${i}" aria-roledescription="slide" aria-label="${esc(x.titulo)}">
 <div class="agn-im"${img}>${x.img ? '' : EMO[x.tipo] || '✨'}</div>
 <div class="agn-tx"><span class="agn-pl ${esc(x.tipo)}">${ROT[x.tipo] || 'Novidade'}</span><h2>${esc(x.titulo)}</h2>${x.texto ? `<p>${esc(x.texto)}</p>` : ''}
-${x.botaoLink ? `<a class="agn-bt" href="${esc(x.botaoLink)}" target="_blank" rel="noopener">${esc(x.botaoTexto || 'Saiba mais')} ↗</a>` : ''}<div class="agn-dt">Publicado em ${esc(fdia(x.inicio))}</div></div></section>`;
+${x.botaoLink ? `<a class="agn-bt" href="${esc(x.botaoLink)}" target="_blank" rel="noopener">${esc(x.botaoTexto || 'Saiba mais')} ↗</a>` : ''}${x.tipo === 'blog' ? '' : `<div class="agn-dt">Publicado em ${esc(fdia(x.inicio))}</div>`}</div></section>`;
   }
 
   function montar() {
