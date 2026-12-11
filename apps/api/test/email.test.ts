@@ -67,7 +67,11 @@ test('modelos: aviso de interessado, aceite e boas-vindas em HTML e texto', () =
   assert.equal(b.para, 'joao@alfa.com');
   assert.equal(b.assunto, 'Bem-vindo ao Agrega, João');
   assert.match(b.texto, /Acessar o Agrega: https:\/\/app\.agregaerp\.com\.br/);
-  assert.match(b.texto, /Equipe Agrega/);
+  assert.match(b.texto, /Leonardo Neves\nCEO · Agrega/);
+  assert.equal(b.nomeRemetente, 'Leonardo Neves · Agrega');
+  assert.equal(b.responderPara, 'leonardoneves@agregaerp.com.br');
+  assert.match(b.html!, /src="https:\/\/app\.agregaerp\.com\.br\/email\/assinatura-leonardo\.png"/);
+  assert.match(a.texto, /Equipe Agrega/);
   assert.match(b.html!, /href="https:\/\/app\.agregaerp\.com\.br"/);
   assert.match(b.html!, /src="https:\/\/app\.agregaerp\.com\.br\/email\/logo-agrega\.png"/);
 });
