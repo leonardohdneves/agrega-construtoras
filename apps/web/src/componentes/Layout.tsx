@@ -6,6 +6,7 @@ import { useSessao } from '../sessao';
 import { Logo } from './Logo';
 import { lerEscolha } from './EscolhaTipo';
 import { modoAtual, PERFIS_CAMPO, salvarModo } from '../modo';
+import { abrirNovidades, iniciarNovidades } from '../novidades';
 
 const ORDEM_CONSTRUTORA = ['engenharia', 'suprimentos', 'financeiro', 'comercial', 'incorporacao', 'laudos', 'gerencial', 'administrativo', 'configuracoes'];
 import {
@@ -301,6 +302,16 @@ export function Layout() {
 
   useEffect(() => setGaveta(false), [local.pathname]);
 
+  const nomeEmpresa = empresa?.nomeFantasia || empresa?.razaoSocial || '';
+  const novidadesOpcoes = usuario
+    ? { org: nomeEmpresa, admin: ['dono', 'gestor', 'admin_sistema'].includes(usuario.perfil) || !!usuario.administrador, nome: usuario.nome, usuario: usuario.id }
+    : null;
+  // Depois do login (e da troca da senha provisória), mostra as novidades da Agrega uma vez por acesso.
+  useEffect(() => {
+    if (novidadesOpcoes && !usuario?.senhaProvisoria) iniciarNovidades(novidadesOpcoes);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [usuario?.id, usuario?.senhaProvisoria, nomeEmpresa]);
+
   if (!usuario) return null;
   const perfil = usuario.perfil;
   const gestao = perfil === 'dono' || perfil === 'gestor';
@@ -329,6 +340,9 @@ export function Layout() {
           {modoAtual() === 'campo' ? 'Usar ERP completo' : 'Modo campo'}
         </button>
       )}
+      <button type="button" onClick={() => novidadesOpcoes && abrirNovidades(novidadesOpcoes)}>
+        Novidades
+      </button>
       <button type="button" onClick={aoSair}>
         Sair
       </button>

@@ -5,15 +5,18 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 
 /**
  * Política de conteúdo das telas. O build do Vite não tem script embutido (só módulos com src), e as únicas origens
- * de fora são as fontes do Google. Estilo embutido continua liberado: o React usa o atributo style.
+ * de fora são as fontes do Google e o Hub (notícias da tela de novidades). Estilo embutido continua liberado: o React usa o atributo style.
  */
+/** Hub da Agrega: guarda as notícias da tela de novidades após o login (dados e imagens vêm de lá). */
+const HUB = (process.env.HUB_URL ?? 'https://hub.agregaerp.com.br').replace(/\/$/, '');
+
 export const CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob:",
-  "connect-src 'self'",
+  `img-src 'self' data: blob: ${HUB}`,
+  `connect-src 'self' ${HUB}`,
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",
