@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { config } from './config.ts';
 import type { Banco } from './db.ts';
 import { naoAutenticado, semPermissao, ErroHttp } from './lib/erros.ts';
+import { acessoDaEmpresa } from './lib/conta.ts';
 import { lerToken, criarToken, type DadosSessao, type Perfil } from './lib/token.ts';
 import { acessoPermitido, contratoComBase, listaDoUsuario, modulosEfetivos, type Modulo } from './lib/modulos.ts';
 
@@ -130,6 +131,13 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
     if (terceirizado && !/^\/api\/(terceiro|auth)\//.test(caminhoDaRota(req))) throw semPermissao();
     if (somenteLeitura && !consultaPermitidaAoLeitor(req.method, caminhoDaRota(req))) {
       throw new ErroHttp(403, 'Seu acesso é somente leitura: você pode consultar as telas, mas não alterar nada. Fale com o gestor da empresa.', { somenteLeitura: true });
+    }
+    // Cobrança (Agrega Conta): assinatura em somente leitura (atraso de 10 dias ou mais) recusa tudo que altera dados. O administrador do sistema nunca é barrado.
+    if (u.empresa_id && u.perfil !== 'admin_sistema' && !consultaPermitidaAoLeitor(req.method, caminhoDaRota(req))) {
+      const acesso = await acessoDaEmpresa(u.empresa_id);
+      if (!acesso.regras.podeEditar) {
+        throw new ErroHttp(402, 'A assinatura da sua empresa está em modo somente leitura por atraso no pagamento. Regularize para voltar a editar.', { somenteLeitura: true, cobranca: true });
+      }
     }
     const pedido = { perfil: u.perfil, perfilSecundario: u.perfil_secundario, modulos: lista, perfisRota: perfis, url: caminhoDaRota(req), metodo: req.method };
     if (!acessoPermitido({ ...pedido, contratados })) {

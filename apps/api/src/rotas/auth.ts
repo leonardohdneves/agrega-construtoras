@@ -1,3 +1,4 @@
+import { acessoDaEmpresa } from '../lib/conta.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Banco } from '../db.ts';
@@ -51,7 +52,9 @@ export function rotasAuth(banco: Banco) {
         empresa = e ? empresaPublica(e) : null;
         contratados = e?.modulos_contratados;
       }
-      return { usuario: usuarioPublico(u, contratados), empresa };
+      // Avisos de cobrança do Agrega Conta (faixa, popup); sem Conta configurado ou sem vínculo, não há aviso.
+      const cobranca = u.empresa_id && u.perfil !== 'admin_sistema' ? await acessoDaEmpresa(u.empresa_id) : null;
+      return { usuario: usuarioPublico(u, contratados), empresa, cobranca: cobranca?.vinculado ? cobranca : null };
     });
 
     const corpoPutSenha = z.object({ senhaAtual: z.string().min(1, 'Informe a senha atual.'), novaSenha: esquemaSenha });
