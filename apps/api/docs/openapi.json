@@ -132,7 +132,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:18"
+        "x-fonte": "src/rotas/auth.ts:19"
       }
     },
     "/api/auth/sair": {
@@ -162,7 +162,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:40"
+        "x-fonte": "src/rotas/auth.ts:41"
       }
     },
     "/api/auth/eu": {
@@ -209,7 +209,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:45"
+        "x-fonte": "src/rotas/auth.ts:46"
       }
     },
     "/api/auth/senha": {
@@ -282,7 +282,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:58"
+        "x-fonte": "src/rotas/auth.ts:61"
       }
     },
     "/api/auth/oauth-destino": {
@@ -314,7 +314,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:80",
+        "x-fonte": "src/rotas/auth.ts:83",
         "parameters": [
           {
             "name": "redirect_uri",
@@ -384,7 +384,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:86"
+        "x-fonte": "src/rotas/auth.ts:89"
       }
     },
     "/api/auth/oauth-exchange": {
@@ -445,7 +445,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:124"
+        "x-fonte": "src/rotas/auth.ts:127"
       }
     },
     "/api/auth/oauth-refresh": {
@@ -501,7 +501,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:135"
+        "x-fonte": "src/rotas/auth.ts:138"
       }
     },
     "/api/auth/passkey/registro/opcoes": {
@@ -2799,6 +2799,74 @@
           ]
         },
         "x-fonte": "src/rotas/admin.ts:246"
+      }
+    },
+    "/api/conta/empresas": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Agrega Conta (cobrança)"
+        ],
+        "operationId": "get_conta_empresas",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/conta.ts:28"
+      }
+    },
+    "/api/conta/criar-empresa": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Agrega Conta (cobrança)"
+        ],
+        "operationId": "post_conta_criar_empresa",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/conta.ts:33"
       }
     },
     "/api/admin/backups": {
@@ -36208,6 +36276,9 @@
     },
     {
       "name": "Integrações"
+    },
+    {
+      "name": "Agrega Conta (cobrança)"
     },
     {
       "name": "Sistema"
