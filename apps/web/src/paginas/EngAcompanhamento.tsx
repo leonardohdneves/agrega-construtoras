@@ -100,6 +100,7 @@ function PainelAcompanhamento({ obraId, setErro }: { obraId: string; setErro: (m
 
   return (
     <>
+      <ChaveIncorporadoras obraId={obraId} setErro={setErro} />
       <form className="card form" onSubmit={salvar}>
         <div className="acoes" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
           <div>
@@ -202,5 +203,72 @@ function PainelAcompanhamento({ obraId, setErro }: { obraId: string; setErro: (m
         )}
       </div>
     </>
+  );
+}
+
+type EstadoChave = { ativa: boolean; prefixo?: string; criadaEm?: string; ultimoUsoEm?: string | null; chave?: string };
+
+/** Integração com o Agrega Incorporadoras: chave somente leitura para a incorporadora acompanhar o avanço desta obra. */
+function ChaveIncorporadoras({ obraId, setErro }: { obraId: string; setErro: (m: string) => void }) {
+  const [e, setE] = useState<EstadoChave | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+
+  useEffect(() => {
+    setE(null);
+    api<EstadoChave>(`/eng/obras/${obraId}/chave-acompanhamento`).then(setE).catch((x) => setErro((x as Error).message));
+  }, [obraId]);
+
+  async function gerar() {
+    if (e?.ativa && !confirm('Gerar uma nova chave desativa a atual. Quem usa a chave atual precisará colar a nova. Continuar?')) return;
+    setOcupado(true);
+    setCopiado(false);
+    try {
+      setE(await api<EstadoChave>(`/eng/obras/${obraId}/chave-acompanhamento`, { metodo: 'POST' }));
+    } catch (x) {
+      setErro((x as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+  async function revogar() {
+    if (!confirm('Revogar a chave? O Agrega Incorporadoras deixa de ler esta obra imediatamente.')) return;
+    setOcupado(true);
+    try {
+      setE(await api<EstadoChave>(`/eng/obras/${obraId}/chave-acompanhamento`, { metodo: 'DELETE' }));
+    } catch (x) {
+      setErro((x as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  if (!e) return null;
+  return (
+    <section className="card" aria-label="Integração com o Agrega Incorporadoras">
+      <h2 style={{ margin: 0 }}>Integração com o Agrega Incorporadoras</h2>
+      <p className="small muted" style={{ marginTop: 4 }}>
+        A chave de acompanhamento deixa a incorporadora ler o avanço físico, a Curva S e as datas desta obra. É somente leitura: não dá acesso a financeiro, fornecedores nem pessoas.
+      </p>
+      {e.chave && (
+        <div role="status" style={{ margin: '10px 0' }}>
+          <p className="small" style={{ margin: '0 0 4px' }}><b>Copie agora.</b> Por segurança, esta chave não aparece de novo.</p>
+          <code style={{ display: 'block', padding: 8, wordBreak: 'break-all', background: 'var(--fundo-suave, #f2f3f5)', borderRadius: 6 }}>{e.chave}</code>
+          <button type="button" className="btn" style={{ marginTop: 6 }} onClick={() => navigator.clipboard?.writeText(e.chave!).then(() => setCopiado(true)).catch(() => {})}>
+            {copiado ? 'Copiada' : 'Copiar chave'}
+          </button>
+        </div>
+      )}
+      {e.ativa && !e.chave && (
+        <p className="small" style={{ margin: '8px 0' }}>
+          Chave ativa <code>{e.prefixo}…</code> · criada em {dataBr((e.criadaEm ?? '').slice(0, 10))}
+          {e.ultimoUsoEm ? ` · último uso em ${dataBr(e.ultimoUsoEm.slice(0, 10))}` : ' · ainda não usada'}
+        </p>
+      )}
+      <div className="acoes">
+        <button type="button" className="btn btn-primario" disabled={ocupado} onClick={gerar}>{e.ativa ? 'Gerar nova chave' : 'Gerar chave de acompanhamento'}</button>
+        {e.ativa && <button type="button" className="btn" disabled={ocupado} onClick={revogar}>Revogar</button>}
+      </div>
+    </section>
   );
 }

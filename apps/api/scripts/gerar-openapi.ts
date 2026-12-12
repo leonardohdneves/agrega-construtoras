@@ -141,6 +141,7 @@ const ROTULO_FORA_DE_MODULO: [RegExp, string][] = [
   [/^\/api\/mural/, 'Mural de avisos'],
   [/^\/api\/terceiro/, 'Terceirizado'],
   [/^\/api\/(interesse|aceite|assinatura)/, 'Links públicos'],
+  [/^\/api\/integracoes/, 'Integrações'],
   [/^\/api\/saude/, 'Sistema'],
 ];
 const LEGADO = 'Legado da concreteira';
