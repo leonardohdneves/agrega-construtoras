@@ -1,0 +1,63 @@
+// Rotas chamadas só pelo Agrega Conta (chave x-app-key): listar empresas e criar a empresa do cliente com o responsável.
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { Banco } from '../db.ts';
+import { emTransacao } from '../db.ts';
+import { auditar } from '../auditoria.ts';
+import { ErroHttp } from '../lib/erros.ts';
+import { contratoComBase } from '../lib/modulos.ts';
+import { PACOTES } from '../lib/pacotes.ts';
+import { chaveDoContaConfere, hashDoContaParaErp } from '../lib/conta.ts';
+import { aplicarPlanoPadrao } from './financeiro.ts';
+
+const corpo = z.object({
+  nome: z.string().trim().min(2).max(160),
+  cnpj: z.string().transform((s) => s.replace(/\D/g, '')).refine((s) => s.length === 14, 'CNPJ inválido'),
+  adminEmail: z.string().trim().toLowerCase().email(),
+  adminNome: z.string().trim().max(120).optional().default(''),
+  senhaHash: z.string().optional(),
+  usuarios: z.number().int().min(1).max(10000).optional(),
+});
+
+export function rotasConta(banco: Banco) {
+  return async function (app: FastifyInstance) {
+    app.addHook('onRequest', async (req) => {
+      if (!chaveDoContaConfere(req.headers['x-app-key'])) throw new ErroHttp(401, 'Chave inválida.');
+    });
+
+    app.get('/empresas', async () => {
+      const r = await banco.query('SELECT id, razao_social AS nome FROM empresas WHERE excluido_em IS NULL ORDER BY razao_social');
+      return r.rows;
+    });
+
+    app.post('/criar-empresa', async (req, reply) => {
+      const d = corpo.parse(req.body);
+      const hash = d.senhaHash ? hashDoContaParaErp(d.senhaHash) : null;
+      if (!hash) throw new ErroHttp(400, 'Envie a senha do cadastro em formato válido (senhaHash).');
+      const ja = (await banco.query('SELECT id FROM empresas WHERE cnpj = $1', [d.cnpj])).rows[0];
+      if (ja) throw new ErroHttp(409, 'Já existe uma empresa com este CNPJ no ERP.');
+      const emUso = (await banco.query('SELECT 1 FROM usuarios WHERE lower(email) = $1 AND excluido_em IS NULL', [d.adminEmail])).rows[0];
+      if (emUso) throw new ErroHttp(409, 'Este e-mail já tem usuário no ERP.');
+      const id = await emTransacao(banco, async (c) => {
+        const e = (
+          await c.query(
+            `INSERT INTO empresas (razao_social, cnpj, regime_tributario, aliquotas_dre, email, contrato_pacote, modulos_contratados, limite_obras, limite_usuarios)
+             VALUES ($1, $2, 'simples', '{}'::jsonb, $3, 'obra', $4, $5, $6) RETURNING id`,
+            [d.nome, d.cnpj, d.adminEmail, contratoComBase(PACOTES.obra.modulos), PACOTES.obra.limiteObras, d.usuarios ?? PACOTES.obra.limiteUsuarios],
+          )
+        ).rows[0];
+        const dono = (
+          await c.query(
+            `INSERT INTO usuarios (empresa_id, nome, email, senha_hash, perfil, senha_provisoria) VALUES ($1, $2, $3, $4, 'dono', false) RETURNING id`,
+            [e.id, d.adminNome || d.nome, d.adminEmail, hash],
+          )
+        ).rows[0];
+        await aplicarPlanoPadrao(c, e.id);
+        await auditar(c, { empresaId: e.id, usuarioId: dono.id, acao: 'criar', entidade: 'empresas', entidadeId: e.id, depois: { origem: 'agrega-conta', razaoSocial: d.nome } });
+        return e.id as string;
+      });
+      reply.code(201);
+      return { id, nome: d.nome, acessoDireto: true };
+    });
+  };
+}

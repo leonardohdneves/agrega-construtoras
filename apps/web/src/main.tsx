@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { registerSW } from 'virtual:pwa-register';
 import { AvisoVersao } from './componentes/AvisoVersao';
+import { AvisoCobranca } from './componentes/AvisoCobranca';
 import './estilos.css';
 import type { Perfil } from './api';
 import { ProvedorSessao, useSessao } from './sessao';
@@ -265,6 +266,7 @@ createRoot(document.getElementById('raiz')!).render(
       </BrowserRouter>
       </PortaEntrada>
       <AvisoVersao />
+      <AvisoCobranca />
     </ProvedorSessao>
   </StrictMode>,
 );

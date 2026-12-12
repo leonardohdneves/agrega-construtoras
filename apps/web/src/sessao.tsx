@@ -2,10 +2,19 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, type Empresa, type Usuario } from './api';
 import { entrarComChaveDeAcesso } from './componentes/chaveAcesso';
 
+export type Cobranca = {
+  situacao: string;
+  diasAtraso?: number;
+  diasParaBloqueio?: number | null;
+  regras: { podeEditar: boolean; faixa: 'amarela' | 'vermelha' | null; popupNoLogin: boolean; diasRestantesTeste?: number | null };
+  fatura?: { valorCentavos: number; vencimento: string; link: string } | null;
+};
+
 type Sessao = {
   carregando: boolean;
   usuario: Usuario | null;
   empresa: Empresa | null;
+  cobranca: Cobranca | null;
   entrar: (email: string, senha: string) => Promise<void>;
   entrarComChave: () => Promise<void>;
   sair: () => Promise<void>;
@@ -18,15 +27,18 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [carregando, setCarregando] = useState(true);
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [empresa, setEmpresa] = useState<Empresa | null>(null);
+  const [cobranca, setCobranca] = useState<Cobranca | null>(null);
 
   const recarregar = useCallback(async () => {
     try {
-      const r = await api<{ usuario: Usuario; empresa: Empresa | null }>('/auth/eu');
+      const r = await api<{ usuario: Usuario; empresa: Empresa | null; cobranca?: Cobranca | null }>('/auth/eu');
       setUsuario(r.usuario);
       setEmpresa(r.empresa);
+      setCobranca(r.cobranca ?? null);
     } catch {
       setUsuario(null);
       setEmpresa(null);
+      setCobranca(null);
     } finally {
       setCarregando(false);
     }
@@ -55,7 +67,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     setEmpresa(null);
   }, []);
 
-  return <Contexto.Provider value={{ carregando, usuario, empresa, entrar, entrarComChave, sair, recarregar }}>{children}</Contexto.Provider>;
+  return <Contexto.Provider value={{ carregando, usuario, empresa, cobranca, entrar, entrarComChave, sair, recarregar }}>{children}</Contexto.Provider>;
 }
 
 export function useSessao(): Sessao {
