@@ -15,7 +15,7 @@ export const CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' data: https://fonts.gstatic.com",
-  `img-src 'self' data: blob: ${HUB}`,
+  `img-src 'self' data: blob: ${HUB} https://images.unsplash.com https://agregaerp.com.br`,
   `connect-src 'self' ${HUB}`,
   "worker-src 'self'",
   "manifest-src 'self'",

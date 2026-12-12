@@ -19,8 +19,8 @@
   const set = (k, v, s = localStorage) => { try { s.setItem(k, v); } catch { /* modo privado */ } };
   const chave = () => `agrega.novidades.${cfg.app}.${cfg.usuario || cfg.nome || ''}`;
   const simbolo = (c, fg = '#fff') => `<svg viewBox="0 0 34 30" aria-hidden="true"><circle cx="9" cy="19" r="8" fill="${c}"/><circle cx="19" cy="8" r="6" fill="${fg}"/><circle cx="20" cy="22" r="7" fill="${fg}"/><circle cx="29" cy="13" r="3.5" fill="${c}"/></svg>`;
-  const ROT = { novidade: 'Novidade', aviso: 'Aviso', publicidade: 'Publicidade', produto: 'Produto Agrega' };
-  const EMO = { novidade: '✨', aviso: '📌', publicidade: '📣' };
+  const ROT = { novidade: 'Novidade', aviso: 'Aviso', publicidade: 'Publicidade', produto: 'Produto Agrega', blog: 'Do blog' };
+  const EMO = { novidade: '✨', aviso: '📌', publicidade: '📣', blog: '📰' };
   const fdia = s => (s ? s.split('-').reverse().join('/') : '');
 
   function css() {
@@ -72,6 +72,7 @@
 .agn-sec h3{font-family:Montserrat,Inter,sans-serif;font-weight:700;font-size:19px;margin:0}.agn-sec a{color:var(--agn-c);font-weight:600;font-size:14px;text-decoration:none}
 .agn-gr{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .agn-cd{display:flex;flex-direction:column;background:#fff;border:1px solid #E5E7EB;border-radius:16px;padding:20px 22px;text-decoration:none;transition:transform .15s,box-shadow .15s}
+.agn-ci{display:block;margin:-20px -22px 14px;height:150px;border-radius:16px 16px 0 0;background:#E5E7EB center/cover}
 .agn-cd:hover{transform:translateY(-2px);box-shadow:0 10px 30px rgba(0,0,0,.07)}
 .agn-cd h4{font-size:17px;line-height:1.35;margin:0 0 6px}.agn-cd p{font-size:14px;color:#6B7280;margin:0 0 12px;line-height:1.5}
 .agn-cd span:last-child{margin-top:auto;font-weight:600;font-size:14px;color:var(--agn-c)}
@@ -99,7 +100,7 @@
     return `<section class="agn-sl" data-i="${i}" aria-roledescription="slide" aria-label="${esc(x.titulo)}">
 <div class="agn-im"${img}>${x.img ? '' : EMO[x.tipo] || '✨'}</div>
 <div class="agn-tx"><span class="agn-pl ${esc(x.tipo)}">${ROT[x.tipo] || 'Novidade'}</span><h2>${esc(x.titulo)}</h2>${x.texto ? `<p>${esc(x.texto)}</p>` : ''}
-${x.botaoLink ? `<a class="agn-bt" href="${esc(x.botaoLink)}" target="_blank" rel="noopener">${esc(x.botaoTexto || 'Saiba mais')} ↗</a>` : ''}<div class="agn-dt">Publicado em ${esc(fdia(x.inicio))}</div></div></section>`;
+${x.botaoLink ? `<a class="agn-bt" href="${esc(x.botaoLink)}" target="_blank" rel="noopener">${esc(x.botaoTexto || 'Saiba mais')} ↗</a>` : ''}${x.tipo === 'blog' ? (x.credito ? `<div class="agn-dt">Foto: ${esc(x.credito)}</div>` : '') : `<div class="agn-dt">Publicado em ${esc(fdia(x.inicio))}</div>`}</div></section>`;
   }
 
   function montar() {
@@ -116,7 +117,7 @@ ${dados.urgentes.map(u => `<div class="agn-urg" role="alert"><span aria-hidden="
 ${r.length ? `<div class="agn-car" aria-roledescription="carrossel" aria-label="Destaques">${r.map(slide).join('')}</div>
 <div class="agn-nav"><button class="agn-ar" data-p aria-label="Anterior">‹</button><div class="agn-ds">${r.map((x, i) => `<button class="agn-d" data-d="${i}" aria-label="${esc(x.tipo === 'produto' ? x.nome : x.titulo)}"><i></i>${esc(x.tipo === 'produto' ? x.nome.replace(/^Agrega\s+/i, '') : ROT[x.tipo] || 'Notícia')}</button>`).join('')}</div><button class="agn-ar" data-n aria-label="Próximo">›</button></div>` : ''}
 ${dados.blog.length ? `<div class="agn-sec"><h3>Do blog da Agrega</h3><a href="${esc(dados.site)}/blog" target="_blank" rel="noopener">Ver todos os artigos ↗</a></div>
-<div class="agn-gr">${dados.blog.map(p => `<a class="agn-cd" href="${esc(p.url)}" target="_blank" rel="noopener"><span class="agn-pl">${esc(p.categoria || 'Blog Agrega')}</span><h4>${esc(p.titulo)}</h4><p>${esc(p.resumo)}</p><span>Ler no site ↗</span></a>`).join('')}</div>` : ''}
+<div class="agn-gr">${dados.blog.map(p => `<a class="agn-cd" href="${esc(p.url)}" target="_blank" rel="noopener">${p.imagem ? `<span class="agn-ci" style="background-image:url('${esc(p.imagem)}')" role="img" aria-label="${esc(p.titulo)}"></span>` : ''}<span class="agn-pl">${esc(p.categoria || 'Blog Agrega')}</span><h4>${esc(p.titulo)}</h4><p>${esc(p.resumo)}</p><span>Ler no site ↗</span></a>`).join('')}</div>` : ''}
 <div class="agn-ft"><label class="agn-ck"><input type="checkbox" data-ck${get(chave()) === dados.assinatura ? ' checked' : ''}>Não mostrar esta tela de novo até a próxima novidade</label><button class="agn-go" data-x>${esc(a.voltar)} →</button></div></div>`;
     document.body.appendChild(el);
     document.documentElement.style.overflow = 'hidden';
