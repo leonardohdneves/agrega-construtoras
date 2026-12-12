@@ -14,11 +14,11 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 486 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 490 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
-159 rotas.
+162 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -181,6 +181,9 @@ Total: 486 rotas, 12 públicas, 4 do legado da concreteira.
 | `GET /api/eng/obras/{obraId}/visitas/{id}/fotos/{fotoId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `PUT /api/eng/obras/{obraId}/visitas/{id}/fotos/{fotoId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `legenda` |
 | `DELETE /api/eng/obras/{obraId}/visitas/{id}/fotos/{fotoId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
+| `GET /api/eng/obras/{id}/chave-acompanhamento` |  | Dono, Gestor |  |  |
+| `POST /api/eng/obras/{id}/chave-acompanhamento` | Gera uma chave nova (revoga a anterior). A chave completa só aparece nesta resposta. | Dono, Gestor |  |  |
+| `DELETE /api/eng/obras/{id}/chave-acompanhamento` |  | Dono, Gestor |  |  |
 
 ## Comercial
 
@@ -594,6 +597,14 @@ Total: 486 rotas, 12 públicas, 4 do legado da concreteira.
 | `POST /api/aceite/{codigo}` | Aceite: grava quem aceitou, quando e de qual IP, e abre o período de testes a partir de hoje. | Pública |  | `nome`*, `cargo`*, `documento`*, `concordo`* |
 | `GET /api/assinatura/{token}` |  | Pública |  |  |
 | `POST /api/assinatura/{token}` |  | Pública |  | `nome`*, `imagem`* |
+
+## Integrações
+
+1 rotas.
+
+| Rota | O que faz | Acesso | Consulta | Corpo |
+|---|---|---|---|---|
+| `GET /api/integracoes/incorporadoras/obra` |  | Ninguém |  |  |
 
 ## Sistema
 
