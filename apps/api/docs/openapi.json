@@ -2956,6 +2956,51 @@
         ]
       }
     },
+    "/api/conta/empresas/{ref}/contrato": {
+      "put": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "ref",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Agrega Conta (cobrança)"
+        ],
+        "operationId": "put_conta_empresas_ref_contrato",
+        "summary": "O Conta manda o que foi contratado: hoje, o número de usuários (limite do ERP). Módulos e obras seguem na tela do ERP.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/conta.ts:45"
+      }
+    },
     "/api/conta/criar-empresa": {
       "post": {
         "responses": {
@@ -2987,7 +3032,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:44"
+        "x-fonte": "src/rotas/conta.ts:57"
       }
     },
     "/api/admin/backups": {

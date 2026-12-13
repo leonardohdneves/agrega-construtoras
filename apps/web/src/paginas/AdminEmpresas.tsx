@@ -152,7 +152,7 @@ function FichaConstrutora({ id, aoFechar }: { id: string; aoFechar: () => void }
   );
 }
 
-function ContratoEmpresa({ edicao, aoMudar, aoSalvar, aoFechar, salvando }: { edicao: EdicaoContrato; aoMudar: (e: EdicaoContrato) => void; aoSalvar: (ev: FormEvent) => void; aoFechar: () => void; salvando: boolean }) {
+function ContratoEmpresa({ edicao, aoMudar, aoSalvar, aoFechar, salvando, usuariosNoConta }: { usuariosNoConta?: boolean; edicao: EdicaoContrato; aoMudar: (e: EdicaoContrato) => void; aoSalvar: (ev: FormEvent) => void; aoFechar: () => void; salvando: boolean }) {
   function escolherPacote(pacote: PacoteContrato) {
     if (pacote === 'personalizado') return aoMudar({ ...edicao, pacote });
     const p = PREDEFINIDO[pacote];
@@ -188,7 +188,7 @@ function ContratoEmpresa({ edicao, aoMudar, aoSalvar, aoFechar, salvando }: { ed
         </div>
         <div className="campo">
           <label htmlFor="ct-usuarios">Limite de usuários ativos</label>
-          <input id="ct-usuarios" inputMode="numeric" value={edicao.limiteUsuarios} placeholder="Sem limite" onChange={(e) => aoMudar({ ...edicao, limiteUsuarios: e.target.value })} />
+          <input id="ct-usuarios" inputMode="numeric" disabled={usuariosNoConta} title={usuariosNoConta ? 'Definido no Agrega Conta' : undefined} value={edicao.limiteUsuarios} placeholder="Sem limite" onChange={(e) => aoMudar({ ...edicao, limiteUsuarios: e.target.value })} />
         </div>
       </div>
       <div className="campos">

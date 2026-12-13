@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 494 rotas, 14 públicas, 4 do legado da concreteira.
+Total: 495 rotas, 14 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -610,11 +610,12 @@ Total: 494 rotas, 14 públicas, 4 do legado da concreteira.
 
 ## Agrega Conta (cobrança)
 
-2 rotas.
+3 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
 | `GET /api/conta/empresas` |  | Ninguém | `detalhe` |  |
+| `PUT /api/conta/empresas/{ref}/contrato` | O Conta manda o que foi contratado: hoje, o número de usuários (limite do ERP). Módulos e obras seguem na tela do ERP. | Ninguém |  |  |
 | `POST /api/conta/criar-empresa` |  | Ninguém |  |  |
 
 ## Sistema

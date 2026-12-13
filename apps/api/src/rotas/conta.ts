@@ -41,6 +41,19 @@ export function rotasConta(banco: Banco) {
       return r.rows;
     });
 
+    // O Conta manda o que foi contratado: hoje, o número de usuários (limite do ERP). Módulos e obras seguem na tela do ERP.
+    app.put<{ Params: { ref: string } }>('/empresas/:ref/contrato', async (req) => {
+      const d = z.object({ usuarios: z.number().int().min(1).max(10000) }).parse(req.body);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.ref)) throw new ErroHttp(404, 'Empresa não encontrada.');
+      return emTransacao(banco, async (c) => {
+        const antes = (await c.query('SELECT id, limite_usuarios FROM empresas WHERE id = $1 AND excluido_em IS NULL FOR UPDATE', [req.params.ref])).rows[0];
+        if (!antes) throw new ErroHttp(404, 'Empresa não encontrada.');
+        await c.query('UPDATE empresas SET limite_usuarios = $2, atualizado_em = now() WHERE id = $1', [antes.id, d.usuarios]);
+        await auditar(c, { empresaId: antes.id, usuarioId: null, acao: 'alterar', entidade: 'empresas', entidadeId: antes.id, antes: { limiteUsuarios: antes.limite_usuarios }, depois: { limiteUsuarios: d.usuarios, origem: 'agrega-conta' } });
+        return { ok: true, limiteUsuarios: d.usuarios };
+      });
+    });
+
     app.post('/criar-empresa', async (req, reply) => {
       const d = corpo.parse(req.body);
       const hash = d.senhaHash ? hashDoContaParaErp(d.senhaHash) : null;

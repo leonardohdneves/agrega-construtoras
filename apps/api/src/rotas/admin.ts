@@ -225,7 +225,7 @@ export function rotasAdmin(banco: Banco) {
             `UPDATE empresas SET contrato_pacote = $2, modulos_contratados = $3, limite_obras = $4, limite_usuarios = $5,
                     teste_inicio = $6, teste_fim = $7, recursos_contratados = $8, atualizado_em = now()
               WHERE id = $1 RETURNING *, ${SQL_EM_TESTE} AS em_teste`,
-            [antes.id, d.pacote, contratoComBase(modulos), d.limiteObras, d.limiteUsuarios, testeInicio, testeFim, recursos],
+            [antes.id, d.pacote, contratoComBase(modulos), d.limiteObras, process.env.CRIACAO_PELO_CONTA === '1' ? antes.limite_usuarios : d.limiteUsuarios, testeInicio, testeFim, recursos], // com o Conta mandando, o limite de usuários vem de lá
           )
         ).rows[0];
         await auditar(c, {
