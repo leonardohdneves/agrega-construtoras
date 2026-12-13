@@ -3076,7 +3076,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:61"
+        "x-fonte": "src/rotas/conta.ts:62"
       }
     },
     "/api/conta/criar-empresa": {
@@ -3110,7 +3110,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:68"
+        "x-fonte": "src/rotas/conta.ts:69"
       }
     },
     "/api/admin/backups": {
