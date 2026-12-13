@@ -6,7 +6,8 @@ export type Cobranca = {
   situacao: string;
   diasAtraso?: number;
   diasParaBloqueio?: number | null;
-  regras: { podeEditar: boolean; faixa: 'amarela' | 'vermelha' | null; popupNoLogin: boolean; diasRestantesTeste?: number | null };
+  linkPlanos?: string;
+  regras: { podeEditar: boolean; faixa: 'amarela' | 'vermelha' | null; popupNoLogin: boolean; motivo?: string; diasRestantesTeste?: number | null };
   fatura?: { valorCentavos: number; vencimento: string; link: string } | null;
 };
 

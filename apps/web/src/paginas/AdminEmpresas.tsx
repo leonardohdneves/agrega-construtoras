@@ -292,6 +292,7 @@ function AvisosSistema() {
 export function AdminEmpresas() {
   const [lista, setLista] = useState<Empresa[] | null>(null);
   const [nova, setNova] = useState<Nova | null>(null);
+  const [criacaoPeloConta, setCriacaoPeloConta] = useState(false);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -301,7 +302,9 @@ export function AdminEmpresas() {
 
   const carregar = useCallback(async () => {
     try {
-      setLista((await api<{ empresas: Empresa[] }>('/admin/empresas')).empresas);
+      const r = await api<{ empresas: Empresa[]; criacaoPeloConta?: boolean }>('/admin/empresas');
+      setLista(r.empresas);
+      setCriacaoPeloConta(!!r.criacaoPeloConta);
     } catch (e) {
       setErro((e as Error).message);
     }
@@ -362,7 +365,8 @@ export function AdminEmpresas() {
           <h1>Construtoras</h1>
           <span className="muted">Empresas clientes do Agrega.</span>
         </div>
-        {!nova && (
+        {!nova && criacaoPeloConta && <span className="muted">Novas empresas são cadastradas no Agrega Conta.</span>}
+        {!nova && !criacaoPeloConta && (
           <button className="btn btn-primario" type="button" onClick={() => setNova(VAZIA)}>
             Nova construtora
           </button>

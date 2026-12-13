@@ -614,7 +614,7 @@ Total: 494 rotas, 14 públicas, 4 do legado da concreteira.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
-| `GET /api/conta/empresas` |  | Ninguém |  |  |
+| `GET /api/conta/empresas` |  | Ninguém | `detalhe` |  |
 | `POST /api/conta/criar-empresa` |  | Ninguém |  |  |
 
 ## Sistema

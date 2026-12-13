@@ -70,7 +70,7 @@ export function rotasAdmin(banco: Banco) {
         `SELECT e.*, (SELECT count(*)::int FROM usuarios u WHERE u.empresa_id = e.id AND u.excluido_em IS NULL) AS total_usuarios
            FROM empresas e WHERE e.excluido_em IS NULL ORDER BY e.razao_social`,
       );
-      return { empresas: r.rows.map((e) => ({ ...empresaPublica(e), totalUsuarios: e.total_usuarios })) };
+      return { empresas: r.rows.map((e) => ({ ...empresaPublica(e), totalUsuarios: e.total_usuarios })), criacaoPeloConta: process.env.CRIACAO_PELO_CONTA === '1' };
     });
 
     // Ficha da construtora cadastrada: dados da empresa, dono e usuários (sem senhas).
@@ -271,6 +271,8 @@ export function rotasAdmin(banco: Banco) {
     });
 
     app.post('/empresas', { preHandler: exigir(banco, 'admin_sistema'), schema: { body: esquemaNovaEmpresa } }, async (req, reply) => {
+      // Com CRIACAO_PELO_CONTA=1 (decisão de 13/12), empresas só nascem no Agrega Conta.
+      if (process.env.CRIACAO_PELO_CONTA === '1') throw new ErroHttp(409, 'As empresas agora são cadastradas no Agrega Conta (painel do Conta > Nova empresa).');
       const d = esquemaNovaEmpresa.parse(req.body);
       const hash = await gerarHashSenha(d.dono.senha);
       const empresa = await emTransacao(banco, async (c) => {

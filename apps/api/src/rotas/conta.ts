@@ -25,7 +25,18 @@ export function rotasConta(banco: Banco) {
       if (!chaveDoContaConfere(req.headers['x-app-key'])) throw new ErroHttp(401, 'Chave inválida.');
     });
 
-    app.get('/empresas', async () => {
+    app.get<{ Querystring: { detalhe?: string } }>('/empresas', async (req) => {
+      if (req.query.detalhe) {
+        // Cadastro completo, só leitura, para o Conta importar as empresas (CNPJ, contato, dono e usuários ativos).
+        const d = await banco.query(
+          `SELECT e.id, e.razao_social AS nome, e.cnpj, e.email, e.cidade, e.ativo,
+                  (SELECT u.email FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'dono' AND u.excluido_em IS NULL ORDER BY u.criado_em LIMIT 1) AS "donoEmail",
+                  (SELECT u.nome FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'dono' AND u.excluido_em IS NULL ORDER BY u.criado_em LIMIT 1) AS "donoNome",
+                  (SELECT count(*)::int FROM usuarios u WHERE u.empresa_id = e.id AND u.ativo AND u.excluido_em IS NULL) AS usuarios
+             FROM empresas e WHERE e.excluido_em IS NULL ORDER BY e.razao_social`,
+        );
+        return d.rows;
+      }
       const r = await banco.query('SELECT id, razao_social AS nome FROM empresas WHERE excluido_em IS NULL ORDER BY razao_social');
       return r.rows;
     });
