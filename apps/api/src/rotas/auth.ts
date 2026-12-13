@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Banco } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { ErroHttp } from '../lib/erros.ts';
+import { pedirCodigo, redefinirSenha } from '../lib/redefinir-senha.ts';
 import { conferirSenha, gerarHashSenha } from '../lib/senha.ts';
 import { esquemaEmail, esquemaSenha } from '../esquemas.ts';
 import { empresaPublica, usuarioPublico } from '../formatos.ts';
@@ -37,6 +38,20 @@ export function rotasAuth(banco: Banco) {
         return { usuario: usuarioPublico(u, u.empresa_id ? u.modulos_contratados : undefined) };
       },
     );
+
+    // "Esqueci a senha": o código de 6 dígitos vai por e-mail. A resposta é sempre a mesma, exista ou não o e-mail.
+    const corpoEsqueci = z.object({ email: esquemaEmail });
+    app.post('/esqueci', { config: { rateLimit: { max: 10, timeWindow: '1 hour' } }, schema: { body: corpoEsqueci } }, async (req) => {
+      await pedirCodigo(banco, corpoEsqueci.parse(req.body).email);
+      return { ok: true, mensagem: 'Se o e-mail estiver cadastrado, enviamos um código de 6 dígitos. Ele vale por 15 minutos.' };
+    });
+
+    const corpoRedefinir = z.object({ email: esquemaEmail, codigo: z.string().regex(/^\d{6}$/, 'O código tem 6 números.'), novaSenha: esquemaSenha });
+    app.post('/redefinir', { config: { rateLimit: { max: 20, timeWindow: '1 hour' } }, schema: { body: corpoRedefinir } }, async (req) => {
+      const d = corpoRedefinir.parse(req.body);
+      await redefinirSenha(banco, d.email, d.codigo, d.novaSenha, (c, usuarioId) => revogarConexoes(c, usuarioId));
+      return { ok: true };
+    });
 
     app.post('/sair', async (_req, reply) => {
       apagarSessao(reply);

@@ -132,7 +132,118 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:19"
+        "x-fonte": "src/rotas/auth.ts:20"
+      }
+    },
+    "/api/auth/esqueci": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  }
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "post_auth_esqueci",
+        "security": [],
+        "x-acesso": {
+          "publica": true,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/auth.ts:44"
+      }
+    },
+    "/api/auth/redefinir": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "codigo": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  },
+                  "novaSenha": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "email",
+                  "codigo",
+                  "novaSenha"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "post_auth_redefinir",
+        "security": [],
+        "x-acesso": {
+          "publica": true,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/auth.ts:50"
       }
     },
     "/api/auth/sair": {
@@ -162,7 +273,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:41"
+        "x-fonte": "src/rotas/auth.ts:56"
       }
     },
     "/api/auth/eu": {
@@ -209,7 +320,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:46"
+        "x-fonte": "src/rotas/auth.ts:61"
       }
     },
     "/api/auth/senha": {
@@ -282,7 +393,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:61"
+        "x-fonte": "src/rotas/auth.ts:76"
       }
     },
     "/api/auth/oauth-destino": {
@@ -314,7 +425,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:83",
+        "x-fonte": "src/rotas/auth.ts:98",
         "parameters": [
           {
             "name": "redirect_uri",
@@ -384,7 +495,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:89"
+        "x-fonte": "src/rotas/auth.ts:104"
       }
     },
     "/api/auth/oauth-exchange": {
@@ -445,7 +556,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:127"
+        "x-fonte": "src/rotas/auth.ts:142"
       }
     },
     "/api/auth/oauth-refresh": {
@@ -501,7 +612,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:138"
+        "x-fonte": "src/rotas/auth.ts:153"
       }
     },
     "/api/auth/passkey/registro/opcoes": {
