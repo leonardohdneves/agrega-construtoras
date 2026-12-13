@@ -25,9 +25,11 @@ test('documentação da API: só estas rotas respondem sem login', () => {
     'POST /api/aceite/{codigo}',
     'POST /api/assinatura/{token}',
     'POST /api/auth/entrar',
+    'POST /api/auth/esqueci',
     'POST /api/auth/oauth-login',
     'POST /api/auth/passkey/entrar',
     'POST /api/auth/passkey/entrar/opcoes',
+    'POST /api/auth/redefinir',
     'POST /api/auth/sair',
     'POST /api/interesse',
   ]);
