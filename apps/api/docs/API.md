@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 497 rotas, 14 públicas, 4 do legado da concreteira.
+Total: 498 rotas, 14 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -518,7 +518,7 @@ Total: 497 rotas, 14 públicas, 4 do legado da concreteira.
 
 ## Autenticação
 
-16 rotas.
+17 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -527,6 +527,7 @@ Total: 497 rotas, 14 públicas, 4 do legado da concreteira.
 | `POST /api/auth/redefinir` |  | Pública |  | `email`*, `codigo`*, `novaSenha`* |
 | `POST /api/auth/sair` |  | Pública |  |  |
 | `GET /api/auth/eu` |  | Todos |  |  |
+| `POST /api/auth/aceitar-termos` |  | Todos |  | `aceite`* |
 | `PUT /api/auth/senha` |  | Todos |  | `senhaAtual`*, `novaSenha`* |
 | `GET /api/auth/oauth-destino` | Os nomes dos campos (code, token, refreshToken) seguem o contrato do AIRO, que o servidor MCP espera. A tela /oauth/authorize confere o endereço de retorno antes de mostrar o login e antes de voltar com "cancelado". | Pública | `redirect_uri` |  |
 | `POST /api/auth/oauth-login` |  | Pública |  | `email`*, `senha`*, `redirectUri`* |

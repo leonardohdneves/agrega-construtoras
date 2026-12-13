@@ -16,6 +16,7 @@ type Sessao = {
   usuario: Usuario | null;
   empresa: Empresa | null;
   cobranca: Cobranca | null;
+  termosPendente: boolean;
   entrar: (email: string, senha: string) => Promise<void>;
   entrarComChave: () => Promise<void>;
   sair: () => Promise<void>;
@@ -29,17 +30,20 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [usuario, setUsuario] = useState<Usuario | null>(null);
   const [empresa, setEmpresa] = useState<Empresa | null>(null);
   const [cobranca, setCobranca] = useState<Cobranca | null>(null);
+  const [termosPendente, setTermosPendente] = useState(false);
 
   const recarregar = useCallback(async () => {
     try {
-      const r = await api<{ usuario: Usuario; empresa: Empresa | null; cobranca?: Cobranca | null }>('/auth/eu');
+      const r = await api<{ usuario: Usuario; empresa: Empresa | null; cobranca?: Cobranca | null; termosPendente?: boolean }>('/auth/eu');
       setUsuario(r.usuario);
       setEmpresa(r.empresa);
       setCobranca(r.cobranca ?? null);
+      setTermosPendente(!!r.termosPendente);
     } catch {
       setUsuario(null);
       setEmpresa(null);
       setCobranca(null);
+      setTermosPendente(false);
     } finally {
       setCarregando(false);
     }
@@ -68,7 +72,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     setEmpresa(null);
   }, []);
 
-  return <Contexto.Provider value={{ carregando, usuario, empresa, cobranca, entrar, entrarComChave, sair, recarregar }}>{children}</Contexto.Provider>;
+  return <Contexto.Provider value={{ carregando, usuario, empresa, cobranca, termosPendente, entrar, entrarComChave, sair, recarregar }}>{children}</Contexto.Provider>;
 }
 
 export function useSessao(): Sessao {

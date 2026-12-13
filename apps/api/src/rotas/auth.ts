@@ -13,6 +13,8 @@ import { config } from '../config.ts';
 import { destinoPermitido, emitirCodigo, renovar, revogarConexoes, segredoConfere, trocarCodigo } from '../lib/oauth-mcp.ts';
 
 const MSG_LOGIN = 'E-mail ou senha incorretos.';
+/** Versão em vigor dos Termos e da Privacidade (a mesma do site e do Agrega Conta). Mudou o texto, mude a data: todos aceitam de novo. */
+export const VERSAO_LEGAL = process.env.VERSAO_LEGAL || '2026-12-13-minuta';
 
 export function rotasAuth(banco: Banco) {
   return async function (app: FastifyInstance) {
@@ -69,7 +71,16 @@ export function rotasAuth(banco: Banco) {
       }
       // Avisos de cobrança do Agrega Conta (faixa, popup); sem Conta configurado ou sem vínculo, não há aviso.
       const cobranca = u.empresa_id && u.perfil !== 'admin_sistema' ? await acessoDaEmpresa(u.empresa_id) : null;
-      return { usuario: usuarioPublico(u, contratados), empresa, cobranca: cobranca?.vinculado ? cobranca : null };
+      const aceitou = (await banco.query('SELECT 1 FROM aceites_termos WHERE usuario_id = $1 AND versao = $2 LIMIT 1', [u.id, VERSAO_LEGAL])).rowCount! > 0;
+      return { usuario: usuarioPublico(u, contratados), empresa, cobranca: cobranca?.vinculado ? cobranca : null, termosPendente: !aceitou, versaoLegal: VERSAO_LEGAL };
+    });
+
+    // Aceite dos Termos de Uso e da Política de Privacidade: grava versão, data, IP e navegador.
+    const corpoAceite = z.object({ aceite: z.literal(true, { errorMap: () => ({ message: 'É preciso aceitar para continuar.' }) }) });
+    app.post('/aceitar-termos', { preHandler: exigir(banco), schema: { body: corpoAceite } }, async (req) => {
+      corpoAceite.parse(req.body);
+      await banco.query('INSERT INTO aceites_termos (usuario_id, versao, ip, user_agent) VALUES ($1, $2, $3, $4)', [req.usuario!.id, VERSAO_LEGAL, req.ip, String(req.headers['user-agent'] ?? '').slice(0, 300)]);
+      return { ok: true, versao: VERSAO_LEGAL };
     });
 
     const corpoPutSenha = z.object({ senhaAtual: z.string().min(1, 'Informe a senha atual.'), novaSenha: esquemaSenha });

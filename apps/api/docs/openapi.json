@@ -132,7 +132,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:20"
+        "x-fonte": "src/rotas/auth.ts:22"
       }
     },
     "/api/auth/esqueci": {
@@ -182,7 +182,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:44"
+        "x-fonte": "src/rotas/auth.ts:46"
       }
     },
     "/api/auth/redefinir": {
@@ -243,7 +243,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:50"
+        "x-fonte": "src/rotas/auth.ts:52"
       }
     },
     "/api/auth/sair": {
@@ -273,7 +273,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:56"
+        "x-fonte": "src/rotas/auth.ts:58"
       }
     },
     "/api/auth/eu": {
@@ -320,7 +320,76 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:61"
+        "x-fonte": "src/rotas/auth.ts:63"
+      }
+    },
+    "/api/auth/aceitar-termos": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "aceite": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "aceite"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "post_auth_aceitar_termos",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "admin_sistema",
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra",
+            "mestre_obra",
+            "comprador",
+            "financeiro",
+            "administrativo",
+            "vendedor",
+            "almoxarife",
+            "terceirizado"
+          ]
+        },
+        "x-fonte": "src/rotas/auth.ts:80"
       }
     },
     "/api/auth/senha": {
@@ -393,7 +462,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:76"
+        "x-fonte": "src/rotas/auth.ts:87"
       }
     },
     "/api/auth/oauth-destino": {
@@ -425,7 +494,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:98",
+        "x-fonte": "src/rotas/auth.ts:109",
         "parameters": [
           {
             "name": "redirect_uri",
@@ -495,7 +564,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:104"
+        "x-fonte": "src/rotas/auth.ts:115"
       }
     },
     "/api/auth/oauth-exchange": {
@@ -556,7 +625,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:142"
+        "x-fonte": "src/rotas/auth.ts:153"
       }
     },
     "/api/auth/oauth-refresh": {
@@ -612,7 +681,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:153"
+        "x-fonte": "src/rotas/auth.ts:164"
       }
     },
     "/api/auth/passkey/registro/opcoes": {
