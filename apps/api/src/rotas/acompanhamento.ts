@@ -11,6 +11,9 @@ import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
 import { codigoDaVisita, validarImagemAssinatura } from '../lib/assinatura.ts';
 import { obrasPermitidas } from '../lib/obras-acesso.ts';
 import { empresaDo, exigir } from '../sessao.ts';
+import { configEmail, enviarEmail } from '../lib/email.ts';
+import { ErroIa, iaDisponivel } from '../lib/ia-nota.ts';
+import { assuntoPadrao, emailRelatorioVisita, sugerirMensagem } from '../lib/relatorio-visita-email.ts';
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 const PERFIS_VISITA = ['dono', 'gestor', 'engenheiro_obra'] as const;
@@ -72,6 +75,19 @@ async function reconciliarAssinaturas(c: Cliente, visitaId: string) {
 const esquemaAssinatura = z.object({
   nome: z.string({ required_error: 'Informe o nome de quem assina.' }).trim().min(3, 'Informe o nome de quem assina.').max(120),
   imagem: z.string({ required_error: 'Assine na tela.' }).min(10, 'Assine na tela.'),
+});
+
+const VALIDADE_LINK_RELATORIO_DIAS = 90;
+const esquemaContatoCliente = z.object({
+  nome: texto(120),
+  email: z.string().trim().toLowerCase().email('E-mail inválido.').max(160).nullable().optional().or(z.literal('')).transform((v) => v || null),
+});
+const esquemaTomIa = z.object({ tom: z.enum(['formal', 'direto', 'amigavel']).default('formal'), destinatario: texto(120) });
+const esquemaEnvio = z.object({
+  para: z.array(z.string().trim().toLowerCase().email('Há um e-mail inválido na lista.').max(160)).min(1, 'Escolha ao menos um destinatário.').max(10, 'No máximo 10 destinatários.'),
+  copiaParaMim: z.boolean().default(false),
+  assunto: z.string().trim().min(3, 'Informe o assunto.').max(200),
+  mensagem: texto(2000),
 });
 
 export function rotasAcompanhamento(banco: Banco) {
@@ -209,6 +225,116 @@ export function rotasAcompanhamento(banco: Banco) {
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'criar', entidade: 'obra_visitas', entidadeId: v.id, depois: { link_assinatura: true } });
       });
       return { caminho: `/assinar/${token}`, validoAte: 30 };
+    });
+
+    // Contato do cliente (dono) na obra: vem marcado por padrão na janela de envio do relatório.
+    app.put<{ Params: { obraId: string } }>('/obras/:obraId/contato-cliente', { schema: { body: esquemaContatoCliente } }, async (req) => {
+      const empresaId = empresaDo(req);
+      const d = esquemaContatoCliente.parse(req.body ?? {});
+      await emTransacao(banco, async (c) => {
+        const obra = await obraDeVisita(c, empresaId, req.params.obraId, req.usuario);
+        await c.query('UPDATE obras SET cliente_contato_nome = $2, cliente_contato_email = $3 WHERE id = $1', [obra.id, d.nome, d.email]);
+        await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'alterar', entidade: 'obras', entidadeId: obra.id, depois: { cliente_contato_nome: d.nome, cliente_contato_email: d.email } });
+      });
+      return { nome: d.nome, email: d.email };
+    });
+
+    // Dados da janela "Enviar ao cliente": contato da obra, destinatários usados antes, histórico e estado da IA.
+    app.get<{ Params: { obraId: string; id: string } }>('/obras/:obraId/visitas/:id/envio', async (req) => {
+      const empresaId = empresaDo(req);
+      const obra = await obraDeVisita(banco, empresaId, req.params.obraId, req.usuario);
+      const v = await visitaDaObra(banco, empresaId, obra.id, req.params.id);
+      const contato = (await banco.query('SELECT cliente_contato_nome AS nome, cliente_contato_email AS email FROM obras WHERE id = $1', [obra.id])).rows[0];
+      const anteriores = await banco.query(
+        `SELECT DISTINCT ON (e.email) e.email, e.enviado_em
+           FROM (SELECT unnest(ve.para) AS email, ve.enviado_em FROM visita_envios ve JOIN obra_visitas ov ON ov.id = ve.visita_id WHERE ov.obra_id = $1 AND ve.situacao = 'enviado') e
+          ORDER BY e.email, e.enviado_em DESC`,
+        [obra.id],
+      );
+      const envios = await banco.query(
+        `SELECT ve.id, ve.para, ve.situacao, ve.enviado_em, u.nome AS enviado_por
+           FROM visita_envios ve LEFT JOIN usuarios u ON u.id = ve.usuario_id
+          WHERE ve.visita_id = $1 ORDER BY ve.enviado_em DESC LIMIT 20`,
+        [v.id],
+      );
+      const dono = (await banco.query(`SELECT 1 FROM visita_assinaturas WHERE visita_id = $1 AND papel = 'dono_obra'`, [v.id])).rowCount! > 0;
+      const cfg = configEmail();
+      return {
+        contato: contato?.email ? { nome: contato.nome as string | null, email: contato.email as string } : null,
+        anteriores: anteriores.rows.map((r) => r.email as string).filter((e) => e !== contato?.email).slice(0, 8),
+        envios: envios.rows.map((e) => ({ id: e.id as string, para: e.para as string[], situacao: e.situacao as string, enviadoEm: e.enviado_em as string, enviadoPor: (e.enviado_por ?? null) as string | null })),
+        donoAssinou: dono,
+        emailAtivo: cfg.ativo,
+        iaAtiva: iaDisponivel(),
+        assuntoPadrao: assuntoPadrao(obra.nome, v.numero, dataTexto(v.data)),
+        meuEmail: req.usuario!.email,
+      };
+    });
+
+    // A IA sugere assunto e mensagem a partir das anotações. Nada é enviado: o engenheiro revisa na tela.
+    app.post<{ Params: { obraId: string; id: string } }>('/obras/:obraId/visitas/:id/mensagem-ia', { schema: { body: esquemaTomIa }, config: { rateLimit: { max: 20, timeWindow: '10 minutes' } } }, async (req) => {
+      const empresaId = empresaDo(req);
+      const d = esquemaTomIa.parse(req.body ?? {});
+      const obra = await obraDeVisita(banco, empresaId, req.params.obraId, req.usuario);
+      const v = await visitaDaObra(banco, empresaId, obra.id, req.params.id);
+      if (!iaDisponivel()) throw new ErroHttp(503, 'A IA não está configurada neste ambiente.');
+      try {
+        return await sugerirMensagem({ obra: obra.nome, numero: v.numero, data: dataTexto(v.data), responsavel: v.responsavel, observacoes: v.observacoes, destinatario: d.destinatario, tom: d.tom });
+      } catch (e) {
+        if (e instanceof ErroIa) throw new ErroHttp(502, e.message);
+        throw new ErroHttp(502, 'A IA não devolveu um texto. Tente de novo.');
+      }
+    });
+
+    // Envia o relatório por e-mail: link público do relatório (90 dias), registro no histórico e, se pedido, cópia ao engenheiro.
+    app.post<{ Params: { obraId: string; id: string } }>('/obras/:obraId/visitas/:id/enviar', { schema: { body: esquemaEnvio }, config: { rateLimit: { max: 15, timeWindow: '10 minutes' } } }, async (req) => {
+      const empresaId = empresaDo(req);
+      const d = esquemaEnvio.parse(req.body ?? {});
+      const cfg = configEmail();
+      if (!cfg.ativo) throw new ErroHttp(503, 'O envio de e-mail não está configurado neste ambiente.');
+      const obra = await obraDeVisita(banco, empresaId, req.params.obraId, req.usuario);
+      const v = await visitaDaObra(banco, empresaId, obra.id, req.params.id);
+      const emp = (await banco.query('SELECT razao_social, nome_fantasia FROM empresas WHERE id = $1', [empresaId])).rows[0];
+      const assin = (await banco.query('SELECT papel FROM visita_assinaturas WHERE visita_id = $1', [v.id])).rows.map((a) => a.papel as string);
+      const para = [...new Set(d.para)];
+      // Reaproveita o link se ainda tiver mais de 30 dias; senão gera um novo.
+      const t = (await banco.query('SELECT relatorio_token, relatorio_token_expira FROM obra_visitas WHERE id = $1', [v.id])).rows[0];
+      let token = t.relatorio_token as string | null;
+      if (!token || !t.relatorio_token_expira || new Date(t.relatorio_token_expira).getTime() < Date.now() + 30 * 86_400_000) {
+        token = randomBytes(24).toString('base64url');
+        await banco.query(`UPDATE obra_visitas SET relatorio_token = $2, relatorio_token_expira = now() + interval '${VALIDADE_LINK_RELATORIO_DIAS} days' WHERE id = $1`, [v.id, token]);
+      }
+      const email = emailRelatorioVisita(
+        {
+          empresa: (emp.nome_fantasia || emp.razao_social) as string,
+          obra: obra.nome,
+          visitaNumero: v.numero,
+          data: dataTexto(v.data),
+          responsavel: v.responsavel,
+          assinaturas: assin.length === 2 ? 'Responsável e dono da obra' : assin.includes('responsavel') ? 'Responsável' : assin.includes('dono_obra') ? 'Dono da obra' : '',
+          resumo: v.observacoes,
+          mensagem: d.mensagem,
+          url: `${cfg.appUrl}/relatorio/${token}`,
+          validadeDias: VALIDADE_LINK_RELATORIO_DIAS,
+          responderPara: req.usuario!.email,
+        },
+        para,
+        d.assunto,
+        cfg,
+      );
+      const ok = await enviarEmail(email, cfg);
+      if (ok && d.copiaParaMim && !para.includes(req.usuario!.email.toLowerCase())) await enviarEmail({ ...email, para: req.usuario!.email, assunto: `Cópia: ${d.assunto}` }, cfg);
+      const envio = await emTransacao(banco, async (c) => {
+        const r = await c.query(
+          `INSERT INTO visita_envios (empresa_id, visita_id, usuario_id, para, copia_para, assunto, mensagem, situacao)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, enviado_em`,
+          [empresaId, v.id, req.usuario!.id, para, d.copiaParaMim ? req.usuario!.email : null, d.assunto, d.mensagem, ok ? 'enviado' : 'falhou'],
+        );
+        await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'enviar', entidade: 'obra_visitas', entidadeId: v.id, depois: { para, situacao: ok ? 'enviado' : 'falhou' } });
+        return r.rows[0];
+      });
+      if (!ok) throw new ErroHttp(502, 'Não consegui enviar o e-mail agora. O envio ficou registrado como falho; tente de novo em instantes.');
+      return { ok: true, id: envio.id as string, enviadoEm: envio.enviado_em as string, para };
     });
 
     app.post<{ Params: { obraId: string; id: string } }>('/obras/:obraId/visitas/:id/fotos', { bodyLimit: 4 * 1024 * 1024, schema: { body: esquemaFoto } }, async (req, reply) => {

@@ -37,6 +37,7 @@ import { rotasTerceiro } from './rotas/terceiro.ts';
 import { rotasInteresse } from './rotas/interesse.ts';
 import { rotasAceite } from './rotas/aceite.ts';
 import { rotasAssinaturaVisita } from './rotas/assinatura-visita.ts';
+import { rotasRelatorioVisitaPublico } from './rotas/relatorio-visita-publico.ts';
 import { rotasProducaoEquipe } from './rotas/producao-equipe.ts';
 import { rotasFinanceiro } from './rotas/financeiro.ts';
 import { rotasNotas } from './rotas/notas.ts';
@@ -174,6 +175,7 @@ export async function criarApp(banco: Banco, opcoes: { log?: boolean; documentar
   await app.register(rotasInteresse(banco), { prefix: '/api/interesse' });
   await app.register(rotasAceite(banco), { prefix: '/api/aceite' });
   await app.register(rotasAssinaturaVisita(banco), { prefix: '/api/assinatura' });
+  await app.register(rotasRelatorioVisitaPublico(banco), { prefix: '/api/relatorio-visita' });
   if (config.seedDemo) await app.register(rotasDemo(banco), { prefix: '/api/demo' });
 
   // Telas (app React já compilado). Qualquer rota que não seja /api cai no index.html.

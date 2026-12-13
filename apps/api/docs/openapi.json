@@ -33839,7 +33839,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:82"
+        "x-fonte": "src/rotas/acompanhamento.ts:98"
       }
     },
     "/api/eng/obras/{obraId}/visitas": {
@@ -33889,7 +33889,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:104"
+        "x-fonte": "src/rotas/acompanhamento.ts:120"
       },
       "post": {
         "requestBody": {
@@ -33963,7 +33963,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:116"
+        "x-fonte": "src/rotas/acompanhamento.ts:132"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}": {
@@ -34021,7 +34021,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:135"
+        "x-fonte": "src/rotas/acompanhamento.ts:151"
       },
       "put": {
         "requestBody": {
@@ -34108,7 +34108,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:150"
+        "x-fonte": "src/rotas/acompanhamento.ts:166"
       },
       "delete": {
         "parameters": [
@@ -34163,7 +34163,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:166"
+        "x-fonte": "src/rotas/acompanhamento.ts:182"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/assinaturas": {
@@ -34247,7 +34247,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:178"
+        "x-fonte": "src/rotas/acompanhamento.ts:194"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/link-assinatura": {
@@ -34305,7 +34305,342 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:199"
+        "x-fonte": "src/rotas/acompanhamento.ts:215"
+      }
+    },
+    "/api/eng/obras/{obraId}/contato-cliente": {
+      "put": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "nullable": true
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "anyOf": [
+                          {
+                            "not": {}
+                          },
+                          {
+                            "type": "string",
+                            "format": "email",
+                            "maxLength": 160,
+                            "nullable": true
+                          }
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      }
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "obraId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "put_eng_obras_obraId_contato_cliente",
+        "summary": "Contato do cliente (dono) na obra: vem marcado por padrão na janela de envio do relatório.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/acompanhamento.ts:231"
+      }
+    },
+    "/api/eng/obras/{obraId}/visitas/{id}/envio": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "obraId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "get_eng_obras_obraId_visitas_id_envio",
+        "summary": "Dados da janela \"Enviar ao cliente\": contato da obra, destinatários usados antes, histórico e estado da IA.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra",
+            "mestre_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/acompanhamento.ts:243"
+      }
+    },
+    "/api/eng/obras/{obraId}/visitas/{id}/mensagem-ia": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tom": {
+                    "type": "string",
+                    "enum": [
+                      "formal",
+                      "direto",
+                      "amigavel"
+                    ],
+                    "default": "formal"
+                  },
+                  "destinatario": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "obraId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "post_eng_obras_obraId_visitas_id_mensagem_ia",
+        "summary": "A IA sugere assunto e mensagem a partir das anotações. Nada é enviado: o engenheiro revisa na tela.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/acompanhamento.ts:275"
+      }
+    },
+    "/api/eng/obras/{obraId}/visitas/{id}/enviar": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "para": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "email",
+                      "maxLength": 160
+                    },
+                    "minItems": 1,
+                    "maxItems": 10
+                  },
+                  "copiaParaMim": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "assunto": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "mensagem": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "para",
+                  "assunto"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "obraId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Engenharia"
+        ],
+        "operationId": "post_eng_obras_obraId_visitas_id_enviar",
+        "summary": "Envia o relatório por e-mail: link público do relatório (90 dias), registro no histórico e, se pedido, cópia ao engen...",
+        "description": "Envia o relatório por e-mail: link público do relatório (90 dias), registro no histórico e, se pedido, cópia ao engenheiro.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "engenharia",
+          "perfis": [
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra"
+          ]
+        },
+        "x-fonte": "src/rotas/acompanhamento.ts:290"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/fotos": {
@@ -34395,7 +34730,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:214"
+        "x-fonte": "src/rotas/acompanhamento.ts:340"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/fotos/{fotoId}": {
@@ -34461,7 +34796,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:237"
+        "x-fonte": "src/rotas/acompanhamento.ts:363"
       },
       "put": {
         "requestBody": {
@@ -34542,7 +34877,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:248"
+        "x-fonte": "src/rotas/acompanhamento.ts:374"
       },
       "delete": {
         "parameters": [
@@ -34605,7 +34940,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:260"
+        "x-fonte": "src/rotas/acompanhamento.ts:386"
       }
     },
     "/api/eng/obras/{id}/chave-acompanhamento": {
@@ -36541,6 +36876,134 @@
           "perfis": []
         },
         "x-fonte": "src/rotas/assinatura-visita.ts:52"
+      }
+    },
+    "/api/relatorio-visita/{token}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Links públicos"
+        ],
+        "operationId": "get_relatorio_visita_token",
+        "security": [],
+        "x-acesso": {
+          "publica": true,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/relatorio-visita-publico.ts:30"
+      }
+    },
+    "/api/relatorio-visita/{token}/fotos/{fotoId}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "fotoId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Links públicos"
+        ],
+        "operationId": "get_relatorio_visita_token_fotos_fotoId",
+        "security": [],
+        "x-acesso": {
+          "publica": true,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/relatorio-visita-publico.ts:45"
+      }
+    },
+    "/api/relatorio-visita/{token}/logo": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Links públicos"
+        ],
+        "operationId": "get_relatorio_visita_token_logo",
+        "security": [],
+        "x-acesso": {
+          "publica": true,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/relatorio-visita-publico.ts:53"
       }
     }
   },
