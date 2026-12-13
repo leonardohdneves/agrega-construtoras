@@ -56,7 +56,8 @@ export function rotasConta(banco: Banco) {
       if (!idOk(req.params.ref)) throw new ErroHttp(404, 'Empresa não encontrada.');
       const e = (await banco.query('SELECT * FROM empresas WHERE id = $1 AND excluido_em IS NULL', [req.params.ref])).rows[0];
       if (!e) throw new ErroHttp(404, 'Empresa não encontrada.');
-      return empresaPublica(e).contrato;
+      const c = empresaPublica(e).contrato; // só o que o esquema de gravação aceita de volta (sem teste, sem módulo base)
+      return { pacote: c.pacote, modulos: c.modulos.filter((m: string) => m !== 'configuracoes'), recursos: c.recursos, limiteObras: c.limiteObras, limiteUsuarios: c.limiteUsuarios };
     });
     app.put<{ Params: { ref: string } }>('/empresas/:ref/contrato', async (req) => {
       if (!idOk(req.params.ref)) throw new ErroHttp(404, 'Empresa não encontrada.');
