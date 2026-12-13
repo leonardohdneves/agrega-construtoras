@@ -4,6 +4,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react
 import { registerSW } from 'virtual:pwa-register';
 import { AvisoVersao } from './componentes/AvisoVersao';
 import { AvisoCobranca } from './componentes/AvisoCobranca';
+import { AceiteTermos } from './componentes/AceiteTermos';
 import './estilos.css';
 import type { Perfil } from './api';
 import { ProvedorSessao, useSessao } from './sessao';
@@ -269,6 +270,7 @@ createRoot(document.getElementById('raiz')!).render(
       </PortaEntrada>
       <AvisoVersao />
       <AvisoCobranca />
+      <AceiteTermos />
     </ProvedorSessao>
   </StrictMode>,
 );
