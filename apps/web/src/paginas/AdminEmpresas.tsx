@@ -152,7 +152,7 @@ function FichaConstrutora({ id, aoFechar }: { id: string; aoFechar: () => void }
   );
 }
 
-function ContratoEmpresa({ edicao, aoMudar, aoSalvar, aoFechar, salvando, usuariosNoConta }: { usuariosNoConta?: boolean; edicao: EdicaoContrato; aoMudar: (e: EdicaoContrato) => void; aoSalvar: (ev: FormEvent) => void; aoFechar: () => void; salvando: boolean }) {
+function ContratoEmpresa({ edicao, aoMudar, aoSalvar, aoFechar, salvando }: { edicao: EdicaoContrato; aoMudar: (e: EdicaoContrato) => void; aoSalvar: (ev: FormEvent) => void; aoFechar: () => void; salvando: boolean }) {
   function escolherPacote(pacote: PacoteContrato) {
     if (pacote === 'personalizado') return aoMudar({ ...edicao, pacote });
     const p = PREDEFINIDO[pacote];
@@ -188,7 +188,7 @@ function ContratoEmpresa({ edicao, aoMudar, aoSalvar, aoFechar, salvando, usuari
         </div>
         <div className="campo">
           <label htmlFor="ct-usuarios">Limite de usuários ativos</label>
-          <input id="ct-usuarios" inputMode="numeric" disabled={usuariosNoConta} title={usuariosNoConta ? 'Definido no Agrega Conta' : undefined} value={edicao.limiteUsuarios} placeholder="Sem limite" onChange={(e) => aoMudar({ ...edicao, limiteUsuarios: e.target.value })} />
+          <input id="ct-usuarios" inputMode="numeric" value={edicao.limiteUsuarios} placeholder="Sem limite" onChange={(e) => aoMudar({ ...edicao, limiteUsuarios: e.target.value })} />
         </div>
       </div>
       <div className="campos">
@@ -365,7 +365,7 @@ export function AdminEmpresas() {
           <h1>Construtoras</h1>
           <span className="muted">Empresas clientes do Agrega.</span>
         </div>
-        {!nova && criacaoPeloConta && <span className="muted">Novas empresas são cadastradas no Agrega Conta.</span>}
+        {!nova && criacaoPeloConta && <span className="muted">Empresas e contratos são administrados no Agrega Conta.</span>}
         {!nova && !criacaoPeloConta && (
           <button className="btn btn-primario" type="button" onClick={() => setNova(VAZIA)}>
             Nova construtora
@@ -498,9 +498,11 @@ export function AdminEmpresas() {
                     </div>
                   </td>
                   <td>
-                    <button className="btn btn-link" type="button" onClick={() => setContrato(editarContrato(e))}>
-                      Editar contrato
-                    </button>
+                    {!criacaoPeloConta && (
+                      <button className="btn btn-link" type="button" onClick={() => setContrato(editarContrato(e))}>
+                        Editar contrato
+                      </button>
+                    )}
                     <button className="btn btn-link" type="button" onClick={() => setDadosDe(e.id)}>
                       Dados
                     </button>

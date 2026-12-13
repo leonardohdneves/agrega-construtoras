@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
+import type { z } from 'zod';
 import type { Banco } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { auditar } from '../auditoria.ts';
@@ -19,6 +20,48 @@ import { exigir } from '../sessao.ts';
 import { limitesVigentes, SQL_EM_TESTE } from '../lib/teste.ts';
 import { criarAceite } from '../lib/aceite.ts';
 import { aplicarPlanoPadrao } from './financeiro.ts';
+
+/** Grava o contrato (pacote, módulos, recursos, limites e teste) de uma empresa e audita. Usada pelo admin do ERP e pelo Agrega Conta. */
+export async function aplicarContratoEmpresa(banco: Banco, empresaId: string, d: z.infer<typeof esquemaContrato>, usuarioId: string | null) {
+  const modulos: string[] = d.pacote === 'personalizado' ? (d.modulos ?? []) : PACOTES[d.pacote].modulos;
+  const empresa = await emTransacao(banco, async (c) => {
+        const antes = (await c.query(`SELECT *, to_char(teste_inicio, 'YYYY-MM-DD') AS teste_inicio_txt, to_char(teste_fim, 'YYYY-MM-DD') AS teste_fim_txt, to_char((now() AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM-DD') AS hoje FROM empresas WHERE id = $1 AND excluido_em IS NULL FOR UPDATE`, [empresaId])).rows[0];
+        if (!antes) throw naoEncontrado('Empresa');
+        // Período de teste: sem informar a data, o teste não muda. Ao mudar a data final, o teste começa hoje (horário de Brasília).
+        let testeInicio: string | null = antes.teste_inicio_txt ?? null;
+        let testeFim: string | null = antes.teste_fim_txt ?? null;
+        if (d.testeFim !== undefined && d.testeFim !== testeFim) {
+          if (d.testeFim === null) {
+            testeInicio = null;
+            testeFim = null;
+          } else {
+            if (d.testeFim < antes.hoje) throw new ErroHttp(400, 'A data final do teste precisa ser hoje ou depois.');
+            testeInicio = antes.hoje;
+            testeFim = d.testeFim;
+          }
+        }
+        const recursos: string[] = d.recursos ?? antes.recursos_contratados ?? [];
+        const depois = (
+          await c.query(
+            `UPDATE empresas SET contrato_pacote = $2, modulos_contratados = $3, limite_obras = $4, limite_usuarios = $5,
+                    teste_inicio = $6, teste_fim = $7, recursos_contratados = $8, atualizado_em = now()
+              WHERE id = $1 RETURNING *, ${SQL_EM_TESTE} AS em_teste`,
+            [antes.id, d.pacote, contratoComBase(modulos), d.limiteObras, d.limiteUsuarios, testeInicio, testeFim, recursos]
+          )
+        ).rows[0];
+        await auditar(c, {
+          empresaId: antes.id,
+          usuarioId: usuarioId,
+          acao: 'alterar',
+          entidade: 'empresas',
+          entidadeId: antes.id,
+          antes: { pacote: antes.contrato_pacote, modulos: antes.modulos_contratados, recursos: antes.recursos_contratados, limiteObras: antes.limite_obras, limiteUsuarios: antes.limite_usuarios, testeFim: antes.teste_fim_txt ?? null },
+          depois: { pacote: d.pacote, modulos: contratoComBase(modulos), recursos, limiteObras: d.limiteObras, limiteUsuarios: d.limiteUsuarios, testeFim },
+        });
+        return depois;
+  });
+  return { empresa: empresaPublica(empresa) };
+}
 
 export function rotasAdmin(banco: Banco) {
   return async function (app: FastifyInstance) {
@@ -200,46 +243,10 @@ export function rotasAdmin(banco: Banco) {
     });
 
     // Contrato da construtora: pacote vendido, módulos liberados e limites de obras e usuários.
+    // Com CRIACAO_PELO_CONTA=1 o contrato é definido só no Agrega Conta (rota /api/conta/empresas/:ref/contrato).
     app.put<{ Params: { id: string } }>('/empresas/:id/contrato', { preHandler: exigir(banco, 'admin_sistema'), schema: { body: esquemaContrato } }, async (req) => {
-      const d = esquemaContrato.parse(req.body);
-      const modulos: string[] = d.pacote === 'personalizado' ? (d.modulos ?? []) : PACOTES[d.pacote].modulos;
-      const empresa = await emTransacao(banco, async (c) => {
-        const antes = (await c.query(`SELECT *, to_char(teste_inicio, 'YYYY-MM-DD') AS teste_inicio_txt, to_char(teste_fim, 'YYYY-MM-DD') AS teste_fim_txt, to_char((now() AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM-DD') AS hoje FROM empresas WHERE id = $1 AND excluido_em IS NULL FOR UPDATE`, [req.params.id])).rows[0];
-        if (!antes) throw naoEncontrado('Empresa');
-        // Período de teste: sem informar a data, o teste não muda. Ao mudar a data final, o teste começa hoje (horário de Brasília).
-        let testeInicio: string | null = antes.teste_inicio_txt ?? null;
-        let testeFim: string | null = antes.teste_fim_txt ?? null;
-        if (d.testeFim !== undefined && d.testeFim !== testeFim) {
-          if (d.testeFim === null) {
-            testeInicio = null;
-            testeFim = null;
-          } else {
-            if (d.testeFim < antes.hoje) throw new ErroHttp(400, 'A data final do teste precisa ser hoje ou depois.');
-            testeInicio = antes.hoje;
-            testeFim = d.testeFim;
-          }
-        }
-        const recursos: string[] = d.recursos ?? antes.recursos_contratados ?? [];
-        const depois = (
-          await c.query(
-            `UPDATE empresas SET contrato_pacote = $2, modulos_contratados = $3, limite_obras = $4, limite_usuarios = $5,
-                    teste_inicio = $6, teste_fim = $7, recursos_contratados = $8, atualizado_em = now()
-              WHERE id = $1 RETURNING *, ${SQL_EM_TESTE} AS em_teste`,
-            [antes.id, d.pacote, contratoComBase(modulos), d.limiteObras, process.env.CRIACAO_PELO_CONTA === '1' ? antes.limite_usuarios : d.limiteUsuarios, testeInicio, testeFim, recursos], // com o Conta mandando, o limite de usuários vem de lá
-          )
-        ).rows[0];
-        await auditar(c, {
-          empresaId: antes.id,
-          usuarioId: req.usuario!.id,
-          acao: 'alterar',
-          entidade: 'empresas',
-          entidadeId: antes.id,
-          antes: { pacote: antes.contrato_pacote, modulos: antes.modulos_contratados, recursos: antes.recursos_contratados, limiteObras: antes.limite_obras, limiteUsuarios: antes.limite_usuarios, testeFim: antes.teste_fim_txt ?? null },
-          depois: { pacote: d.pacote, modulos: contratoComBase(modulos), recursos, limiteObras: d.limiteObras, limiteUsuarios: d.limiteUsuarios, testeFim },
-        });
-        return depois;
-      });
-      return { empresa: empresaPublica(empresa) };
+      if (process.env.CRIACAO_PELO_CONTA === '1') throw new ErroHttp(409, 'O contrato agora é definido no Agrega Conta (painel do Conta, página da empresa).');
+      return aplicarContratoEmpresa(banco, req.params.id, esquemaContrato.parse(req.body), req.usuario!.id);
     });
 
     /** Histórico do contrato: o cadastro da empresa e cada alteração de pacote, módulos, recursos, limites e teste. */

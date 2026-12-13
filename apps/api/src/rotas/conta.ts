@@ -6,7 +6,11 @@ import { emTransacao } from '../db.ts';
 import { auditar } from '../auditoria.ts';
 import { ErroHttp } from '../lib/erros.ts';
 import { contratoComBase } from '../lib/modulos.ts';
-import { PACOTES } from '../lib/pacotes.ts';
+import { PACOTES, NOMES_PACOTE } from '../lib/pacotes.ts';
+import { MODULOS, NOMES_MODULO } from '../lib/modulos.ts';
+import { esquemaContrato } from '../esquemas.ts';
+import { empresaPublica } from '../formatos.ts';
+import { aplicarContratoEmpresa } from './admin.ts';
 import { chaveDoContaConfere, hashDoContaParaErp } from '../lib/conta.ts';
 import { aplicarPlanoPadrao } from './financeiro.ts';
 
@@ -41,17 +45,24 @@ export function rotasConta(banco: Banco) {
       return r.rows;
     });
 
-    // O Conta manda o que foi contratado: hoje, o número de usuários (limite do ERP). Módulos e obras seguem na tela do ERP.
+    // O Conta define o contrato (pacote, módulos, recursos, limites). Mesmo esquema e mesma gravação da tela de contrato do ERP.
+    app.get('/catalogo', async () => ({
+      pacotes: Object.entries(PACOTES).map(([id, p]) => ({ id, nome: NOMES_PACOTE[id as keyof typeof NOMES_PACOTE], modulos: p.modulos, limiteObras: p.limiteObras, limiteUsuarios: p.limiteUsuarios })).concat([{ id: 'personalizado', nome: NOMES_PACOTE.personalizado, modulos: [], limiteObras: null, limiteUsuarios: null }]),
+      modulos: MODULOS.filter((m) => m !== 'configuracoes').map((id) => ({ id, nome: NOMES_MODULO[id] })),
+      recursos: ['canteiro_horizontal', 'canteiro_vertical', 'centrais'],
+    }));
+    const idOk = (ref: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref);
+    app.get<{ Params: { ref: string } }>('/empresas/:ref/contrato', async (req) => {
+      if (!idOk(req.params.ref)) throw new ErroHttp(404, 'Empresa não encontrada.');
+      const e = (await banco.query('SELECT * FROM empresas WHERE id = $1 AND excluido_em IS NULL', [req.params.ref])).rows[0];
+      if (!e) throw new ErroHttp(404, 'Empresa não encontrada.');
+      return empresaPublica(e).contrato;
+    });
     app.put<{ Params: { ref: string } }>('/empresas/:ref/contrato', async (req) => {
-      const d = z.object({ usuarios: z.number().int().min(1).max(10000) }).parse(req.body);
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.ref)) throw new ErroHttp(404, 'Empresa não encontrada.');
-      return emTransacao(banco, async (c) => {
-        const antes = (await c.query('SELECT id, limite_usuarios FROM empresas WHERE id = $1 AND excluido_em IS NULL FOR UPDATE', [req.params.ref])).rows[0];
-        if (!antes) throw new ErroHttp(404, 'Empresa não encontrada.');
-        await c.query('UPDATE empresas SET limite_usuarios = $2, atualizado_em = now() WHERE id = $1', [antes.id, d.usuarios]);
-        await auditar(c, { empresaId: antes.id, usuarioId: null, acao: 'alterar', entidade: 'empresas', entidadeId: antes.id, antes: { limiteUsuarios: antes.limite_usuarios }, depois: { limiteUsuarios: d.usuarios, origem: 'agrega-conta' } });
-        return { ok: true, limiteUsuarios: d.usuarios };
-      });
+      if (!idOk(req.params.ref)) throw new ErroHttp(404, 'Empresa não encontrada.');
+      const d = esquemaContrato.parse(req.body);
+      await aplicarContratoEmpresa(banco, req.params.ref, d, null);
+      return { ok: true };
     });
 
     app.post('/criar-empresa', async (req, reply) => {
