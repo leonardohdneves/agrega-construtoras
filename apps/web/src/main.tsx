@@ -21,6 +21,7 @@ import { AdminEmpresas } from './paginas/AdminEmpresas';
 import { AdminAcompanhamento } from './paginas/AdminAcompanhamento';
 import { AdminContratoHistorico } from './paginas/AdminContratoHistorico';
 import { AssinarVisita } from './paginas/AssinarVisita';
+import { RelatorioVisitaPublico } from './paginas/RelatorioVisitaPublico';
 import { MaterialPublicitario } from './paginas/MaterialPublicitario';
 import { ContratosSistema, PropostasSistema } from './paginas/ComercialSistema';
 import { ComercialInteressados } from './paginas/ComercialInteressados';
@@ -130,6 +131,7 @@ createRoot(document.getElementById('raiz')!).render(
           <Route path="/aceite/:codigo" element={<Aceite />} />
           <Route path="/oauth/authorize" element={<OAuthAutorizar />} />
           <Route path="/assinar/:token" element={<AssinarVisita />} />
+          <Route path="/relatorio/:token" element={<RelatorioVisitaPublico />} />
           <Route
             element={
               <Protegido>

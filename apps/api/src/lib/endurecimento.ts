@@ -63,7 +63,7 @@ export function conferirOrigem(nomeCookie: string) {
 }
 
 /** Rotas públicas que levam o código ou token no caminho: o log guarda só o começo. */
-const COM_TOKEN = /^(\/api\/(?:aceite|assinatura)\/)([^/?]+)/;
+const COM_TOKEN = /^(\/api\/(?:aceite|assinatura|relatorio-visita)\/)([^/?]+)/;
 
 /** Endereço para o log, com o token mascarado (P23: o código do aceite e da assinatura ficava inteiro no log). */
 export function urlParaLog(url: string): string {

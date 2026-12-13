@@ -7,6 +7,7 @@ import { api, ErroApi, formatarData, formatarDataHora, formatarCnpj, type Empres
 import { AssinaturaPad } from '../componentes/AssinaturaPad';
 import { OpcoesPagina, imprimirPagina } from '../componentes/Documento';
 import { comprimirImagem } from '../lib/comprimirFoto';
+import { EnviarRelatorioVisita } from '../componentes/EnviarRelatorioVisita';
 
 type ObraVisitas = { id: string; codigo: string; nome: string; cidade: string | null; uf: string | null; status: string; visitas: number; ultimaVisita: string | null };
 type Visita = { id: string; numero: number; data: string; responsavel: string | null; observacoes: string | null; fotos: number };
@@ -147,6 +148,7 @@ export function EngVisitaDetalhe() {
   const [aviso, setAviso] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [enviandoFotos, setEnviandoFotos] = useState(false);
+  const [enviarAberto, setEnviarAberto] = useState(false);
 
   const urlFoto = (fotoId: string) => `/api${apiBase(obraId!, visitaId!)}/fotos/${fotoId}`;
 
@@ -278,7 +280,8 @@ export function EngVisitaDetalhe() {
         </div>
         <div className="acoes nao-imprimir">
           <Link className="btn" to={`/eng/visitas/${obraId}`}>Visitas da obra</Link>
-          <Link className="btn btn-primario" to={`/eng/visitas/${obraId}/${visitaId}/relatorio`}>Relatório em PDF</Link>
+          <Link className="btn" to={`/eng/visitas/${obraId}/${visitaId}/relatorio`}>Relatório em PDF</Link>
+          <button className="btn btn-primario" type="button" onClick={() => setEnviarAberto(true)}>✉ Enviar ao cliente</button>
         </div>
         {responsavel.trim() !== responsavelSalvo.trim() && (
           <div className="alerta alerta-aviso nao-imprimir" role="status" style={{ marginTop: 8 }}>
@@ -288,6 +291,9 @@ export function EngVisitaDetalhe() {
       </div>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {aviso && <div className="alerta alerta-ok" role="status">{aviso}</div>}
+      {enviarAberto && (
+        <EnviarRelatorioVisita obraId={obraId!} visitaId={visitaId!} aoFechar={() => setEnviarAberto(false)} aoEnviar={(m) => { setEnviarAberto(false); setAviso(m); }} />
+      )}
 
       <form className="card form" onSubmit={salvar}>
         <h2>Dados da visita</h2>
@@ -390,30 +396,17 @@ export function EngVisitaDetalhe() {
   );
 }
 
-function ItemRelatorio({ n, texto }: { n: number; texto: string }) {
-  return (
-    <div className="rel-item">
-      <span>{n}</span>
-      <p>{texto}</p>
-    </div>
-  );
-}
+/** Dados da empresa que o relatório mostra (a tela interna e o link público têm origens diferentes). */
+export type EmpresaRelatorio = Pick<Empresa, 'nomeFantasia' | 'razaoSocial' | 'cnpj' | 'telefone' | 'email'> & { corPrimaria?: string | null; corSecundaria?: string | null; temLogo?: boolean };
 
-/** Relatório da visita para o cliente: logo, cores e dados da empresa; sai em PDF pela janela de impressão. */
-export function EngVisitaRelatorio() {
-  const { obraId, visitaId } = useParams();
-  const [dados, setDados] = useState<VisitaCompleta | null>(null);
-  const [empresa, setEmpresa] = useState<Empresa | null>(null);
-  const [erro, setErro] = useState('');
-  const [pagina, setPagina] = useState<Impressao>({ orientacao: 'retrato', papel: 'A4' });
-
-  useEffect(() => {
-    api<VisitaCompleta>(`${apiBase(obraId!, visitaId!)}`).then(setDados).catch((e) => setErro((e as Error).message));
-    api<{ empresa: Empresa }>('/empresa').then((r) => setEmpresa(r.empresa)).catch(() => setEmpresa(null));
-  }, [obraId, visitaId]);
-
-  if (!dados) return erro ? <div className="alerta alerta-erro" role="alert">{erro}</div> : <p className="muted">Carregando…</p>;
-  const { visita, obra } = dados;
+/** Corpo do relatório da visita: o mesmo no sistema (para imprimir) e na página pública aberta pelo cliente. */
+export function RelatorioVisitaArtigo({ empresa, visita, obra, urlFoto, urlLogo }: {
+  empresa: EmpresaRelatorio | null;
+  visita: VisitaCompleta['visita'];
+  obra: VisitaCompleta['obra'];
+  urlFoto: (fotoId: string) => string;
+  urlLogo: string;
+}) {
   // Sem cores cadastradas, o relatório usa um padrão neutro.
   const cores = { '--cor-1': empresa?.corPrimaria || '#1f2937', '--cor-2': empresa?.corSecundaria || '#b45309' } as CSSProperties;
   const local = [obra.endereco, [obra.cidade, obra.uf].filter(Boolean).join('/')].filter(Boolean).join(' · ');
@@ -425,18 +418,10 @@ export function EngVisitaRelatorio() {
   const linhasFotos = Array.from({ length: Math.ceil(visita.fotos.length / 2) }, (_, i) => visita.fotos.slice(i * 2, i * 2 + 2));
 
   return (
-    <>
-      <div className="acoes nao-imprimir" style={{ alignItems: 'center' }}>
-        <Link className="small" to={`/eng/visitas/${obraId}/${visitaId}`}>← Voltar à visita</Link>
-        <OpcoesPagina valor={pagina} aoMudar={setPagina} />
-        <button className="btn btn-primario" type="button" onClick={() => imprimirPagina(pagina)}>Imprimir / salvar em PDF</button>
-      </div>
-      {erro && <div className="alerta alerta-erro nao-imprimir" role="alert">{erro}</div>}
-
       <article className="rel-visita" style={cores}>
         <header className="rel-cabecalho">
           <div className="rel-empresa">
-            {empresa?.temLogo && <img src={`/api/empresa/logo?v=${empresa.logoVersao ?? 0}`} alt="" />}
+            {empresa?.temLogo && <img src={urlLogo} alt="" />}
             <div>
               <b>{empresa?.nomeFantasia || empresa?.razaoSocial || ''}</b>
               {empresa?.cnpj && <span>CNPJ {formatarCnpj(empresa.cnpj)}</span>}
@@ -482,7 +467,7 @@ export function EngVisitaRelatorio() {
                     const n = l * 2 + k + 1;
                     return (
                       <figure key={f.id}>
-                        <img src={`/api${apiBase(obraId!, visitaId!)}/fotos/${f.id}`} alt={f.legenda || `Foto ${n}`} />
+                        <img src={urlFoto(f.id)} alt={f.legenda || `Foto ${n}`} />
                         <figcaption>Foto {n}{f.legenda ? ` · ${f.legenda}` : ''}</figcaption>
                       </figure>
                     );
@@ -517,6 +502,49 @@ export function EngVisitaRelatorio() {
         </footer>
         </div>
       </article>
+  );
+}
+
+function ItemRelatorio({ n, texto }: { n: number; texto: string }) {
+  return (
+    <div className="rel-item">
+      <span>{n}</span>
+      <p>{texto}</p>
+    </div>
+  );
+}
+
+/** Relatório da visita para o cliente: logo, cores e dados da empresa; sai em PDF pela janela de impressão. */
+export function EngVisitaRelatorio() {
+  const { obraId, visitaId } = useParams();
+  const [dados, setDados] = useState<VisitaCompleta | null>(null);
+  const [empresa, setEmpresa] = useState<Empresa | null>(null);
+  const [erro, setErro] = useState('');
+  const [pagina, setPagina] = useState<Impressao>({ orientacao: 'retrato', papel: 'A4' });
+
+  useEffect(() => {
+    api<VisitaCompleta>(`${apiBase(obraId!, visitaId!)}`).then(setDados).catch((e) => setErro((e as Error).message));
+    api<{ empresa: Empresa }>('/empresa').then((r) => setEmpresa(r.empresa)).catch(() => setEmpresa(null));
+  }, [obraId, visitaId]);
+
+  if (!dados) return erro ? <div className="alerta alerta-erro" role="alert">{erro}</div> : <p className="muted">Carregando…</p>;
+  const { visita, obra } = dados;
+  return (
+    <>
+      <div className="acoes nao-imprimir" style={{ alignItems: 'center' }}>
+        <Link className="small" to={`/eng/visitas/${obraId}/${visitaId}`}>← Voltar à visita</Link>
+        <OpcoesPagina valor={pagina} aoMudar={setPagina} />
+        <button className="btn btn-primario" type="button" onClick={() => imprimirPagina(pagina)}>Imprimir / salvar em PDF</button>
+      </div>
+      {erro && <div className="alerta alerta-erro nao-imprimir" role="alert">{erro}</div>}
+
+      <RelatorioVisitaArtigo
+        empresa={empresa}
+        visita={visita}
+        obra={obra}
+        urlFoto={(fotoId) => `/api${apiBase(obraId!, visitaId!)}/fotos/${fotoId}`}
+        urlLogo={`/api/empresa/logo?v=${(empresa as { logoVersao?: number } | null)?.logoVersao ?? 0}`}
+      />
     </>
   );
 }

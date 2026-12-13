@@ -14,11 +14,11 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 498 rotas, 14 públicas, 4 do legado da concreteira.
+Total: 505 rotas, 17 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
-162 rotas.
+166 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -177,6 +177,10 @@ Total: 498 rotas, 14 públicas, 4 do legado da concreteira.
 | `DELETE /api/eng/obras/{obraId}/visitas/{id}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
 | `POST /api/eng/obras/{obraId}/visitas/{id}/assinaturas` | Assinatura do responsável pela visita, desenhada na tela do celular (quem está logado). | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `nome`*, `imagem`* |
 | `POST /api/eng/obras/{obraId}/visitas/{id}/link-assinatura` | Gera o link para o dono da obra assinar a visita, sem login. Vale 30 dias; um link novo substitui o anterior. | Dono, Gestor, Orçamentista, Engenheiro de obra |  |  |
+| `PUT /api/eng/obras/{obraId}/contato-cliente` | Contato do cliente (dono) na obra: vem marcado por padrão na janela de envio do relatório. | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `nome`, `email` |
+| `GET /api/eng/obras/{obraId}/visitas/{id}/envio` | Dados da janela "Enviar ao cliente": contato da obra, destinatários usados antes, histórico e estado da IA. | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
+| `POST /api/eng/obras/{obraId}/visitas/{id}/mensagem-ia` | A IA sugere assunto e mensagem a partir das anotações. Nada é enviado: o engenheiro revisa na tela. | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `tom`, `destinatario` |
+| `POST /api/eng/obras/{obraId}/visitas/{id}/enviar` | Envia o relatório por e-mail: link público do relatório (90 dias), registro no histórico e, se pedido, cópia ao engenheiro. | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `para`*, `copiaParaMim`, `assunto`*, `mensagem` |
 | `POST /api/eng/obras/{obraId}/visitas/{id}/fotos` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `imagem`*, `tipo`*, `legenda` |
 | `GET /api/eng/obras/{obraId}/visitas/{id}/fotos/{fotoId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `PUT /api/eng/obras/{obraId}/visitas/{id}/fotos/{fotoId}` |  | Dono, Gestor, Orçamentista, Engenheiro de obra |  | `legenda` |
@@ -587,7 +591,7 @@ Total: 498 rotas, 14 públicas, 4 do legado da concreteira.
 
 ## Links públicos
 
-9 rotas.
+12 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -600,6 +604,9 @@ Total: 498 rotas, 14 públicas, 4 do legado da concreteira.
 | `POST /api/aceite/{codigo}` | Aceite: grava quem aceitou, quando e de qual IP, e abre o período de testes a partir de hoje. | Pública |  | `nome`*, `cargo`*, `documento`*, `concordo`* |
 | `GET /api/assinatura/{token}` |  | Pública |  |  |
 | `POST /api/assinatura/{token}` |  | Pública |  | `nome`*, `imagem`* |
+| `GET /api/relatorio-visita/{token}` |  | Pública |  |  |
+| `GET /api/relatorio-visita/{token}/fotos/{fotoId}` |  | Pública |  |  |
+| `GET /api/relatorio-visita/{token}/logo` |  | Pública |  |  |
 
 ## Integrações
 

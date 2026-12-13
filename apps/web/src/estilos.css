@@ -1200,3 +1200,12 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
   .detalhe-relatorio .col-doc, .detalhe-relatorio .col-cat { display: none; }
   .relatorio .linha-detalhe > td { padding-left: 12px; }
 }
+
+/* Relatório da visita aberto pelo cliente (link do e-mail) e janela de envio ao cliente. */
+.pagina-publica { margin: 0 auto; padding: 16px; }
+.janela-fundo { position: fixed; inset: 0; background: rgba(31, 35, 40, .55); z-index: 50; display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 24px 12px; }
+.janela { background: var(--surface-card); border-radius: 14px; width: 100%; max-width: 640px; padding: 22px 24px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.janela h2 { margin: 0 0 4px; }
+.janela .envio-dest { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--divider); }
+.janela .envio-dest input { margin-top: 3px; width: auto; }
+.btn-ia { background: #efe8fb; border-color: #efe8fb; color: #5b2a9e; }
