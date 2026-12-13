@@ -4,6 +4,7 @@ import { timingSafeEqual } from 'node:crypto';
 
 export type AcessoConta = {
   vinculado: boolean;
+  linkPlanos?: string;
   situacao: string;
   diasAtraso?: number;
   diasParaBloqueio?: number | null;

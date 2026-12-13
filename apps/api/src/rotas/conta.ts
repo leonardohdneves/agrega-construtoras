@@ -6,7 +6,11 @@ import { emTransacao } from '../db.ts';
 import { auditar } from '../auditoria.ts';
 import { ErroHttp } from '../lib/erros.ts';
 import { contratoComBase } from '../lib/modulos.ts';
-import { PACOTES } from '../lib/pacotes.ts';
+import { PACOTES, NOMES_PACOTE } from '../lib/pacotes.ts';
+import { MODULOS, NOMES_MODULO } from '../lib/modulos.ts';
+import { esquemaContrato } from '../esquemas.ts';
+import { empresaPublica } from '../formatos.ts';
+import { aplicarContratoEmpresa } from './admin.ts';
 import { chaveDoContaConfere, hashDoContaParaErp } from '../lib/conta.ts';
 import { aplicarPlanoPadrao } from './financeiro.ts';
 
@@ -25,9 +29,41 @@ export function rotasConta(banco: Banco) {
       if (!chaveDoContaConfere(req.headers['x-app-key'])) throw new ErroHttp(401, 'Chave inválida.');
     });
 
-    app.get('/empresas', async () => {
+    app.get<{ Querystring: { detalhe?: string } }>('/empresas', async (req) => {
+      if (req.query.detalhe) {
+        // Cadastro completo, só leitura, para o Conta importar as empresas (CNPJ, contato, dono e usuários ativos).
+        const d = await banco.query(
+          `SELECT e.id, e.razao_social AS nome, e.cnpj, e.email, e.cidade, e.ativo,
+                  (SELECT u.email FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'dono' AND u.excluido_em IS NULL ORDER BY u.criado_em LIMIT 1) AS "donoEmail",
+                  (SELECT u.nome FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'dono' AND u.excluido_em IS NULL ORDER BY u.criado_em LIMIT 1) AS "donoNome",
+                  (SELECT count(*)::int FROM usuarios u WHERE u.empresa_id = e.id AND u.ativo AND u.excluido_em IS NULL) AS usuarios
+             FROM empresas e WHERE e.excluido_em IS NULL ORDER BY e.razao_social`,
+        );
+        return d.rows;
+      }
       const r = await banco.query('SELECT id, razao_social AS nome FROM empresas WHERE excluido_em IS NULL ORDER BY razao_social');
       return r.rows;
+    });
+
+    // O Conta define o contrato (pacote, módulos, recursos, limites). Mesmo esquema e mesma gravação da tela de contrato do ERP.
+    app.get('/catalogo', async () => ({
+      pacotes: Object.entries(PACOTES).map(([id, p]) => ({ id, nome: NOMES_PACOTE[id as keyof typeof NOMES_PACOTE], modulos: p.modulos, limiteObras: p.limiteObras, limiteUsuarios: p.limiteUsuarios })).concat([{ id: 'personalizado', nome: NOMES_PACOTE.personalizado, modulos: [], limiteObras: null, limiteUsuarios: null }]),
+      modulos: MODULOS.filter((m) => m !== 'configuracoes').map((id) => ({ id, nome: NOMES_MODULO[id] })),
+      recursos: ['canteiro_horizontal', 'canteiro_vertical', 'centrais'],
+    }));
+    const idOk = (ref: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref);
+    app.get<{ Params: { ref: string } }>('/empresas/:ref/contrato', async (req) => {
+      if (!idOk(req.params.ref)) throw new ErroHttp(404, 'Empresa não encontrada.');
+      const e = (await banco.query('SELECT * FROM empresas WHERE id = $1 AND excluido_em IS NULL', [req.params.ref])).rows[0];
+      if (!e) throw new ErroHttp(404, 'Empresa não encontrada.');
+      const c = empresaPublica(e).contrato; // só o que o esquema de gravação aceita de volta (sem teste, sem módulo base)
+      return { pacote: c.pacote, modulos: c.modulos.filter((m: string) => m !== 'configuracoes'), recursos: c.recursos, limiteObras: c.limiteObras, limiteUsuarios: c.limiteUsuarios };
+    });
+    app.put<{ Params: { ref: string } }>('/empresas/:ref/contrato', async (req) => {
+      if (!idOk(req.params.ref)) throw new ErroHttp(404, 'Empresa não encontrada.');
+      const d = esquemaContrato.parse(req.body);
+      await aplicarContratoEmpresa(banco, req.params.ref, d, null);
+      return { ok: true };
     });
 
     app.post('/criar-empresa', async (req, reply) => {

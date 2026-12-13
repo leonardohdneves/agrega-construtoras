@@ -136,7 +136,7 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
     if (u.empresa_id && u.perfil !== 'admin_sistema' && !consultaPermitidaAoLeitor(req.method, caminhoDaRota(req))) {
       const acesso = await acessoDaEmpresa(u.empresa_id);
       if (!acesso.regras.podeEditar) {
-        throw new ErroHttp(402, 'A assinatura da sua empresa está em modo somente leitura por atraso no pagamento. Regularize para voltar a editar.', { somenteLeitura: true, cobranca: true });
+        throw new ErroHttp(402, acesso.regras.motivo === 'early_access_expirado' ? 'O período de teste (early access) da sua empresa terminou. Contrate um plano para voltar a editar.' : 'A assinatura da sua empresa está em modo somente leitura por atraso no pagamento. Regularize para voltar a editar.', { somenteLeitura: true, cobranca: true });
       }
     }
     const pedido = { perfil: u.perfil, perfilSecundario: u.perfil_secundario, modulos: lista, perfisRota: perfis, url: caminhoDaRota(req), metodo: req.method };

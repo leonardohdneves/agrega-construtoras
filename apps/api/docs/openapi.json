@@ -2141,7 +2141,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:39"
+        "x-fonte": "src/rotas/admin.ts:82"
       }
     },
     "/api/admin/avisos": {
@@ -2179,7 +2179,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:53"
+        "x-fonte": "src/rotas/admin.ts:96"
       }
     },
     "/api/admin/avisos/{id}/lido": {
@@ -2226,7 +2226,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:62"
+        "x-fonte": "src/rotas/admin.ts:105"
       }
     },
     "/api/admin/empresas": {
@@ -2263,7 +2263,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:68"
+        "x-fonte": "src/rotas/admin.ts:111"
       },
       "post": {
         "requestBody": {
@@ -2475,7 +2475,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:273"
+        "x-fonte": "src/rotas/admin.ts:280"
       }
     },
     "/api/admin/empresas/{id}/dados": {
@@ -2523,7 +2523,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:77"
+        "x-fonte": "src/rotas/admin.ts:120"
       }
     },
     "/api/admin/empresas/{id}/apresentacao": {
@@ -2571,7 +2571,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:89"
+        "x-fonte": "src/rotas/admin.ts:132"
       }
     },
     "/api/admin/acompanhamento": {
@@ -2609,7 +2609,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:100"
+        "x-fonte": "src/rotas/admin.ts:143"
       }
     },
     "/api/admin/empresas/{id}/aceite": {
@@ -2657,7 +2657,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:143"
+        "x-fonte": "src/rotas/admin.ts:186"
       }
     },
     "/api/admin/proposta/condicoes": {
@@ -2695,7 +2695,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:159"
+        "x-fonte": "src/rotas/admin.ts:202"
       }
     },
     "/api/admin/empresas/{id}/proposta": {
@@ -2743,7 +2743,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:162"
+        "x-fonte": "src/rotas/admin.ts:205"
       }
     },
     "/api/admin/empresas/{id}/contrato": {
@@ -2848,7 +2848,8 @@
           "Administrativo"
         ],
         "operationId": "put_admin_empresas_id_contrato",
-        "summary": "Contrato da construtora: pacote vendido, módulos liberados e limites de obras e usuários.",
+        "summary": "Contrato da construtora: pacote vendido, módulos liberados e limites de obras e usuários. Com CRIACAO_PELO_CONTA=1 o ...",
+        "description": "Contrato da construtora: pacote vendido, módulos liberados e limites de obras e usuários. Com CRIACAO_PELO_CONTA=1 o contrato é definido só no Agrega Conta (rota /api/conta/empresas/:ref/contrato).",
         "security": [
           {
             "sessao": []
@@ -2862,7 +2863,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:203"
+        "x-fonte": "src/rotas/admin.ts:247"
       }
     },
     "/api/admin/empresas/{id}/contrato/historico": {
@@ -2909,7 +2910,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/admin.ts:246"
+        "x-fonte": "src/rotas/admin.ts:253"
       }
     },
     "/api/conta/empresas": {
@@ -2943,7 +2944,139 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:28"
+        "x-fonte": "src/rotas/conta.ts:32",
+        "parameters": [
+          {
+            "name": "detalhe",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/conta/catalogo": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Agrega Conta (cobrança)"
+        ],
+        "operationId": "get_conta_catalogo",
+        "summary": "O Conta define o contrato (pacote, módulos, recursos, limites). Mesmo esquema e mesma gravação da tela de contrato do...",
+        "description": "O Conta define o contrato (pacote, módulos, recursos, limites). Mesmo esquema e mesma gravação da tela de contrato do ERP.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/conta.ts:49"
+      }
+    },
+    "/api/conta/empresas/{ref}/contrato": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "ref",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Agrega Conta (cobrança)"
+        ],
+        "operationId": "get_conta_empresas_ref_contrato",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/conta.ts:55"
+      },
+      "put": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "ref",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Agrega Conta (cobrança)"
+        ],
+        "operationId": "put_conta_empresas_ref_contrato",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/conta.ts:61"
       }
     },
     "/api/conta/criar-empresa": {
@@ -2977,7 +3110,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:33"
+        "x-fonte": "src/rotas/conta.ts:68"
       }
     },
     "/api/admin/backups": {

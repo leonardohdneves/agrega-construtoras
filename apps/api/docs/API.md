@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 494 rotas, 14 públicas, 4 do legado da concreteira.
+Total: 497 rotas, 14 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -484,7 +484,7 @@ Total: 494 rotas, 14 públicas, 4 do legado da concreteira.
 | `POST /api/admin/empresas/{id}/aceite` | Link de aceite do período de testes para uma construtora cadastrada. Quem aceita pelo link inicia o teste dela. | Administrador do sistema, Administrativo |  |  |
 | `GET /api/admin/proposta/condicoes` | Condições padrão da proposta: o painel usa para preencher o formulário de condições. | Administrador do sistema, Administrativo |  |  |
 | `GET /api/admin/empresas/{id}/proposta` | Proposta comercial de uma construtora já cadastrada: pacote e limites do contrato, dono como responsável. | Administrador do sistema, Administrativo |  |  |
-| `PUT /api/admin/empresas/{id}/contrato` | Contrato da construtora: pacote vendido, módulos liberados e limites de obras e usuários. | Administrador do sistema, Administrativo |  | `pacote`*, `modulos`, `recursos`, `limiteObras`*, `limiteUsuarios`*, `testeFim` |
+| `PUT /api/admin/empresas/{id}/contrato` | Contrato da construtora: pacote vendido, módulos liberados e limites de obras e usuários. Com CRIACAO_PELO_CONTA=1 o contrato é definido só no Agrega Conta (rota /api/conta/empresas/:ref/contrato). | Administrador do sistema, Administrativo |  | `pacote`*, `modulos`, `recursos`, `limiteObras`*, `limiteUsuarios`*, `testeFim` |
 | `GET /api/admin/empresas/{id}/contrato/historico` |  | Administrador do sistema, Administrativo |  |  |
 | `GET /api/admin/backups` |  | Administrador do sistema, Administrativo |  |  |
 | `POST /api/admin/backups` |  | Administrador do sistema, Administrativo |  |  |
@@ -610,11 +610,14 @@ Total: 494 rotas, 14 públicas, 4 do legado da concreteira.
 
 ## Agrega Conta (cobrança)
 
-2 rotas.
+5 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
-| `GET /api/conta/empresas` |  | Ninguém |  |  |
+| `GET /api/conta/empresas` |  | Ninguém | `detalhe` |  |
+| `GET /api/conta/catalogo` | O Conta define o contrato (pacote, módulos, recursos, limites). Mesmo esquema e mesma gravação da tela de contrato do ERP. | Ninguém |  |  |
+| `GET /api/conta/empresas/{ref}/contrato` |  | Ninguém |  |  |
+| `PUT /api/conta/empresas/{ref}/contrato` |  | Ninguém |  |  |
 | `POST /api/conta/criar-empresa` |  | Ninguém |  |  |
 
 ## Sistema
