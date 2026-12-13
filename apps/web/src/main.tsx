@@ -10,6 +10,7 @@ import { ProvedorSessao, useSessao } from './sessao';
 import { podeAcessar } from './acesso';
 import { Layout } from './componentes/Layout';
 import { Entrar } from './paginas/Entrar';
+import { EsqueciSenha } from './paginas/EsqueciSenha';
 import { PortaEntrada } from './componentes/EscolhaTipo';
 import { Painel } from './paginas/Painel';
 import { Empresa } from './paginas/Empresa';
@@ -123,6 +124,7 @@ createRoot(document.getElementById('raiz')!).render(
       <BrowserRouter>
         <Routes>
           <Route path="/entrar" element={<Entrar />} />
+          <Route path="/esqueci" element={<EsqueciSenha />} />
           <Route path="/interesse" element={<Interesse />} />
           <Route path="/aceite/:codigo" element={<Aceite />} />
           <Route path="/oauth/authorize" element={<OAuthAutorizar />} />

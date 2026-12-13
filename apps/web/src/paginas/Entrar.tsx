@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useSessao } from '../sessao';
 import { Logo } from '../componentes/Logo';
 import { chaveDeAcessoDisponivel } from '../componentes/chaveAcesso';
@@ -77,7 +78,7 @@ export function Entrar() {
               <span className="small muted">Use a digital ou o rosto do celular. Cadastre em Minha conta, depois de entrar com a senha.</span>
             </>
           )}
-          <span className="small muted">Esqueceu a senha? Peça ao dono da empresa para definir uma nova em Usuários.</span>
+          <Link className="small" to="/esqueci">Esqueci minha senha</Link>
         </form>
       </div>
     </div>

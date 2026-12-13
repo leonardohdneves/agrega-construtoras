@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 492 rotas, 12 públicas, 4 do legado da concreteira.
+Total: 494 rotas, 14 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -518,11 +518,13 @@ Total: 492 rotas, 12 públicas, 4 do legado da concreteira.
 
 ## Autenticação
 
-14 rotas.
+16 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
 | `POST /api/auth/entrar` |  | Pública |  | `email`*, `senha`* |
+| `POST /api/auth/esqueci` |  | Pública |  | `email`* |
+| `POST /api/auth/redefinir` |  | Pública |  | `email`*, `codigo`*, `novaSenha`* |
 | `POST /api/auth/sair` |  | Pública |  |  |
 | `GET /api/auth/eu` |  | Todos |  |  |
 | `PUT /api/auth/senha` |  | Todos |  | `senhaAtual`*, `novaSenha`* |
