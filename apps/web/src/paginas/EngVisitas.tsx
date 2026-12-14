@@ -17,7 +17,7 @@ type Assinatura = { papel: 'responsavel' | 'dono_obra'; nome: string; imagem: st
 
 type VisitaCompleta = {
   visita: { id: string; numero: number; data: string; responsavel: string | null; observacoes: string | null; fotos: FotoVisita[]; assinaturas: Assinatura[] };
-  obra: { id: string; codigo: string; nome: string; endereco: string | null; cidade: string | null; uf: string | null; responsavel: string | null };
+  obra: { cliente?: string | null; id: string; codigo: string; nome: string; endereco: string | null; cidade: string | null; uf: string | null; responsavel: string | null };
 };
 
 const base = (obraId: string, visitaId?: string) => `/eng/visitas/${obraId}${visitaId ? `/${visitaId}` : ''}`;
@@ -354,7 +354,7 @@ export function EngVisitaDetalhe() {
             )}
           </div>
           <div style={{ minWidth: 0 }}>
-            <h3 style={{ fontSize: 15 }}>Dono da obra</h3>
+            <h3 style={{ fontSize: 15 }}>{obra.cliente || 'Dono da obra'}</h3>
             {visita.assinaturas.find((a) => a.papel === 'dono_obra') ? (
               (() => {
                 const a = visita.assinaturas.find((x) => x.papel === 'dono_obra')!;
@@ -503,7 +503,7 @@ export function RelatorioVisitaArtigo({ empresa, visita, obra, urlFoto, urlLogo 
             {assinaturaDono && <img className="rel-assinatura-img" src={assinaturaDono.imagem} alt={`Assinatura de ${assinaturaDono.nome}`} />}
             <span className="rel-linha" />
             <b>{assinaturaDono?.nome || ' '}</b>
-            <small>Dono da obra</small>
+            <small>{obra.cliente || 'Dono da obra'}</small>
             {assinaturaDono && <small>Assinado em {formatarDataHora(assinaturaDono.assinado_em)}</small>}
           </div>
         </section>

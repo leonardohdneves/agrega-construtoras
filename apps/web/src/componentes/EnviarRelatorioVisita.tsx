@@ -4,6 +4,7 @@ import { api, formatarDataHora } from '../api';
 // Janela "Enviar ao cliente": destinatários, assunto, mensagem (com sugestão da IA) e histórico de envios da visita.
 type Envio = { id: string; para: string[]; situacao: string; enviadoEm: string; enviadoPor: string | null };
 type Info = {
+  cliente: { nome: string; email: string | null; empresa: boolean } | null;
   contato: { nome: string | null; email: string } | null;
   anteriores: string[];
   envios: Envio[];
@@ -33,7 +34,7 @@ export function EnviarRelatorioVisita({ obraId, visitaId, aoFechar, aoEnviar }: 
   function carregar() {
     return api<Info>(`${base}/envio`).then((r) => {
       setInfo(r);
-      setMarcados((m) => (m.length ? m : r.contato ? [r.contato.email] : []));
+      setMarcados((m) => (m.length ? m : r.contato ? [r.contato.email] : r.cliente?.email ? [r.cliente.email] : []));
       setAssunto((a) => a || r.assuntoPadrao);
     }).catch((e) => setErro((e as Error).message));
   }
@@ -46,7 +47,7 @@ export function EnviarRelatorioVisita({ obraId, visitaId, aoFechar, aoEnviar }: 
     setErro('');
     setGerando(true);
     try {
-      const r = await api<{ assunto: string; mensagem: string }>(`${base}/mensagem-ia`, { metodo: 'POST', corpo: { tom, destinatario: info?.contato?.nome ?? null } });
+      const r = await api<{ assunto: string; mensagem: string }>(`${base}/mensagem-ia`, { metodo: 'POST', corpo: { tom, destinatario: info?.contato?.nome ?? info?.cliente?.nome ?? null, destinatarioEmpresa: !info?.contato?.nome && !!info?.cliente?.empresa } });
       setAssunto(r.assunto);
       setMensagem(r.mensagem);
       setGeradoPorIa(true);
@@ -104,7 +105,16 @@ export function EnviarRelatorioVisita({ obraId, visitaId, aoFechar, aoEnviar }: 
                 <span><b>{info.contato.nome || 'Cliente da obra'}</b> · contato da obra<br /><span className="small muted">{info.contato.email}</span></span>
               </label>
             )}
-            {info.anteriores.map((e) => (
+            {info.cliente?.email && info.cliente.email !== info.contato?.email && (
+              <label className="envio-dest">
+                <input type="checkbox" checked={marcados.includes(info.cliente.email)} onChange={() => alternar(info.cliente!.email!)} />
+                <span><b>{info.cliente.nome}</b> · cliente do contrato<br /><span className="small muted">{info.cliente.email} · do cadastro de clientes</span></span>
+              </label>
+            )}
+            {info.cliente && !info.cliente.email && !info.contato && (
+              <div className="alerta alerta-aviso">O cadastro do cliente {info.cliente.nome} não tem e-mail. Cadastre o e-mail em Clientes ou informe um contato abaixo.</div>
+            )}
+            {info.anteriores.filter((e) => e !== info.cliente?.email).map((e) => (
               <label key={e} className="envio-dest">
                 <input type="checkbox" checked={marcados.includes(e)} onChange={() => alternar(e)} />
                 <span>{e}<br /><span className="small muted">usado em envio anterior desta obra</span></span>
