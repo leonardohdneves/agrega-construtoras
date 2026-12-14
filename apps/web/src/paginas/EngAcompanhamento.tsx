@@ -216,7 +216,11 @@ function ChaveIncorporadoras({ obraId, setErro }: { obraId: string; setErro: (m:
 
   useEffect(() => {
     setE(null);
-    api<EstadoChave>(`/eng/obras/${obraId}/chave-acompanhamento`).then(setE).catch((x) => setErro((x as Error).message));
+    // Só quem administra a empresa gerencia a chave. Para os demais perfis o cartão some em silêncio, sem tarja de erro.
+    api<EstadoChave>(`/eng/obras/${obraId}/chave-acompanhamento`).then(setE).catch((x) => {
+      if (x instanceof ErroApi && x.status === 403) return;
+      setErro((x as Error).message);
+    });
   }, [obraId]);
 
   async function gerar() {
