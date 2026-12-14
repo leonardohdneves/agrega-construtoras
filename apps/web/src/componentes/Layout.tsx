@@ -6,7 +6,7 @@ import { useSessao } from '../sessao';
 import { Logo } from './Logo';
 import { lerEscolha } from './EscolhaTipo';
 import { modoAtual, PERFIS_CAMPO, salvarModo } from '../modo';
-import { abrirNovidades, iniciarNovidades } from '../novidades';
+import { abrirNovidades, iniciarAjuda, iniciarNovidades } from '../novidades';
 
 const ORDEM_CONSTRUTORA = ['engenharia', 'suprimentos', 'financeiro', 'comercial', 'incorporacao', 'laudos', 'gerencial', 'administrativo', 'configuracoes'];
 import {
@@ -314,6 +314,11 @@ export function Layout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [usuario?.id, usuario?.senhaProvisoria, nomeEmpresa, carregando, pularNovidades]);
 
+  // Botão "Ajuda em vídeo" (menu lateral e gaveta do celular): aparece só se o Leo cadastrou a playlist no Conta.
+  useEffect(() => {
+    if (usuario) document.querySelectorAll<HTMLAnchorElement>('a.ajuda').forEach((a) => void iniciarAjuda(a));
+  }, [usuario?.id, gaveta]);
+
   if (!usuario) return null;
   const perfil = usuario.perfil;
   const gestao = perfil === 'dono' || perfil === 'gestor';
@@ -345,6 +350,9 @@ export function Layout() {
       <button type="button" onClick={() => novidadesOpcoes && abrirNovidades(novidadesOpcoes)}>
         Novidades
       </button>
+      <a className="ajuda" hidden>
+        Ajuda em vídeo
+      </a>
       <button type="button" onClick={aoSair}>
         Sair
       </button>

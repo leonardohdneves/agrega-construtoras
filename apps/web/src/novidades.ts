@@ -4,7 +4,11 @@
 const HUB = (import.meta.env.VITE_HUB_URL as string | undefined) ?? 'https://hub.agregaerp.com.br';
 
 type Opcoes = { org?: string; admin?: boolean; nome?: string; usuario?: string; pular?: boolean };
-type Api = { iniciar: (o: Record<string, unknown>) => Promise<boolean>; abrir: (o: Record<string, unknown>) => Promise<boolean> };
+type Api = {
+  iniciar: (o: Record<string, unknown>) => Promise<boolean>;
+  abrir: (o: Record<string, unknown>) => Promise<boolean>;
+  ajuda: (el: HTMLAnchorElement, o: Record<string, unknown>) => Promise<string>;
+};
 declare global {
   interface Window {
     AgregaNovidades?: Api;
@@ -38,4 +42,11 @@ export async function iniciarNovidades(o: Opcoes) {
 export async function abrirNovidades(o: Opcoes) {
   const a = await carregar();
   await a?.abrir({ app: 'erp', base: HUB, ...o }).catch(() => false);
+}
+
+/** Botão "Ajuda em vídeo": o link da playlist vem do cadastro no Agrega Conta (via Hub); sem link, o botão fica escondido. */
+export async function iniciarAjuda(el: HTMLAnchorElement | null) {
+  if (!el) return;
+  const a = await carregar();
+  await a?.ajuda(el, { app: 'erp', base: HUB }).catch(() => '');
 }
