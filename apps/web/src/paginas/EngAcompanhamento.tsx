@@ -100,7 +100,7 @@ function PainelAcompanhamento({ obraId, setErro }: { obraId: string; setErro: (m
 
   return (
     <>
-      <ChaveIncorporadoras obraId={obraId} setErro={setErro} />
+      <ChaveIncorporadoras obraId={obraId} />
       <form className="card form" onSubmit={salvar}>
         <div className="acoes" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
           <div>
@@ -209,17 +209,22 @@ function PainelAcompanhamento({ obraId, setErro }: { obraId: string; setErro: (m
 type EstadoChave = { ativa: boolean; prefixo?: string; criadaEm?: string; ultimoUsoEm?: string | null; chave?: string };
 
 /** Integração com o Agrega Incorporadoras: chave somente leitura para a incorporadora acompanhar o avanço desta obra. */
-function ChaveIncorporadoras({ obraId, setErro }: { obraId: string; setErro: (m: string) => void }) {
+function ChaveIncorporadoras({ obraId }: { obraId: string }) {
   const [e, setE] = useState<EstadoChave | null>(null);
+  // Erros da chave aparecem dentro do próprio cartão, citando a integração, e nunca na tarja geral da tela de medição.
+  const [erroChave, setErroChave] = useState('');
+  const setErro = (m: string) => setErroChave(m ? `Integração com o Agrega Incorporadoras: ${m}` : '');
   const [ocupado, setOcupado] = useState(false);
   const [copiado, setCopiado] = useState(false);
+  const [semPermissao, setSemPermissao] = useState(false);
 
   useEffect(() => {
     setE(null);
-    // Só quem administra a empresa gerencia a chave. Para os demais perfis o cartão some em silêncio, sem tarja de erro.
+    setSemPermissao(false);
+    setErroChave('');
     api<EstadoChave>(`/eng/obras/${obraId}/chave-acompanhamento`).then(setE).catch((x) => {
-      if (x instanceof ErroApi && x.status === 403) return;
-      setErro((x as Error).message);
+      if (x instanceof ErroApi && x.status === 403) setSemPermissao(true);
+      else setErro((x as Error).message);
     });
   }, [obraId]);
 
@@ -247,13 +252,24 @@ function ChaveIncorporadoras({ obraId, setErro }: { obraId: string; setErro: (m:
     }
   }
 
-  if (!e) return null;
+  if (!e && !semPermissao && !erroChave) return null;
+  if (!e) {
+    return (
+      <section className="card" aria-label="Integração com o Agrega Incorporadoras">
+        <h2 style={{ margin: 0 }}>Integração com o Agrega Incorporadoras</h2>
+        <p className="small muted" style={{ marginTop: 4 }}>
+          {semPermissao ? 'Seu perfil não pode gerenciar a chave desta integração. Só o dono ou o gestor da empresa gera e revoga a chave. A medição abaixo não é afetada.' : erroChave}
+        </p>
+      </section>
+    );
+  }
   return (
     <section className="card" aria-label="Integração com o Agrega Incorporadoras">
       <h2 style={{ margin: 0 }}>Integração com o Agrega Incorporadoras</h2>
       <p className="small muted" style={{ marginTop: 4 }}>
         A chave de acompanhamento deixa a incorporadora ler o avanço físico, a Curva S e as datas desta obra. É somente leitura: não dá acesso a financeiro, fornecedores nem pessoas.
       </p>
+      {erroChave && <p role="alert" className="small" style={{ color: 'var(--erro, #b3261e)' }}>{erroChave}</p>}
       {e.chave && (
         <div role="status" style={{ margin: '10px 0' }}>
           <p className="small" style={{ margin: '0 0 4px' }}><b>Copie agora.</b> Por segurança, esta chave não aparece de novo.</p>
