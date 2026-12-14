@@ -59,6 +59,20 @@ async function visitaDaObra(c: Cliente | Banco, empresaId: string, obraId: strin
   return r.rows[0] as { id: string; numero: number; data: string; responsavel: string | null; observacoes: string | null };
 }
 
+/** Cliente da obra pelo cadastro: o do contrato vigente mais recente. */
+async function clienteDaObra(c: Cliente | Banco, empresaId: string, obraId: string) {
+  const r = await c.query(
+    `SELECT cl.razao_social, cl.nome_fantasia, cl.email, cl.tipo_pessoa
+       FROM contratos_cliente ct JOIN clientes cl ON cl.id = ct.cliente_id
+      WHERE ct.obra_id = $1 AND ct.empresa_id = $2 AND ct.status = 'vigente' AND cl.excluido_em IS NULL
+      ORDER BY ct.criado_em DESC LIMIT 1`,
+    [obraId, empresaId],
+  );
+  if (!r.rowCount) return null;
+  const x = r.rows[0];
+  return { nome: (x.nome_fantasia || x.razao_social) as string, email: ((x.email as string | null)?.trim().toLowerCase() || null), empresa: x.tipo_pessoa === 'PJ' };
+}
+
 const dataTexto = (d: unknown) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d));
 
 /** Código de verificação atual da visita (texto e fotos). */
@@ -83,7 +97,7 @@ const esquemaContatoCliente = z.object({
   nome: texto(120),
   email: z.string().trim().toLowerCase().email('E-mail inválido.').max(160).nullable().optional().or(z.literal('')).transform((v) => v || null),
 });
-const esquemaTomIa = z.object({ tom: z.enum(['formal', 'direto', 'amigavel']).default('formal'), destinatario: texto(120) });
+const esquemaTomIa = z.object({ tom: z.enum(['formal', 'direto', 'amigavel']).default('formal'), destinatario: texto(120), destinatarioEmpresa: z.boolean().optional() });
 const esquemaEnvio = z.object({
   para: z.array(z.string().trim().toLowerCase().email('Há um e-mail inválido na lista.').max(160)).min(1, 'Escolha ao menos um destinatário.').max(10, 'No máximo 10 destinatários.'),
   copiaParaMim: z.boolean().default(false),
@@ -265,7 +279,9 @@ export function rotasAcompanhamento(banco: Banco) {
       );
       const dono = (await banco.query(`SELECT 1 FROM visita_assinaturas WHERE visita_id = $1 AND papel = 'dono_obra'`, [v.id])).rowCount! > 0;
       const cfg = configEmail();
+      const cliente = await clienteDaObra(banco, empresaId, obra.id);
       return {
+        cliente,
         contato: contato?.email ? { nome: contato.nome as string | null, email: contato.email as string } : null,
         anteriores: anteriores.rows.map((r) => r.email as string).filter((e) => e !== contato?.email).slice(0, 8),
         envios: envios.rows.map((e) => ({ id: e.id as string, para: e.para as string[], situacao: e.situacao as string, enviadoEm: e.enviado_em as string, enviadoPor: (e.enviado_por ?? null) as string | null })),
@@ -285,7 +301,7 @@ export function rotasAcompanhamento(banco: Banco) {
       const v = await visitaDaObra(banco, empresaId, obra.id, req.params.id);
       if (!iaDisponivel()) throw new ErroHttp(503, 'A IA não está configurada neste ambiente.');
       try {
-        return await sugerirMensagem({ obra: obra.nome, numero: v.numero, data: dataTexto(v.data), responsavel: v.responsavel, observacoes: v.observacoes, destinatario: d.destinatario, tom: d.tom });
+        return await sugerirMensagem({ obra: obra.nome, numero: v.numero, data: dataTexto(v.data), responsavel: v.responsavel, observacoes: v.observacoes, destinatario: d.destinatario, destinatarioEmpresa: d.destinatarioEmpresa ?? false, tom: d.tom });
       } catch (e) {
         if (e instanceof ErroIa) throw new ErroHttp(502, e.message);
         throw new ErroHttp(502, 'A IA não devolveu um texto. Tente de novo.');
