@@ -1,4 +1,4 @@
-// Material publicitário: modelos para captar e apresentar o Agrega Construtoras. Só o administrador do sistema vê esta tela.
+// Material publicitário: modelos para captar e apresentar o Agrega ERP. Só o administrador do sistema vê esta tela.
 // O QR code do banner leva ao cadastro de interessados com a origem "banner-piloto": o retorno fica em Comercial › Interessados.
 import { useMemo } from 'react';
 import { qrSvg } from '../qr';
@@ -69,7 +69,7 @@ export function MaterialPublicitario() {
       <div className="cabecalho">
         <div className="titulo">
           <h1>Material publicitário</h1>
-          <span className="muted">Modelos para captar e apresentar o Agrega Construtoras.</span>
+          <span className="muted">Modelos para captar e apresentar o Agrega ERP.</span>
         </div>
       </div>
 

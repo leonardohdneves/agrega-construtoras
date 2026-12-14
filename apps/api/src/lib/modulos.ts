@@ -1,4 +1,4 @@
-// Módulos do Agrega Construtoras e o acesso de cada usuário: o padrão do perfil ou a lista escolhida pelo administrador.
+// Módulos do Agrega ERP e o acesso de cada usuário: o padrão do perfil ou a lista escolhida pelo administrador.
 import type { Perfil } from './token.ts';
 import { acessaFinanceiro } from './perfis.ts';
 

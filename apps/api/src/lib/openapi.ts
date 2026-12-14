@@ -18,7 +18,7 @@ export async function instalarDocumentacao(app: FastifyInstance): Promise<void> 
   await app.register(swagger, {
     openapi: {
       openapi: '3.0.3',
-      info: { title: 'Agrega Construtoras — API', version: '0' },
+      info: { title: 'Agrega ERP — API', version: '0' },
       components: {
         securitySchemes: {
           servidorMcp: { type: 'apiKey', in: 'header', name: 'X-MCP-Secret', description: 'Segredo compartilhado entre o servidor MCP e a API (MCP_API_SECRET). Só para as rotas de troca e renovação do OAuth.' },

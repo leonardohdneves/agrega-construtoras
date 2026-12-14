@@ -9,7 +9,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'Agrega Construtoras',
+        name: 'Agrega ERP',
         short_name: 'Agrega',
         description: 'ERP para construtoras: obras, engenharia e financeiro',
         lang: 'pt-BR',

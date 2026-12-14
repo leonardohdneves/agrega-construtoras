@@ -83,7 +83,7 @@ export function Interesse() {
     <main className="interesse">
       <form className="card form" onSubmit={enviar}>
         <Logo tamanho={28} />
-        <h1 style={{ marginTop: 16 }}>Quero testar o Agrega Construtoras</h1>
+        <h1 style={{ marginTop: 16 }}>Quero testar o Agrega ERP</h1>
         <p className="muted">Programa piloto com implantação assistida. Preencha os dados abaixo e entramos em contato.</p>
         <div className="campos">
           <div className="campo">

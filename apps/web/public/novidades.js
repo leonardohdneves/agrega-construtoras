@@ -1,6 +1,6 @@
 /* Cópia de agrega-hub/public/novidades.js (o original fica no Hub, que também guarda as notícias). Ao mudar lá, copie para cá. */
 /* Agrega · tela de novidades após o login.
-   Usado pelo Hub, pelo Agrega Construtoras (ERP) e pelo Agrega Incorporadoras.
+   Usado pelo Hub, pelo Agrega ERP (ERP) e pelo Agrega Incorporadoras.
    Uso em outro app, depois que o usuário entrou:
      <script src="https://hub.agregaerp.com.br/novidades.js" defer></script>
      AgregaNovidades.iniciar({ app: 'erp', org: 'Nome ou id da empresa', admin: true, nome: 'Leo' })

@@ -181,7 +181,7 @@ async function montar(): Promise<Documentacao> {
 
   const especificacao: Especificacao = { ...bruto, info: { ...bruto.info, version: versao }, paths: {} };
   especificacao.info.description = [
-    'API do Agrega Construtoras. Documento gerado do código por `npm run docs -w apps/api`; não edite à mão.',
+    'API do Agrega ERP. Documento gerado do código por `npm run docs -w apps/api`; não edite à mão.',
     '',
     '**Autenticação.** `POST /api/auth/entrar` com e-mail e senha devolve o cookie `agrega_sessao` (12 horas). Todas as rotas exigem esse cookie, menos as marcadas como públicas.',
     '',
@@ -283,7 +283,7 @@ function camposDoCorpo(op: Operacao): string {
 function paraMarkdown(e: Especificacao, grupos: string[], cobertura: Record<string, number>): string {
   const celula = (s: string) => s.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
   const linhas: string[] = [
-    '# API do Agrega Construtoras',
+    '# API do Agrega ERP',
     '',
     '> Gerado do código por `npm run docs -w apps/api`. Não edite à mão: mude a rota e gere de novo.',
     '> A versão completa, com tipos e limites de cada campo, está em [`openapi.json`](./openapi.json).',

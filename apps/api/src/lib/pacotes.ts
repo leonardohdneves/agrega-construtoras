@@ -1,4 +1,4 @@
-// Pacotes vendidos do Agrega Construtoras. Cada contrato guarda os módulos liberados e os limites da empresa;
+// Pacotes vendidos do Agrega ERP. Cada contrato guarda os módulos liberados e os limites da empresa;
 // o administrador do sistema pode ajustar qualquer um deles depois da venda.
 import type { Modulo } from './modulos.ts';
 

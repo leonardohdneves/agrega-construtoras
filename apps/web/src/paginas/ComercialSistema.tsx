@@ -1,4 +1,4 @@
-// Comercial do sistema (só o administrador): propostas e contratos com que o Agrega Construtoras é vendido às construtoras.
+// Comercial do sistema (só o administrador): propostas e contratos com que o Agrega ERP é vendido às construtoras.
 // Os modelos abertos aqui são os mesmos guardados no servidor; o contrato fica no documento de minuta.
 
 const PROPOSTA = '/api/admin/material/proposta-comercial.html';

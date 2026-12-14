@@ -1,4 +1,4 @@
-# API do Agrega Construtoras
+# API do Agrega ERP
 
 > Gerado do código por `npm run docs -w apps/api`. Não edite à mão: mude a rota e gere de novo.
 > A versão completa, com tipos e limites de cada campo, está em [`openapi.json`](./openapi.json).

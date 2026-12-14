@@ -9,7 +9,7 @@ import { ErroHttp } from '../lib/erros.ts';
 import { usuarioPublico } from '../formatos.ts';
 import { exigir, gravarSessao } from '../sessao.ts';
 
-const NOME_APP = 'Agrega Construtoras';
+const NOME_APP = 'Agrega ERP';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** O site em que a chave vale: o endereço pelo qual a pessoa abriu o app. */
