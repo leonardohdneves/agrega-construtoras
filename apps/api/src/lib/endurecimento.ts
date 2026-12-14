@@ -30,6 +30,7 @@ export function cabecalhosSeguranca(producao: boolean) {
   return async (_req: FastifyRequest, reply: FastifyReply, payload: unknown) => {
     reply.header('X-Content-Type-Options', 'nosniff');
     reply.header('X-Frame-Options', 'DENY');
+    reply.header('X-Robots-Tag', 'noindex, nofollow'); // app com login: não deve aparecer no Google (o site público é agregaerp.com.br)
     reply.header('Referrer-Policy', 'strict-origin-when-cross-origin');
     reply.header('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self)');
     reply.header('Content-Security-Policy', CSP);
