@@ -354,7 +354,7 @@ export function EngVisitaDetalhe() {
             )}
           </div>
           <div style={{ minWidth: 0 }}>
-            <h3 style={{ fontSize: 15 }}>Dono da obra</h3>
+            <h3 style={{ fontSize: 15 }}>{obra.cliente || 'Dono da obra'}</h3>
             {visita.assinaturas.find((a) => a.papel === 'dono_obra') ? (
               (() => {
                 const a = visita.assinaturas.find((x) => x.papel === 'dono_obra')!;
