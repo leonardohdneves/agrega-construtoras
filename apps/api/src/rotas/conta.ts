@@ -77,8 +77,8 @@ export function rotasConta(banco: Banco) {
       const id = await emTransacao(banco, async (c) => {
         const e = (
           await c.query(
-            `INSERT INTO empresas (razao_social, cnpj, regime_tributario, aliquotas_dre, email, contrato_pacote, modulos_contratados, limite_obras, limite_usuarios)
-             VALUES ($1, $2, 'simples', '{}'::jsonb, $3, 'obra', $4, $5, $6) RETURNING id`,
+            `INSERT INTO empresas (razao_social, cnpj, regime_tributario, aliquotas_dre, email, contrato_pacote, modulos_contratados, limite_obras, limite_usuarios, contrato_obrigatorio)
+             VALUES ($1, $2, 'simples', '{}'::jsonb, $3, 'obra', $4, $5, $6, true) RETURNING id`,
             [d.nome, d.cnpj, d.adminEmail, contratoComBase(PACOTES.obra.modulos), PACOTES.obra.limiteObras, d.usuarios ?? PACOTES.obra.limiteUsuarios],
           )
         ).rows[0];

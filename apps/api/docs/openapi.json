@@ -22015,7 +22015,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:464"
+        "x-fonte": "src/rotas/propostasObra.ts:469"
       }
     },
     "/api/com/contratos-cliente/relatorio": {
@@ -22162,7 +22162,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:325"
+        "x-fonte": "src/rotas/propostasObra.ts:329"
       }
     },
     "/api/com/obra-propostas/calcular": {
@@ -22424,7 +22424,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:358"
+        "x-fonte": "src/rotas/propostasObra.ts:363"
       }
     },
     "/api/com/obra-propostas/{id}": {
@@ -22473,7 +22473,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:365"
+        "x-fonte": "src/rotas/propostasObra.ts:370"
       },
       "put": {
         "requestBody": {
@@ -22781,7 +22781,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:470"
+        "x-fonte": "src/rotas/propostasObra.ts:475"
       }
     },
     "/api/com/obra-propostas/{id}/revisar-ia": {
@@ -22830,7 +22830,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:395"
+        "x-fonte": "src/rotas/propostasObra.ts:400"
       }
     },
     "/api/com/obra-propostas/{id}/enviar": {
@@ -22879,7 +22879,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:504"
+        "x-fonte": "src/rotas/propostasObra.ts:509"
       }
     },
     "/api/com/obra-propostas/{id}/recusar": {
@@ -22926,7 +22926,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:509"
+        "x-fonte": "src/rotas/propostasObra.ts:514"
       }
     },
     "/api/com/obra-propostas/{id}/cancelar": {
@@ -22975,7 +22975,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:516"
+        "x-fonte": "src/rotas/propostasObra.ts:521"
       }
     },
     "/api/com/obra-propostas/{id}/aceitar": {
@@ -23022,7 +23022,515 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/propostasObra.ts:526"
+        "x-fonte": "src/rotas/propostasObra.ts:531"
+      }
+    },
+    "/api/contratos-servico/disponiveis": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contrato do serviço"
+        ],
+        "operationId": "get_contratos_servico_disponiveis",
+        "summary": "Contratos vigentes ainda sem serviço ligado, do tipo certo para o serviço que está sendo criado (lista do formulário).",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "dono",
+            "gestor",
+            "engenheiro_obra",
+            "vendedor"
+          ]
+        },
+        "x-fonte": "src/rotas/contratos-servico.ts:61",
+        "parameters": [
+          {
+            "name": "servico",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/contratos-servico/sem-contrato": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contrato do serviço"
+        ],
+        "operationId": "get_contratos_servico_sem_contrato",
+        "summary": "Serviços que ainda não têm contrato vigente: é a fila de regularização.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "dono",
+            "gestor",
+            "engenheiro_obra",
+            "vendedor"
+          ]
+        },
+        "x-fonte": "src/rotas/contratos-servico.ts:77"
+      }
+    },
+    "/api/contratos-servico": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "acompanhamento",
+                      "administracao",
+                      "preco_global",
+                      "preco_unitario",
+                      "laudo",
+                      "servicos_tecnicos"
+                    ]
+                  },
+                  "clienteId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                  },
+                  "titulo": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "valor": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1000000000,
+                    "default": 0
+                  },
+                  "dataInicio": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "nullable": true
+                  },
+                  "dataFim": {
+                    "type": "string",
+                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+                    "nullable": true
+                  },
+                  "observacoes": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "nullable": true
+                  },
+                  "obraId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "nullable": true
+                  },
+                  "laudoId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "tipo",
+                  "clienteId",
+                  "titulo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contrato do serviço"
+        ],
+        "operationId": "post_contratos_servico",
+        "summary": "Contrato direto, sem proposta (serviço já fechado, contrato em papel). Não gera lançamentos a receber.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "dono",
+            "gestor"
+          ]
+        },
+        "x-fonte": "src/rotas/contratos-servico.ts:104"
+      }
+    },
+    "/api/contratos-servico/{id}/vincular": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "obraId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "nullable": true
+                  },
+                  "laudoId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                    "nullable": true
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contrato do serviço"
+        ],
+        "operationId": "post_contratos_servico_id_vincular",
+        "summary": "Liga um serviço antigo (obra ou laudo) a um contrato vigente que já existe.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "dono",
+            "gestor"
+          ]
+        },
+        "x-fonte": "src/rotas/contratos-servico.ts:131"
+      }
+    },
+    "/api/contratos-servico/{id}/anexos": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contrato do serviço"
+        ],
+        "operationId": "get_contratos_servico_id_anexos",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "dono",
+            "gestor",
+            "engenheiro_obra",
+            "vendedor"
+          ]
+        },
+        "x-fonte": "src/rotas/contratos-servico.ts:155"
+      },
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "nome": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "tipo": {
+                    "type": "string",
+                    "enum": [
+                      "application/pdf",
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp"
+                    ]
+                  },
+                  "arquivo": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "nome",
+                  "tipo",
+                  "arquivo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contrato do serviço"
+        ],
+        "operationId": "post_contratos_servico_id_anexos",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "dono",
+            "gestor"
+          ]
+        },
+        "x-fonte": "src/rotas/contratos-servico.ts:162"
+      }
+    },
+    "/api/contratos-servico/{id}/anexos/{anexoId}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "anexoId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contrato do serviço"
+        ],
+        "operationId": "get_contratos_servico_id_anexos_anexoId",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "dono",
+            "gestor",
+            "engenheiro_obra",
+            "vendedor"
+          ]
+        },
+        "x-fonte": "src/rotas/contratos-servico.ts:188"
+      },
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "anexoId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Contrato do serviço"
+        ],
+        "operationId": "delete_contratos_servico_id_anexos_anexoId",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "dono",
+            "gestor"
+          ]
+        },
+        "x-fonte": "src/rotas/contratos-servico.ts:200"
       }
     },
     "/api/com/incorporacao/estudos-disponiveis": {
@@ -23280,7 +23788,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:292"
+        "x-fonte": "src/rotas/engenharia.ts:295"
       }
     },
     "/api/eng/tabelas": {
@@ -23320,7 +23828,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:424"
+        "x-fonte": "src/rotas/engenharia.ts:427"
       },
       "post": {
         "requestBody": {
@@ -23404,7 +23912,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:434"
+        "x-fonte": "src/rotas/engenharia.ts:437"
       }
     },
     "/api/eng/tabelas/mapear-ia": {
@@ -23472,7 +23980,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:459"
+        "x-fonte": "src/rotas/engenharia.ts:462"
       }
     },
     "/api/eng/tabelas/converter": {
@@ -23609,7 +24117,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:480"
+        "x-fonte": "src/rotas/engenharia.ts:483"
       }
     },
     "/api/eng/tabelas/{id}/importar": {
@@ -23678,7 +24186,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:519"
+        "x-fonte": "src/rotas/engenharia.ts:522"
       }
     },
     "/api/eng/tabelas/{id}": {
@@ -23728,7 +24236,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:546"
+        "x-fonte": "src/rotas/engenharia.ts:549"
       },
       "put": {
         "requestBody": {
@@ -23795,7 +24303,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:551"
+        "x-fonte": "src/rotas/engenharia.ts:554"
       }
     },
     "/api/eng/tabelas/{id}/itens": {
@@ -23861,7 +24369,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:561"
+        "x-fonte": "src/rotas/engenharia.ts:564"
       },
       "post": {
         "requestBody": {
@@ -24028,7 +24536,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:610"
+        "x-fonte": "src/rotas/engenharia.ts:613"
       }
     },
     "/api/eng/tabelas/{id}/itens/{itemId}": {
@@ -24086,7 +24594,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:578"
+        "x-fonte": "src/rotas/engenharia.ts:581"
       },
       "put": {
         "requestBody": {
@@ -24243,7 +24751,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:848"
+        "x-fonte": "src/rotas/engenharia.ts:851"
       },
       "delete": {
         "parameters": [
@@ -24297,7 +24805,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:921"
+        "x-fonte": "src/rotas/engenharia.ts:924"
       }
     },
     "/api/eng/tabelas/{id}/composicoes-leitura": {
@@ -24373,7 +24881,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:650"
+        "x-fonte": "src/rotas/engenharia.ts:653"
       }
     },
     "/api/eng/tabelas/{id}/itens/lote": {
@@ -24519,7 +25027,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:749"
+        "x-fonte": "src/rotas/engenharia.ts:752"
       }
     },
     "/api/eng/tabelas/{id}/itens/{itemId}/preco-ultima-compra": {
@@ -24575,7 +25083,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:885"
+        "x-fonte": "src/rotas/engenharia.ts:888"
       }
     },
     "/api/eng/obras": {
@@ -24617,7 +25125,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:963"
+        "x-fonte": "src/rotas/engenharia.ts:966"
       },
       "post": {
         "requestBody": {
@@ -24803,6 +25311,11 @@
                     },
                     "additionalProperties": false,
                     "nullable": true
+                  },
+                  "contratoId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
                   }
                 },
                 "additionalProperties": false
@@ -24843,7 +25356,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1320"
+        "x-fonte": "src/rotas/engenharia.ts:1323"
       }
     },
     "/api/eng/panorama": {
@@ -24883,7 +25396,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:983"
+        "x-fonte": "src/rotas/engenharia.ts:986"
       }
     },
     "/api/eng/insumo-grupos": {
@@ -24921,7 +25434,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1058"
+        "x-fonte": "src/rotas/engenharia.ts:1061"
       },
       "post": {
         "requestBody": {
@@ -24983,7 +25496,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1069"
+        "x-fonte": "src/rotas/engenharia.ts:1072"
       }
     },
     "/api/eng/insumo-grupos/sugeridos": {
@@ -25021,7 +25534,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1103"
+        "x-fonte": "src/rotas/engenharia.ts:1106"
       }
     },
     "/api/eng/insumo-grupos/{id}": {
@@ -25092,7 +25605,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1118"
+        "x-fonte": "src/rotas/engenharia.ts:1121"
       },
       "delete": {
         "parameters": [
@@ -25139,7 +25652,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1133"
+        "x-fonte": "src/rotas/engenharia.ts:1136"
       }
     },
     "/api/eng/obras/{id}/insumos/grupo": {
@@ -25219,7 +25732,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1152"
+        "x-fonte": "src/rotas/engenharia.ts:1155"
       }
     },
     "/api/eng/servico-grupos": {
@@ -25257,7 +25770,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1183"
+        "x-fonte": "src/rotas/engenharia.ts:1186"
       },
       "post": {
         "requestBody": {
@@ -25319,7 +25832,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1194"
+        "x-fonte": "src/rotas/engenharia.ts:1197"
       }
     },
     "/api/eng/servico-grupos/sugeridos": {
@@ -25357,7 +25870,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1228"
+        "x-fonte": "src/rotas/engenharia.ts:1231"
       }
     },
     "/api/eng/servico-grupos/{id}": {
@@ -25428,7 +25941,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1243"
+        "x-fonte": "src/rotas/engenharia.ts:1246"
       },
       "delete": {
         "parameters": [
@@ -25475,7 +25988,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1258"
+        "x-fonte": "src/rotas/engenharia.ts:1261"
       }
     },
     "/api/eng/obras/{id}/servicos/grupo": {
@@ -25555,7 +26068,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1277"
+        "x-fonte": "src/rotas/engenharia.ts:1280"
       }
     },
     "/api/eng/obras/{id}/adotar-datas-planejamento": {
@@ -25605,7 +26118,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1295"
+        "x-fonte": "src/rotas/engenharia.ts:1298"
       }
     },
     "/api/eng/obras/{id}": {
@@ -25655,7 +26168,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1369"
+        "x-fonte": "src/rotas/engenharia.ts:1375"
       },
       "put": {
         "requestBody": {
@@ -25876,7 +26389,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1373"
+        "x-fonte": "src/rotas/engenharia.ts:1379"
       }
     },
     "/api/eng/obras/{id}/itens": {
@@ -25944,7 +26457,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1435"
+        "x-fonte": "src/rotas/engenharia.ts:1441"
       }
     },
     "/api/eng/obras/{id}/itens/{itemId}": {
@@ -26002,7 +26515,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1494"
+        "x-fonte": "src/rotas/engenharia.ts:1500"
       },
       "patch": {
         "requestBody": {
@@ -26124,7 +26637,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1704"
+        "x-fonte": "src/rotas/engenharia.ts:1710"
       },
       "delete": {
         "parameters": [
@@ -26179,7 +26692,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1894"
+        "x-fonte": "src/rotas/engenharia.ts:1900"
       }
     },
     "/api/eng/obras/{id}/orcamento-importacao/previa": {
@@ -26294,7 +26807,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1541"
+        "x-fonte": "src/rotas/engenharia.ts:1547"
       }
     },
     "/api/eng/obras/{id}/importar": {
@@ -26384,7 +26897,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1596"
+        "x-fonte": "src/rotas/engenharia.ts:1602"
       }
     },
     "/api/eng/obras/{id}/itens/{itemId}/composicao": {
@@ -26478,7 +26991,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1746"
+        "x-fonte": "src/rotas/engenharia.ts:1752"
       }
     },
     "/api/eng/obras/{id}/servicos/salvar": {
@@ -26612,7 +27125,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1785"
+        "x-fonte": "src/rotas/engenharia.ts:1791"
       }
     },
     "/api/eng/obras/{id}/eap": {
@@ -26664,7 +27177,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:1909"
+        "x-fonte": "src/rotas/engenharia.ts:1915"
       }
     },
     "/api/eng/obras/{id}/canteiro/vertical/pavimentos": {
@@ -26714,7 +27227,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2045"
+        "x-fonte": "src/rotas/engenharia.ts:2051"
       },
       "post": {
         "requestBody": {
@@ -26787,7 +27300,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2065"
+        "x-fonte": "src/rotas/engenharia.ts:2071"
       }
     },
     "/api/eng/obras/{id}/canteiro/vertical/pavimentos/{pid}": {
@@ -26844,7 +27357,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2082"
+        "x-fonte": "src/rotas/engenharia.ts:2088"
       }
     },
     "/api/eng/obras/{id}/canteiro/vertical/pavimentos/{pid}/ciclo": {
@@ -26950,7 +27463,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2094"
+        "x-fonte": "src/rotas/engenharia.ts:2100"
       }
     },
     "/api/eng/obras/{id}/canteiro/vertical/agenda": {
@@ -27016,7 +27529,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2111"
+        "x-fonte": "src/rotas/engenharia.ts:2117"
       },
       "post": {
         "requestBody": {
@@ -27111,7 +27624,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2136"
+        "x-fonte": "src/rotas/engenharia.ts:2142"
       }
     },
     "/api/eng/obras/{id}/canteiro/vertical/agenda/{aid}": {
@@ -27168,7 +27681,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2164"
+        "x-fonte": "src/rotas/engenharia.ts:2170"
       }
     },
     "/api/eng/obras/{id}/canteiro/vertical/concretagens": {
@@ -27226,7 +27739,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2176"
+        "x-fonte": "src/rotas/engenharia.ts:2182"
       },
       "post": {
         "requestBody": {
@@ -27315,7 +27828,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2199"
+        "x-fonte": "src/rotas/engenharia.ts:2205"
       }
     },
     "/api/eng/obras/{id}/canteiro/vertical/concretagens/{cid}": {
@@ -27372,7 +27885,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2217"
+        "x-fonte": "src/rotas/engenharia.ts:2223"
       }
     },
     "/api/eng/obras/{id}/canteiro/centrais/{tipo}/kanban": {
@@ -27430,7 +27943,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2267"
+        "x-fonte": "src/rotas/engenharia.ts:2273"
       }
     },
     "/api/eng/obras/{id}/canteiro/centrais/{tipo}/frentes/{fid}": {
@@ -27521,7 +28034,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2335"
+        "x-fonte": "src/rotas/engenharia.ts:2341"
       }
     },
     "/api/eng/obras/{id}/canteiro/centrais/{tipo}/kanban/ordem": {
@@ -27602,7 +28115,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2350"
+        "x-fonte": "src/rotas/engenharia.ts:2356"
       }
     },
     "/api/eng/obras/{id}/canteiro/centrais/{tipo}/frentes/{fid}/os": {
@@ -27709,7 +28222,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2366"
+        "x-fonte": "src/rotas/engenharia.ts:2372"
       }
     },
     "/api/eng/obras/{id}/canteiro/centrais/{tipo}/os/{oid}": {
@@ -27823,7 +28336,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2393"
+        "x-fonte": "src/rotas/engenharia.ts:2399"
       }
     },
     "/api/eng/obras/{id}/canteiro/os-eap": {
@@ -27873,7 +28386,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2445"
+        "x-fonte": "src/rotas/engenharia.ts:2451"
       }
     },
     "/api/eng/obras/{id}/canteiro/centrais/{tipo}/frentes/{fid}/contratos": {
@@ -27939,7 +28452,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2545"
+        "x-fonte": "src/rotas/engenharia.ts:2551"
       }
     },
     "/api/eng/obras/{id}/canteiro/destinos": {
@@ -28037,7 +28550,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2559"
+        "x-fonte": "src/rotas/engenharia.ts:2565"
       }
     },
     "/api/eng/obras/{id}/canteiro/destinos/sugerir-ia": {
@@ -28086,7 +28599,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2579"
+        "x-fonte": "src/rotas/engenharia.ts:2585"
       }
     },
     "/api/eng/obras/{id}/canteiro/relatorio-os": {
@@ -28136,7 +28649,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2632"
+        "x-fonte": "src/rotas/engenharia.ts:2638"
       }
     },
     "/api/eng/campo/os": {
@@ -28176,7 +28689,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2642"
+        "x-fonte": "src/rotas/engenharia.ts:2648"
       }
     },
     "/api/eng/obras/{id}/campo/os/{oid}/iniciar": {
@@ -28249,7 +28762,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2699"
+        "x-fonte": "src/rotas/engenharia.ts:2705"
       }
     },
     "/api/eng/obras/{id}/campo/os/{oid}/aferir": {
@@ -28327,7 +28840,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2715"
+        "x-fonte": "src/rotas/engenharia.ts:2721"
       }
     },
     "/api/eng/obras/{id}/campo/os/{oid}/devolver": {
@@ -28406,7 +28919,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2737"
+        "x-fonte": "src/rotas/engenharia.ts:2743"
       }
     },
     "/api/eng/obras/{id}/campo/os/{oid}/liberar-material": {
@@ -28484,7 +28997,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2748"
+        "x-fonte": "src/rotas/engenharia.ts:2754"
       }
     },
     "/api/eng/canteiro/panorama": {
@@ -28522,7 +29035,7 @@
             "orcamentista"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2795"
+        "x-fonte": "src/rotas/engenharia.ts:2801"
       }
     },
     "/api/eng/obras/{id}/canteiro/analise": {
@@ -28572,7 +29085,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2825"
+        "x-fonte": "src/rotas/engenharia.ts:2831"
       }
     },
     "/api/eng/obras/{id}/canteiro/analise/ia": {
@@ -28621,7 +29134,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2830"
+        "x-fonte": "src/rotas/engenharia.ts:2836"
       }
     },
     "/api/eng/obras/{id}/canteiro": {
@@ -28671,7 +29184,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2844"
+        "x-fonte": "src/rotas/engenharia.ts:2850"
       }
     },
     "/api/eng/obras/{id}/canteiro/centrais/{tipo}": {
@@ -28729,7 +29242,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2870"
+        "x-fonte": "src/rotas/engenharia.ts:2876"
       },
       "put": {
         "requestBody": {
@@ -28810,7 +29323,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2880"
+        "x-fonte": "src/rotas/engenharia.ts:2886"
       }
     },
     "/api/eng/obras/{id}/canteiro/centrais/{tipo}/boletins": {
@@ -28888,7 +29401,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2911"
+        "x-fonte": "src/rotas/engenharia.ts:2917"
       }
     },
     "/api/eng/obras/{id}/canteiro/boletins/{bId}": {
@@ -28946,7 +29459,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2955"
+        "x-fonte": "src/rotas/engenharia.ts:2961"
       },
       "delete": {
         "parameters": [
@@ -29001,7 +29514,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2985"
+        "x-fonte": "src/rotas/engenharia.ts:2991"
       }
     },
     "/api/eng/obras/{id}/planejamento": {
@@ -29051,7 +29564,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:2999"
+        "x-fonte": "src/rotas/engenharia.ts:3005"
       },
       "post": {
         "requestBody": {
@@ -29140,7 +29653,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3038"
+        "x-fonte": "src/rotas/engenharia.ts:3044"
       }
     },
     "/api/eng/obras/{id}/planejamento/{atId}": {
@@ -29234,7 +29747,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3059"
+        "x-fonte": "src/rotas/engenharia.ts:3065"
       },
       "delete": {
         "parameters": [
@@ -29289,7 +29802,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3121"
+        "x-fonte": "src/rotas/engenharia.ts:3127"
       }
     },
     "/api/eng/obras/{id}/planejamento/gerar-da-eap": {
@@ -29338,7 +29851,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3095"
+        "x-fonte": "src/rotas/engenharia.ts:3101"
       }
     },
     "/api/eng/obras/{id}/relatorios-planejamento/gantt": {
@@ -29396,7 +29909,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3182"
+        "x-fonte": "src/rotas/engenharia.ts:3188"
       }
     },
     "/api/eng/obras/{id}/relatorios-planejamento/equipes": {
@@ -29454,7 +29967,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3193"
+        "x-fonte": "src/rotas/engenharia.ts:3199"
       }
     },
     "/api/eng/obras/{id}/relatorios-planejamento/calendario": {
@@ -29512,7 +30025,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3227"
+        "x-fonte": "src/rotas/engenharia.ts:3233"
       }
     },
     "/api/eng/obras/{id}/relatorios-planejamento/compras": {
@@ -29570,7 +30083,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3239"
+        "x-fonte": "src/rotas/engenharia.ts:3245"
       }
     },
     "/api/eng/obras/{id}/acompanhamento/planilha": {
@@ -29620,7 +30133,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3260"
+        "x-fonte": "src/rotas/engenharia.ts:3266"
       }
     },
     "/api/eng/obras/{id}/acompanhamento/medicoes": {
@@ -29727,7 +30240,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3307"
+        "x-fonte": "src/rotas/engenharia.ts:3313"
       }
     },
     "/api/eng/obras/{id}/acompanhamento/medicoes/{medId}": {
@@ -29785,7 +30298,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3345"
+        "x-fonte": "src/rotas/engenharia.ts:3351"
       },
       "delete": {
         "parameters": [
@@ -29840,7 +30353,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3354"
+        "x-fonte": "src/rotas/engenharia.ts:3360"
       }
     },
     "/api/eng/obras/{id}/relatorios-gerenciais/curva-s": {
@@ -29890,7 +30403,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3365"
+        "x-fonte": "src/rotas/engenharia.ts:3371"
       }
     },
     "/api/eng/obras/{id}/relatorios-gerenciais/previsto-realizado": {
@@ -29948,7 +30461,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3390"
+        "x-fonte": "src/rotas/engenharia.ts:3396"
       }
     },
     "/api/eng/obras/{id}/producao-equipe": {
@@ -30006,7 +30519,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3443"
+        "x-fonte": "src/rotas/engenharia.ts:3449"
       }
     },
     "/api/eng/obras/{id}/equipes-servicos": {
@@ -30056,7 +30569,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3480"
+        "x-fonte": "src/rotas/engenharia.ts:3486"
       },
       "put": {
         "requestBody": {
@@ -30133,7 +30646,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3515"
+        "x-fonte": "src/rotas/engenharia.ts:3521"
       }
     },
     "/api/eng/obras/{id}/equipes-servicos/{noId}": {
@@ -30190,7 +30703,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3536"
+        "x-fonte": "src/rotas/engenharia.ts:3542"
       }
     },
     "/api/eng/obras/{id}/necessidades": {
@@ -30240,7 +30753,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3549"
+        "x-fonte": "src/rotas/engenharia.ts:3555"
       },
       "post": {
         "requestBody": {
@@ -30328,7 +30841,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3574"
+        "x-fonte": "src/rotas/engenharia.ts:3580"
       }
     },
     "/api/eng/obras/{id}/necessidades/{necId}": {
@@ -30425,7 +30938,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3594"
+        "x-fonte": "src/rotas/engenharia.ts:3600"
       },
       "delete": {
         "parameters": [
@@ -30480,7 +30993,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3619"
+        "x-fonte": "src/rotas/engenharia.ts:3625"
       }
     },
     "/api/eng/obras/{id}/relatorio-custos": {
@@ -30530,7 +31043,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3632"
+        "x-fonte": "src/rotas/engenharia.ts:3638"
       }
     },
     "/api/eng/obras/{id}/orcamento": {
@@ -30580,7 +31093,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3640"
+        "x-fonte": "src/rotas/engenharia.ts:3646"
       }
     },
     "/api/eng/obras/{id}/planilha": {
@@ -30630,7 +31143,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3701"
+        "x-fonte": "src/rotas/engenharia.ts:3707"
       },
       "post": {
         "requestBody": {
@@ -30723,7 +31236,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3903"
+        "x-fonte": "src/rotas/engenharia.ts:3909"
       }
     },
     "/api/eng/obras/{id}/leitura-html": {
@@ -30796,7 +31309,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3739"
+        "x-fonte": "src/rotas/engenharia.ts:3745"
       }
     },
     "/api/eng/obras/{id}/leitura-ifc": {
@@ -30870,7 +31383,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3766"
+        "x-fonte": "src/rotas/engenharia.ts:3772"
       }
     },
     "/api/eng/ifc/geometria": {
@@ -30930,7 +31443,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3792"
+        "x-fonte": "src/rotas/engenharia.ts:3798"
       }
     },
     "/api/eng/obras/{id}/modelo-3d": {
@@ -30980,7 +31493,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3805"
+        "x-fonte": "src/rotas/engenharia.ts:3811"
       },
       "put": {
         "requestBody": {
@@ -31053,7 +31566,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3830"
+        "x-fonte": "src/rotas/engenharia.ts:3836"
       },
       "delete": {
         "parameters": [
@@ -31100,7 +31613,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3850"
+        "x-fonte": "src/rotas/engenharia.ts:3856"
       }
     },
     "/api/eng/obras/{id}/modelo-3d/arquivo": {
@@ -31150,7 +31663,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3819"
+        "x-fonte": "src/rotas/engenharia.ts:3825"
       }
     },
     "/api/eng/obras/{id}/leitura-projeto": {
@@ -31223,7 +31736,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3863"
+        "x-fonte": "src/rotas/engenharia.ts:3869"
       }
     },
     "/api/eng/obras/{id}/planilha/{noId}": {
@@ -31322,7 +31835,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:3948"
+        "x-fonte": "src/rotas/engenharia.ts:3954"
       },
       "delete": {
         "parameters": [
@@ -31377,7 +31890,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4041"
+        "x-fonte": "src/rotas/engenharia.ts:4047"
       }
     },
     "/api/eng/obras/{id}/planilha/{noId}/mover": {
@@ -31457,7 +31970,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4026"
+        "x-fonte": "src/rotas/engenharia.ts:4032"
       }
     },
     "/api/eng/obras/{id}/planilha/colar": {
@@ -31536,7 +32049,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4066"
+        "x-fonte": "src/rotas/engenharia.ts:4072"
       }
     },
     "/api/eng/obras/{id}/planilha/excluir-lote": {
@@ -31610,7 +32123,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4105"
+        "x-fonte": "src/rotas/engenharia.ts:4111"
       }
     },
     "/api/eng/obras/{id}/planilha-indireta": {
@@ -31660,7 +32173,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4165"
+        "x-fonte": "src/rotas/engenharia.ts:4171"
       },
       "post": {
         "requestBody": {
@@ -31753,7 +32266,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4261"
+        "x-fonte": "src/rotas/engenharia.ts:4267"
       }
     },
     "/api/eng/obras/{id}/relatorio-indireto": {
@@ -31803,7 +32316,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4181"
+        "x-fonte": "src/rotas/engenharia.ts:4187"
       }
     },
     "/api/eng/obras/{id}/planilha-indireta/{noId}": {
@@ -31902,7 +32415,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4315"
+        "x-fonte": "src/rotas/engenharia.ts:4321"
       },
       "delete": {
         "parameters": [
@@ -31957,7 +32470,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4391"
+        "x-fonte": "src/rotas/engenharia.ts:4397"
       }
     },
     "/api/eng/obras/{id}/planilha-indireta/{noId}/mover": {
@@ -32037,7 +32550,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4376"
+        "x-fonte": "src/rotas/engenharia.ts:4382"
       }
     },
     "/api/eng/obras/{id}/planilha-indireta/colar": {
@@ -32116,7 +32629,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4406"
+        "x-fonte": "src/rotas/engenharia.ts:4412"
       }
     },
     "/api/eng/obras/{id}/planilha-indireta/excluir-lote": {
@@ -32190,7 +32703,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4439"
+        "x-fonte": "src/rotas/engenharia.ts:4445"
       }
     },
     "/api/eng/obras/{id}/composicao": {
@@ -32240,7 +32753,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4529"
+        "x-fonte": "src/rotas/engenharia.ts:4535"
       },
       "put": {
         "requestBody": {
@@ -32350,7 +32863,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4535"
+        "x-fonte": "src/rotas/engenharia.ts:4541"
       }
     },
     "/api/eng/obras/{id}/relatorio-abc": {
@@ -32408,7 +32921,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4558"
+        "x-fonte": "src/rotas/engenharia.ts:4564"
       }
     },
     "/api/eng/obras/{id}/relatorio-orcamento": {
@@ -32466,7 +32979,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4572"
+        "x-fonte": "src/rotas/engenharia.ts:4578"
       }
     },
     "/api/eng/obras/{id}/versoes": {
@@ -32516,7 +33029,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4623"
+        "x-fonte": "src/rotas/engenharia.ts:4629"
       },
       "post": {
         "requestBody": {
@@ -32589,7 +33102,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4642"
+        "x-fonte": "src/rotas/engenharia.ts:4648"
       }
     },
     "/api/eng/obras/{id}/versoes/{versaoId}": {
@@ -32646,7 +33159,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4666"
+        "x-fonte": "src/rotas/engenharia.ts:4672"
       }
     },
     "/api/eng/obras/{id}/comparacao": {
@@ -32712,7 +33225,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/engenharia.ts:4677"
+        "x-fonte": "src/rotas/engenharia.ts:4683"
       }
     },
     "/api/eng/obras/{obraId}/rdos": {
@@ -33839,7 +34352,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:98"
+        "x-fonte": "src/rotas/acompanhamento.ts:99"
       }
     },
     "/api/eng/obras/{obraId}/visitas": {
@@ -33889,7 +34402,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:120"
+        "x-fonte": "src/rotas/acompanhamento.ts:122"
       },
       "post": {
         "requestBody": {
@@ -33963,7 +34476,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:132"
+        "x-fonte": "src/rotas/acompanhamento.ts:137"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}": {
@@ -34021,7 +34534,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:151"
+        "x-fonte": "src/rotas/acompanhamento.ts:157"
       },
       "put": {
         "requestBody": {
@@ -34108,7 +34621,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:166"
+        "x-fonte": "src/rotas/acompanhamento.ts:172"
       },
       "delete": {
         "parameters": [
@@ -34163,7 +34676,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:182"
+        "x-fonte": "src/rotas/acompanhamento.ts:188"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/assinaturas": {
@@ -34247,7 +34760,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:194"
+        "x-fonte": "src/rotas/acompanhamento.ts:200"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/link-assinatura": {
@@ -34305,7 +34818,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:215"
+        "x-fonte": "src/rotas/acompanhamento.ts:221"
       }
     },
     "/api/eng/obras/{obraId}/contato-cliente": {
@@ -34396,7 +34909,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:231"
+        "x-fonte": "src/rotas/acompanhamento.ts:237"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/envio": {
@@ -34455,7 +34968,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:243"
+        "x-fonte": "src/rotas/acompanhamento.ts:249"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/mensagem-ia": {
@@ -34540,7 +35053,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:275"
+        "x-fonte": "src/rotas/acompanhamento.ts:281"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/enviar": {
@@ -34640,7 +35153,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:290"
+        "x-fonte": "src/rotas/acompanhamento.ts:296"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/fotos": {
@@ -34730,7 +35243,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:340"
+        "x-fonte": "src/rotas/acompanhamento.ts:346"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/fotos/{fotoId}": {
@@ -34796,7 +35309,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:363"
+        "x-fonte": "src/rotas/acompanhamento.ts:369"
       },
       "put": {
         "requestBody": {
@@ -34877,7 +35390,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:374"
+        "x-fonte": "src/rotas/acompanhamento.ts:380"
       },
       "delete": {
         "parameters": [
@@ -34940,7 +35453,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:386"
+        "x-fonte": "src/rotas/acompanhamento.ts:392"
       }
     },
     "/api/eng/obras/{id}/chave-acompanhamento": {
@@ -35149,7 +35662,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:173",
+        "x-fonte": "src/rotas/laudos.ts:174",
         "parameters": [
           {
             "name": "tipo",
@@ -35177,6 +35690,11 @@
                       "patologia",
                       "estrutural"
                     ]
+                  },
+                  "contratoId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -35219,7 +35737,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:192"
+        "x-fonte": "src/rotas/laudos.ts:193"
       }
     },
     "/api/laudos/{id}": {
@@ -35266,7 +35784,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:207"
+        "x-fonte": "src/rotas/laudos.ts:212"
       },
       "put": {
         "requestBody": {
@@ -35334,7 +35852,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:214"
+        "x-fonte": "src/rotas/laudos.ts:219"
       },
       "delete": {
         "parameters": [
@@ -35379,7 +35897,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:229"
+        "x-fonte": "src/rotas/laudos.ts:234"
       }
     },
     "/api/laudos/{id}/anexos": {
@@ -35426,7 +35944,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:276"
+        "x-fonte": "src/rotas/laudos.ts:281"
       },
       "post": {
         "requestBody": {
@@ -35521,7 +36039,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:245"
+        "x-fonte": "src/rotas/laudos.ts:250"
       }
     },
     "/api/laudos/{id}/anexos/{anexoId}": {
@@ -35576,7 +36094,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:296"
+        "x-fonte": "src/rotas/laudos.ts:301"
       },
       "delete": {
         "parameters": [
@@ -35629,7 +36147,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:315"
+        "x-fonte": "src/rotas/laudos.ts:320"
       }
     },
     "/api/laudos/importar": {
@@ -35701,7 +36219,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/laudos.ts:343"
+        "x-fonte": "src/rotas/laudos.ts:348"
       }
     },
     "/api/mural/painel": {
@@ -37055,6 +37573,9 @@
     },
     {
       "name": "Agrega Conta (cobrança)"
+    },
+    {
+      "name": "Contrato do serviço"
     },
     {
       "name": "Sistema"

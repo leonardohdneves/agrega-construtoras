@@ -13,6 +13,7 @@ import { obrasPermitidas } from '../lib/obras-acesso.ts';
 import { empresaDo, exigir } from '../sessao.ts';
 import { configEmail, enviarEmail } from '../lib/email.ts';
 import { ErroIa, iaDisponivel } from '../lib/ia-nota.ts';
+import { contratoDaObra, exigirContratoParaVisita, regraDaEmpresa } from '../lib/contrato-servico.ts';
 import { assuntoPadrao, emailRelatorioVisita, sugerirMensagem } from '../lib/relatorio-visita-email.ts';
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -101,7 +102,8 @@ export function rotasAcompanhamento(banco: Banco) {
       const r = await banco.query(
         `SELECT o.id, o.codigo, o.nome, o.cidade, o.uf, o.status,
                 (SELECT count(*)::int FROM obra_visitas v WHERE v.obra_id = o.id) AS visitas,
-                (SELECT max(v.data)::text FROM obra_visitas v WHERE v.obra_id = o.id) AS ultima_visita
+                (SELECT max(v.data)::text FROM obra_visitas v WHERE v.obra_id = o.id) AS ultima_visita,
+                EXISTS (SELECT 1 FROM contratos_cliente ct WHERE ct.obra_id = o.id AND ct.status = 'vigente') AS tem_contrato
            FROM obras o
           WHERE o.empresa_id = $1 AND o.ativo AND o.tipo = 'acompanhamento' AND o.status <> 'arquivada'
             AND ($2::uuid[] IS NULL OR o.id = ANY($2::uuid[]))
@@ -112,7 +114,7 @@ export function rotasAcompanhamento(banco: Banco) {
       return {
         obras: r.rows.map((o) => ({
           id: o.id as string, codigo: o.codigo as string, nome: o.nome as string, cidade: o.cidade as string | null, uf: o.uf as string | null,
-          status: o.status as string, visitas: Number(o.visitas), ultimaVisita: (o.ultima_visita ?? null) as string | null,
+          status: o.status as string, visitas: Number(o.visitas), ultimaVisita: (o.ultima_visita ?? null) as string | null, semContrato: !o.tem_contrato,
         })),
       };
     });
@@ -126,7 +128,10 @@ export function rotasAcompanhamento(banco: Banco) {
            FROM obra_visitas v WHERE v.obra_id = $1 AND v.empresa_id = $2 ORDER BY v.numero DESC`,
         [obra.id, empresaId],
       );
-      return { visitas: r.rows };
+      // Contrato com o cliente: a tela mostra o aviso (e o prazo) quando a obra ainda não tem.
+      const contrato = await contratoDaObra(banco, empresaId, obra.id);
+      const regra = await regraDaEmpresa(banco, empresaId);
+      return { visitas: r.rows, contrato: contrato ? { id: contrato.id, numero: contrato.numero, titulo: contrato.titulo } : null, contratoObrigatorio: regra.obrigatorio, prazoContratoAte: regra.prazoAte };
     });
 
     app.post<{ Params: { obraId: string } }>('/obras/:obraId/visitas', { schema: { body: esquemaVisita } }, async (req, reply) => {
@@ -134,6 +139,7 @@ export function rotasAcompanhamento(banco: Banco) {
       const d = esquemaVisita.parse(req.body ?? {});
       const id = await emTransacao(banco, async (c) => {
         const obra = await obraDeVisita(c, empresaId, req.params.obraId, req.usuario);
+        await exigirContratoParaVisita(c, empresaId, obra.id);
         await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`visitas:${obra.id}`]);
         const prox = await c.query('SELECT coalesce(max(numero), 0) + 1 AS n FROM obra_visitas WHERE obra_id = $1', [obra.id]);
         const nova = await c.query(

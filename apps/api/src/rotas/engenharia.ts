@@ -73,6 +73,7 @@ import {
 } from '../lib/engenharia.ts';
 import { escolherUltimaCompra, unidadesValidas } from '../lib/unidades-insumo.ts';
 import { limitesVigentes, SQL_EM_TESTE } from '../lib/teste.ts';
+import { validarContratoDoServico } from '../lib/contrato-servico.ts';
 import { bdiCalculado, calcularDatas, codigoDoNo, datasComResumos, erroItemOrcamento, aliquotaSimples, formacaoPreco, resumosDaEap, lerCsvReferencia, NIVEIS_OBRA, numeroBr, temCiclo, classeInsumoObra, type ParametrosBdi } from '../lib/engenharia.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -217,6 +218,8 @@ const esquemaObra = z.object({
 });
 /** Na alteração, código, tipo e EAP padrão não mudam: saem do esquema em vez de serem aceitos e ignorados (P32). */
 const esquemaObraPut = esquemaObra.omit({ codigo: true, tipo: true, eapPadrao: true });
+// Só na criação: o contrato com o cliente a que a obra pertence (obrigatório, exceto obra ainda em orçamento: o contrato nasce na aceitação da proposta).
+const esquemaObraNova = esquemaObra.extend({ contratoId: z.string().uuid().optional().nullable() });
 
 /** Define o BDI da obra: calculado (pelos parâmetros, mesclados aos já salvos) ou informado (valor direto). */
 function resolverBdi(d: { bdiModo?: 'calculado' | 'informado'; bdiPercentual?: number; bdiParametros?: Partial<ParametrosBdi> | null }, atual: Record<string, any> | null) {
@@ -1317,8 +1320,8 @@ export function rotasEngenharia(banco: Banco) {
       return { dataInicio: inicio, dataPrevisao: previsao };
     });
 
-    app.post('/obras', { schema: { body: esquemaObra } }, async (req, reply) => {
-      const d0 = esquemaObra.parse(req.body);
+    app.post('/obras', { schema: { body: esquemaObraNova } }, async (req, reply) => {
+      const { contratoId, ...d0 } = esquemaObraNova.parse(req.body);
       if (d0.responsaveis !== undefined && !PERFIS_ATRIBUEM_OBRA.includes(req.usuario!.perfil)) throw new ErroHttp(403, MSG_ATRIBUIR);
       if (!d0.nome) throw new ErroHttp(400, 'Dê um nome à obra.');
       const bdi = resolverBdi(d0, null);
@@ -1335,6 +1338,8 @@ export function rotasEngenharia(banco: Banco) {
       const id = await emTransacao(banco, async (c) => {
         await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`obras:${empresaId}`]);
         await limiteObrasAtivas(c, empresaId);
+        // Contrato com o cliente: obrigatório para toda obra, menos a que ainda está em orçamento (a proposta aceita gera o contrato).
+        const contratoDaObra = d.status === 'orcamento' ? null : await validarContratoDoServico(c, empresaId, d0.tipo === 'acompanhamento' ? 'acompanhamento' : 'execucao', contratoId);
         const codigo =
           d.codigo ??
           `OB-${String(Number((await c.query(`SELECT coalesce(max(substring(codigo FROM '^OB-(\\d+)$')::int), 0) + 1 AS n FROM obras WHERE empresa_id = $1`, [empresaId])).rows[0].n)).padStart(4, '0')}`;
@@ -1352,6 +1357,7 @@ export function rotasEngenharia(banco: Banco) {
             [empresaId, codigo, d.nome, d.endereco, d.cidade, d.uf, d.responsavel, d.status, d.dataInicio, d.dataPrevisao, d.nivelApropriacao, d.bdiPercentual, d.bdiModo, JSON.stringify(d.bdiParametros), centro.id, grupoId, d.horasDia ?? 8, d.contatoObraNome ?? null, d.contatoObraTelefone ?? null, d.referenciaEntrega ?? null],
           )
         ).rows[0];
+        if (contratoDaObra) await c.query('UPDATE contratos_cliente SET obra_id = $2 WHERE id = $1', [contratoDaObra, o.id]);
         if (d.tipo === 'acompanhamento') await c.query(`UPDATE obras SET tipo = 'acompanhamento' WHERE id = $1`, [o.id]);
         if (d.tipoCanteiro === 'vertical') await c.query(`UPDATE obras SET tipo_canteiro = 'vertical' WHERE id = $1`, [o.id]);
         if (d.responsaveis?.length) await gravarResponsaveis(c, empresaId, o.id, d.responsaveis);
