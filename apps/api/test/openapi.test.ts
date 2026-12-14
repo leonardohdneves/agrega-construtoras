@@ -20,6 +20,7 @@ test('documentação da API: só estas rotas respondem sem login', () => {
   assert.deepEqual(publicas, [
     'GET /api/aceite/{codigo}',
     'GET /api/assinatura/{token}',
+    'GET /api/auth/convite/{token}',
     'GET /api/auth/oauth-destino',
     'GET /api/relatorio-visita/{token}',
     'GET /api/relatorio-visita/{token}/fotos/{fotoId}',
@@ -27,6 +28,7 @@ test('documentação da API: só estas rotas respondem sem login', () => {
     'GET /api/saude',
     'POST /api/aceite/{codigo}',
     'POST /api/assinatura/{token}',
+    'POST /api/auth/convite/{token}/aceitar',
     'POST /api/auth/entrar',
     'POST /api/auth/esqueci',
     'POST /api/auth/oauth-login',

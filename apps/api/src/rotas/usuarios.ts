@@ -9,10 +9,12 @@ import { MODULOS_PADRAO } from '../lib/modulos.ts';
 import { limitesVigentes, SQL_EM_TESTE } from '../lib/teste.ts';
 import { PERFIS_EMPRESA, podeGerenciarPerfil, podeAcumular } from '../lib/perfis.ts';
 import { gerarHashSenha } from '../lib/senha.ts';
+import { SENHA_PENDENTE, VALIDADE_CONVITE_DIAS, cancelarConvites, criarConvite, emailConvite } from '../lib/convite-usuario.ts';
+import { NOMES_PERFIL } from '../lib/perfis.ts';
 import type { Perfil } from '../lib/token.ts';
 import { empresaDo, exigir, gravarSessao } from '../sessao.ts';
 import { revogarConexoes } from '../lib/oauth-mcp.ts';
-import { configEmail, emailBoasVindas, enviarEmSegundoPlano } from '../lib/email.ts';
+import { configEmail, enviarEmSegundoPlano } from '../lib/email.ts';
 
 /** Só administradores (o dono sempre é) cadastram usuários e definem os acessos. */
 function exigirAdministrador(req: FastifyRequest) {
@@ -32,6 +34,20 @@ async function limiteUsuarios(c: Cliente, empresaId: string) {
   if (!lim.usuarios) return;
   const n = (await c.query('SELECT count(*)::int AS n FROM usuarios WHERE empresa_id = $1 AND ativo AND excluido_em IS NULL', [empresaId])).rows[0].n;
   if (n >= lim.usuarios) throw new ErroHttp(403, lim.emTeste ? `Durante o período de teste, a construtora pode ter até ${lim.usuarios} usuários ativos. Para mais pessoas, contrate um plano.` : `Seu contrato permite até ${lim.usuarios} usuários ativos. Desative um usuário ou amplie o contrato.`);
+}
+
+/** Manda o e-mail do convite (se o envio de e-mails estiver ligado). Devolve se saiu. */
+async function enviarConvite(banco: Banco, u: Record<string, any>, token: string, porId: string, empresaId: string): Promise<boolean> {
+  const cfg = configEmail();
+  if (!cfg.ativo) return false;
+  const e = (await banco.query('SELECT coalesce(nullif(nome_fantasia, \'\'), razao_social) AS nome FROM empresas WHERE id = $1', [empresaId])).rows[0];
+  const quem = (await banco.query('SELECT nome FROM usuarios WHERE id = $1', [porId])).rows[0];
+  const perfil = (NOMES_PERFIL as Record<string, string>)[u.perfil] ?? u.perfil;
+  enviarEmSegundoPlano(
+    emailConvite({ nome: u.nome, email: u.email, empresa: e?.nome ?? 'sua empresa', quemCadastrou: quem?.nome ?? 'O administrador', perfil, link: `${cfg.appUrl}/convite/${token}`, dias: VALIDADE_CONVITE_DIAS }, cfg),
+    cfg,
+  );
+  return true;
 }
 
 /** Durante o período de teste, cada perfil tem no máximo um usuário ativo (ignorarId: o próprio usuário, na troca de perfil). */
@@ -77,7 +93,25 @@ export function rotasUsuarios(banco: Banco) {
         [empresaDo(req)],
       );
       const contratados = (await banco.query('SELECT modulos_contratados FROM empresas WHERE id = $1', [empresaDo(req)])).rows[0]?.modulos_contratados;
-      return { usuarios: r.rows.map((u) => usuarioPublico(u, contratados)), padrao: MODULOS_PADRAO };
+      const convites = new Map<string, { expiraEm: Date; vencido: boolean }>();
+      for (const c of (
+        await banco.query(
+          `SELECT DISTINCT ON (c.usuario_id) c.usuario_id, c.expira_em, c.expira_em <= now() AS vencido
+             FROM convites_usuario c JOIN usuarios u ON u.id = c.usuario_id
+            WHERE u.empresa_id = $1 AND u.senha_hash = $2 AND c.aceito_em IS NULL AND c.cancelado_em IS NULL
+            ORDER BY c.usuario_id, c.criado_em DESC`,
+          [empresaDo(req), SENHA_PENDENTE],
+        )
+      ).rows) convites.set(c.usuario_id, { expiraEm: c.expira_em, vencido: c.vencido });
+      return {
+        usuarios: r.rows.map((u) => ({
+          ...usuarioPublico(u, contratados),
+          convitePendente: u.senha_hash === SENHA_PENDENTE,
+          conviteExpiraEm: convites.get(u.id)?.expiraEm ?? null,
+          conviteVencido: u.senha_hash === SENHA_PENDENTE && (convites.get(u.id)?.vencido ?? true),
+        })),
+        padrao: MODULOS_PADRAO,
+      };
     });
 
     /** Contratos vigentes para ligar a um terceirizado, e os já ligados a cada usuário. */
@@ -105,7 +139,7 @@ export function rotasUsuarios(banco: Banco) {
       if (d.perfilSecundario && !podeAcumular(d.perfil, d.perfilSecundario)) throw new ErroHttp(400, MSG_ACUMULO);
       if (d.somenteLeitura && d.perfil === 'dono') throw new ErroHttp(400, MSG_DONO_LEITOR);
       const empresaId = empresaDo(req);
-      const hash = await gerarHashSenha(d.senha);
+      let token = '';
       const novo = await emTransacao(banco, async (c) => {
         await limiteUsuarios(c, empresaId);
         await perfilLivreNoTeste(c, empresaId, d.perfil);
@@ -113,22 +147,51 @@ export function rotasUsuarios(banco: Banco) {
         const u = (
           await c.query(
             `INSERT INTO usuarios (empresa_id, nome, email, senha_hash, perfil, telefone_whatsapp, administrador, modulos, senha_provisoria, perfil_secundario, somente_leitura)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, true, $9, $10) RETURNING *`,
-            [empresaId, d.nome, d.email, hash, d.perfil, d.telefoneWhatsapp, d.perfil === 'dono' || (d.administrador && !d.somenteLeitura && d.perfil !== 'terceirizado'), normalizarModulos(d.perfil, d.modulos) ?? null, d.perfilSecundario ?? null, d.somenteLeitura],
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, $10) RETURNING *`,
+            [empresaId, d.nome, d.email, SENHA_PENDENTE, d.perfil, d.telefoneWhatsapp, d.perfil === 'dono' || (d.administrador && !d.somenteLeitura && d.perfil !== 'terceirizado'), normalizarModulos(d.perfil, d.modulos) ?? null, d.perfilSecundario ?? null, d.somenteLeitura],
           )
         ).rows[0];
         if (d.perfil === 'terceirizado') await gravarContratos(c, empresaId, u.id, d.contratoIds ?? []);
-        await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'criar', entidade: 'usuarios', entidadeId: u.id, depois: u });
+        token = (await criarConvite(c, u.id, req.usuario!.id)).token;
+        await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'criar', entidade: 'usuarios', entidadeId: u.id, depois: { ...u, senha_hash: undefined } });
         return u;
       });
-      const cfg = configEmail();
-      if (cfg.ativo) {
-        const e = (await banco.query('SELECT coalesce(nullif(nome_fantasia, \'\'), razao_social) AS nome FROM empresas WHERE id = $1', [empresaId])).rows[0];
-        const quem = (await banco.query('SELECT nome FROM usuarios WHERE id = $1', [req.usuario!.id])).rows[0];
-        enviarEmSegundoPlano(emailBoasVindas({ nome: novo.nome, email: novo.email, empresa: e?.nome ?? 'sua empresa', quemCadastrou: quem?.nome ?? 'O administrador' }, cfg), cfg);
-      }
+      const enviado = await enviarConvite(banco, novo, token, req.usuario!.id, empresaId);
       reply.code(201);
-      return { usuario: usuarioPublico(novo, await modulosDaEmpresa(banco, empresaId)) };
+      return { usuario: { ...usuarioPublico(novo, await modulosDaEmpresa(banco, empresaId)), convitePendente: true, conviteVencido: false }, conviteEnviado: enviado };
+    });
+
+    /** Reenvia o convite: o link anterior deixa de valer e o prazo recomeça. */
+    app.post<{ Params: { id: string } }>('/:id/convite', { preHandler: exigir(banco, ...PERFIS_EMPRESA) }, async (req) => {
+      exigirAdministrador(req);
+      const empresaId = empresaDo(req);
+      let token = '';
+      const u = await emTransacao(banco, async (c) => {
+        const x = (await c.query('SELECT * FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL FOR UPDATE', [req.params.id, empresaId])).rows[0];
+        if (!x) throw naoEncontrado('Usuário');
+        if (x.senha_hash !== SENHA_PENDENTE) throw new ErroHttp(400, 'Esta pessoa já criou a senha. Se ela esqueceu, use "Esqueci a senha" na tela de entrada.');
+        if (!podeGerenciarPerfil(req.usuario!.perfil, x.perfil)) throw semPermissao();
+        token = (await criarConvite(c, x.id, req.usuario!.id)).token;
+        await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'alterar', entidade: 'usuarios', entidadeId: x.id, depois: { convite: 'reenviado' } });
+        return x;
+      });
+      return { ok: true, conviteEnviado: await enviarConvite(banco, u, token, req.usuario!.id, empresaId) };
+    });
+
+    /** Cancela o convite: quem nunca entrou sai da lista (e do limite do contrato); o link deixa de valer. */
+    app.delete<{ Params: { id: string } }>('/:id/convite', { preHandler: exigir(banco, ...PERFIS_EMPRESA) }, async (req) => {
+      exigirAdministrador(req);
+      const empresaId = empresaDo(req);
+      await emTransacao(banco, async (c) => {
+        const x = (await c.query('SELECT * FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL FOR UPDATE', [req.params.id, empresaId])).rows[0];
+        if (!x) throw naoEncontrado('Usuário');
+        if (x.senha_hash !== SENHA_PENDENTE) throw new ErroHttp(400, 'Esta pessoa já criou a senha. Para tirar o acesso, desative o usuário.');
+        if (!podeGerenciarPerfil(req.usuario!.perfil, x.perfil)) throw semPermissao();
+        await cancelarConvites(c, x.id);
+        await c.query('UPDATE usuarios SET ativo = false, excluido_em = now(), atualizado_em = now() WHERE id = $1', [x.id]);
+        await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'excluir', entidade: 'usuarios', entidadeId: x.id, antes: { ...x, senha_hash: undefined } });
+      });
+      return { ok: true };
     });
 
     app.patch<{ Params: { id: string } }>('/:id', { preHandler: exigir(banco, ...PERFIS_EMPRESA), schema: { body: esquemaAlterarUsuario } }, async (req, reply) => {
@@ -196,6 +259,7 @@ export function rotasUsuarios(banco: Banco) {
         else if (d.contratoIds) await gravarContratos(c, empresaId, antes.id, d.contratoIds);
         // Senha redefinida: os tokens de sessão do usuário deixam de valer (sessao_versao) e as conexões de assistentes são encerradas (P20).
         if (hash) await revogarConexoes(c, antes.id);
+        if (hash) await cancelarConvites(c, antes.id);
         await auditar(c, { empresaId, usuarioId: eu.id, acao: 'alterar', entidade: 'usuarios', entidadeId: antes.id, antes, depois });
         return depois;
       });

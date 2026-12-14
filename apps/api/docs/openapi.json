@@ -132,7 +132,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:22"
+        "x-fonte": "src/rotas/auth.ts:23"
       }
     },
     "/api/auth/esqueci": {
@@ -182,7 +182,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:46"
+        "x-fonte": "src/rotas/auth.ts:47"
       }
     },
     "/api/auth/redefinir": {
@@ -243,7 +243,109 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:52"
+        "x-fonte": "src/rotas/auth.ts:53"
+      }
+    },
+    "/api/auth/convite/{token}": {
+      "get": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "get_auth_convite_token",
+        "summary": "Convite por e-mail: a tela mostra quem foi convidado; ao aceitar, a pessoa cria a própria senha e já entra.",
+        "security": [],
+        "x-acesso": {
+          "publica": true,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/auth.ts:60"
+      }
+    },
+    "/api/auth/convite/{token}/aceitar": {
+      "post": {
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "senha": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "senha"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "token",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "post_auth_convite_token_aceitar",
+        "security": [],
+        "x-acesso": {
+          "publica": true,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/auth.ts:64"
       }
     },
     "/api/auth/sair": {
@@ -273,7 +375,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:58"
+        "x-fonte": "src/rotas/auth.ts:77"
       }
     },
     "/api/auth/eu": {
@@ -320,7 +422,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:63"
+        "x-fonte": "src/rotas/auth.ts:82"
       }
     },
     "/api/auth/aceitar-termos": {
@@ -389,7 +491,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:80"
+        "x-fonte": "src/rotas/auth.ts:99"
       }
     },
     "/api/auth/senha": {
@@ -462,7 +564,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:87"
+        "x-fonte": "src/rotas/auth.ts:106"
       }
     },
     "/api/auth/oauth-destino": {
@@ -494,7 +596,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:109",
+        "x-fonte": "src/rotas/auth.ts:128",
         "parameters": [
           {
             "name": "redirect_uri",
@@ -564,7 +666,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:115"
+        "x-fonte": "src/rotas/auth.ts:134"
       }
     },
     "/api/auth/oauth-exchange": {
@@ -625,7 +727,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:153"
+        "x-fonte": "src/rotas/auth.ts:172"
       }
     },
     "/api/auth/oauth-refresh": {
@@ -681,7 +783,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:164"
+        "x-fonte": "src/rotas/auth.ts:183"
       }
     },
     "/api/auth/passkey/registro/opcoes": {
@@ -1843,7 +1945,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:72"
+        "x-fonte": "src/rotas/usuarios.ts:88"
       },
       "post": {
         "requestBody": {
@@ -1902,11 +2004,6 @@
                     ],
                     "nullable": true
                   },
-                  "senha": {
-                    "type": "string",
-                    "minLength": 8,
-                    "maxLength": 200
-                  },
                   "telefoneWhatsapp": {
                     "type": "string",
                     "maxLength": 200,
@@ -1943,8 +2040,7 @@
                 "required": [
                   "nome",
                   "email",
-                  "perfil",
-                  "senha"
+                  "perfil"
                 ],
                 "additionalProperties": false
               }
@@ -1983,7 +2079,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:101"
+        "x-fonte": "src/rotas/usuarios.ts:135"
       }
     },
     "/api/usuarios/contratos": {
@@ -2020,7 +2116,99 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:84"
+        "x-fonte": "src/rotas/usuarios.ts:118"
+      }
+    },
+    "/api/usuarios/{id}/convite": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Configurações"
+        ],
+        "operationId": "post_usuarios_id_convite",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "configuracoes",
+          "perfis": [
+            "dono",
+            "gestor"
+          ]
+        },
+        "x-fonte": "src/rotas/usuarios.ts:165"
+      },
+      "delete": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Configurações"
+        ],
+        "operationId": "delete_usuarios_id_convite",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "configuracoes",
+          "perfis": [
+            "dono",
+            "gestor"
+          ]
+        },
+        "x-fonte": "src/rotas/usuarios.ts:182"
       }
     },
     "/api/usuarios/{id}": {
@@ -2163,7 +2351,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:134"
+        "x-fonte": "src/rotas/usuarios.ts:197"
       }
     },
     "/api/admin/material/{arquivo}": {

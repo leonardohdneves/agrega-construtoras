@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 513 rotas, 17 públicas, 4 do legado da concreteira.
+Total: 517 rotas, 19 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -510,25 +510,29 @@ Total: 513 rotas, 17 públicas, 4 do legado da concreteira.
 
 ## Configurações
 
-5 rotas.
+7 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
 | `GET /api/usuarios` |  | Dono, Gestor |  |  |
-| `POST /api/usuarios` |  | Dono, Gestor |  | `nome`*, `email`*, `perfil`*, `contratoIds`, `perfilSecundario`, `senha`*, `telefoneWhatsapp`, `administrador`, `somenteLeitura`, `modulos` |
+| `POST /api/usuarios` |  | Dono, Gestor |  | `nome`*, `email`*, `perfil`*, `contratoIds`, `perfilSecundario`, `telefoneWhatsapp`, `administrador`, `somenteLeitura`, `modulos` |
 | `GET /api/usuarios/contratos` |  | Dono, Gestor |  |  |
+| `POST /api/usuarios/{id}/convite` |  | Dono, Gestor |  |  |
+| `DELETE /api/usuarios/{id}/convite` |  | Dono, Gestor |  |  |
 | `PATCH /api/usuarios/{id}` |  | Dono, Gestor |  | `nome`, `perfil`, `contratoIds`, `perfilSecundario`, `ativo`, `telefoneWhatsapp`, `senha`, `administrador`, `somenteLeitura`, `modulos` |
 | `GET /api/rel/configuracoes` |  | Dono, Gestor |  |  |
 
 ## Autenticação
 
-17 rotas.
+19 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
 | `POST /api/auth/entrar` |  | Pública |  | `email`*, `senha`* |
 | `POST /api/auth/esqueci` |  | Pública |  | `email`* |
 | `POST /api/auth/redefinir` |  | Pública |  | `email`*, `codigo`*, `novaSenha`* |
+| `GET /api/auth/convite/{token}` | Convite por e-mail: a tela mostra quem foi convidado; ao aceitar, a pessoa cria a própria senha e já entra. | Pública |  |  |
+| `POST /api/auth/convite/{token}/aceitar` |  | Pública |  | `senha`* |
 | `POST /api/auth/sair` |  | Pública |  |  |
 | `GET /api/auth/eu` |  | Todos |  |  |
 | `POST /api/auth/aceitar-termos` |  | Todos |  | `aceite`* |

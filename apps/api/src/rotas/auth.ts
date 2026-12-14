@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { Banco } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { ErroHttp } from '../lib/erros.ts';
+import { aceitarConvite, consultarConvite } from '../lib/convite-usuario.ts';
 import { pedirCodigo, redefinirSenha } from '../lib/redefinir-senha.ts';
 import { conferirSenha, gerarHashSenha } from '../lib/senha.ts';
 import { esquemaEmail, esquemaSenha } from '../esquemas.ts';
@@ -54,6 +55,24 @@ export function rotasAuth(banco: Banco) {
       await redefinirSenha(banco, d.email, d.codigo, d.novaSenha, (c, usuarioId) => revogarConexoes(c, usuarioId));
       return { ok: true };
     });
+
+    // Convite por e-mail: a tela mostra quem foi convidado; ao aceitar, a pessoa cria a própria senha e já entra.
+    app.get<{ Params: { token: string } }>('/convite/:token', { config: { rateLimit: { max: 30, timeWindow: '1 hour' } } }, async (req) => {
+      return { convite: await consultarConvite(banco, req.params.token) };
+    });
+    const corpoAceitar = z.object({ senha: esquemaSenha });
+    app.post<{ Params: { token: string } }>(
+      '/convite/:token/aceitar',
+      { config: { rateLimit: { max: 20, timeWindow: '1 hour' } }, schema: { body: corpoAceitar } },
+      async (req, reply) => {
+        const u = await aceitarConvite(banco, req.params.token, corpoAceitar.parse(req.body).senha);
+        const e = u.empresa_id ? (await banco.query('SELECT ativo, modulos_contratados FROM empresas WHERE id = $1', [u.empresa_id])).rows[0] : null;
+        if (e && !e.ativo) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
+        await banco.query('UPDATE usuarios SET ultimo_acesso = now() WHERE id = $1', [u.id]);
+        gravarSessao(reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao });
+        return { usuario: usuarioPublico(u, e?.modulos_contratados) };
+      },
+    );
 
     app.post('/sair', async (_req, reply) => {
       apagarSessao(reply);

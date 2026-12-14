@@ -33,13 +33,13 @@ test('Empresa: recusa CNPJ inválido, regime desconhecido e alíquota fora da fa
   assert.equal(esquemaEmpresa.safeParse({ ...empresaOk, aliquotasDre: { inventado: 1 } }).success, false);
 });
 
-test('Usuário: e-mail em minúsculas, senha mínima e perfil válido', () => {
+test('Usuário: e-mail em minúsculas, sem senha (o convite cria) e perfil válido', () => {
   const d = esquemaNovoUsuario.parse({ nome: 'Ana Souza', email: ' Ana@Exemplo.COM ', perfil: 'gestor', senha: '12345678' });
   assert.equal(d.email, 'ana@exemplo.com');
   assert.equal(d.telefoneWhatsapp, null);
-  const curta = esquemaNovoUsuario.safeParse({ nome: 'Ana', email: 'a@b.com', perfil: 'gestor', senha: '123' });
-  assert.equal(curta.success, false);
-  assert.equal(esquemaNovoUsuario.safeParse({ nome: 'Ana', email: 'a@b.com', perfil: 'admin_sistema', senha: '12345678' }).success, false);
+  assert.equal('senha' in d, false);
+  assert.equal(esquemaNovoUsuario.safeParse({ nome: 'Ana', email: 'a@b', perfil: 'gestor' }).success, false);
+  assert.equal(esquemaNovoUsuario.safeParse({ nome: 'Ana', email: 'a@b.com', perfil: 'admin_sistema' }).success, false);
 });
 
 test('Alterar usuário: aceita só os campos previstos', () => {
