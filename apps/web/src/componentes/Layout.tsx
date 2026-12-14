@@ -295,7 +295,7 @@ function MenuModulos({ perfil, caminho, aoNavegar }: { perfil: Perfil; caminho: 
 }
 
 export function Layout() {
-  const { usuario, empresa, sair } = useSessao();
+  const { usuario, empresa, cobranca, carregando, sair } = useSessao();
   const navegar = useNavigate();
   const local = useLocation();
   const [gaveta, setGaveta] = useState(false);
@@ -307,10 +307,12 @@ export function Layout() {
     ? { org: nomeEmpresa, admin: ['dono', 'gestor', 'admin_sistema'].includes(usuario.perfil) || !!usuario.administrador, nome: usuario.nome, usuario: usuario.id }
     : null;
   // Depois do login (e da troca da senha provisória), mostra as novidades da Agrega uma vez por acesso.
+  // Não empilha com o aviso de plano (teste acabando, atraso, somente leitura): nesses casos só aparece o aviso.
+  const pularNovidades = !!cobranca && (cobranca.regras.popupNoLogin || !cobranca.regras.podeEditar);
   useEffect(() => {
-    if (novidadesOpcoes && !usuario?.senhaProvisoria) iniciarNovidades(novidadesOpcoes);
+    if (novidadesOpcoes && !carregando && !usuario?.senhaProvisoria) iniciarNovidades({ ...novidadesOpcoes, pular: pularNovidades });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [usuario?.id, usuario?.senhaProvisoria, nomeEmpresa]);
+  }, [usuario?.id, usuario?.senhaProvisoria, nomeEmpresa, carregando, pularNovidades]);
 
   if (!usuario) return null;
   const perfil = usuario.perfil;
