@@ -3393,6 +3393,79 @@ export function rotasEngenharia(banco: Banco) {
       };
     });
 
+    /**
+     * Relatório de medições físicas: cada medição registrada em Engenharia › Medições físicas, com as linhas da EAP medidas,
+     * % anterior, % da medição (a diferença para a medição anterior da mesma linha), % acumulado, quantidade e custo direto
+     * correspondente, e o avanço físico da obra naquela data (média dos % ponderada pelo custo direto).
+     * Valores em reais, sem BDI. Obra restrita ao engenheiro: o filtro por obra atribuída está no preHandler.
+     */
+    app.get<{ Params: { id: string } }>('/obras/:id/acompanhamento/relatorio', async (req) => {
+      const empresaId = empresaDo(req);
+      const obra = await obraDaEmpresa(banco, empresaId, req.params.id);
+      const d = await dadosDoAcompanhamento(banco, obra);
+      const cab = (await banco.query(
+        `SELECT m.id, m.data, m.descricao, u.nome AS responsavel FROM obra_medicoes m LEFT JOIN usuarios u ON u.id = m.criado_por WHERE m.obra_id = $1 ORDER BY m.data`,
+        [obra.id],
+      )).rows;
+      const itens = (await banco.query(
+        `SELECT i.medicao_id, i.eap_no_id, i.percentual::float AS percentual, i.quantidade::float AS quantidade
+           FROM obra_medicao_itens i JOIN obra_medicoes m ON m.id = i.medicao_id WHERE m.obra_id = $1`,
+        [obra.id],
+      )).rows;
+      const no = new Map(d.nosEap.map((n) => [n.id, n]));
+      const ancestral = (id: string, nivel: string) => {
+        for (let n = no.get(id); n; n = n.paiId ? no.get(n.paiId) : undefined) if (n.nivel === nivel) return { codigo: n.codigo, descricao: n.descricao };
+        return null;
+      };
+      const ultimo = new Map<string, number>(); // % acumulado da linha na medição anterior
+      let avancoAnterior = 0;
+      const medicoes = cab.map((m) => {
+        const data = dataIso(m.data);
+        const doDia = itens.filter((i) => i.medicao_id === m.id);
+        const linhas = doDia
+          .map((i) => {
+            const n = no.get(i.eap_no_id as string);
+            if (!n) return null;
+            const orc = d.orcado.get(n.id);
+            const acumulado = Number(i.percentual);
+            const anterior = ultimo.get(n.id) ?? 0;
+            const medido = acumulado - anterior;
+            const custoDireto = d.custos.get(n.id) ?? 0;
+            return {
+              eapNoId: n.id, codigo: n.codigo, descricao: n.descricao,
+              etapa: ancestral(n.id, 'etapa'), subetapa: ancestral(n.id, 'subetapa'),
+              unidade: orc?.unidade ?? null,
+              quantidadeOrcada: orc?.quantidade ?? null,
+              quantidadeMedicao: orc?.quantidade ? Math.round(((orc.quantidade * medido) / 100) * 10000) / 10000 : null,
+              quantidadeAcumulada: i.quantidade !== null && i.quantidade !== undefined ? Number(i.quantidade) : orc?.quantidade ? Math.round(((orc.quantidade * acumulado) / 100) * 10000) / 10000 : null,
+              percentualAnterior: anterior, percentualMedicao: Math.round(medido * 10000) / 10000, percentualAcumulado: acumulado,
+              custoDiretoLinha: custoDireto > 0 ? emReais(custoDireto) : null,
+              custoDireto: custoDireto > 0 ? emReais((custoDireto * medido) / 100) : null,
+            };
+          })
+          .filter((l): l is NonNullable<typeof l> => l !== null)
+          .sort((a, b) => compararCodigo(a.codigo, b.codigo));
+        for (const i of doDia) ultimo.set(i.eap_no_id as string, Number(i.percentual));
+        const avanco = d.custoTotal > 0 ? (valorExecutadoEm(d.custos, d.medicoes, data) / d.custoTotal) * 100 : 0;
+        const r = {
+          id: m.id as string, data, descricao: (m.descricao ?? null) as string | null, responsavel: (m.responsavel ?? null) as string | null,
+          avancoAnterior: Math.round(avancoAnterior * 100) / 100, avancoFisico: Math.round(avanco * 100) / 100,
+          custoMedicao: emReais(linhas.reduce((s, l) => s + (l.custoDireto ?? 0) * 100, 0)),
+          linhas,
+        };
+        avancoAnterior = avanco;
+        return r;
+      });
+      const ultima = d.medicoes.reduce((m, x) => (x.data > m ? x.data : m), '');
+      return {
+        obra: { id: obra.id as string, codigo: obra.codigo as string, nome: obra.nome as string },
+        custoTotal: emReais(d.custoTotal),
+        avancoFisico: ultima && d.custoTotal > 0 ? Math.round((valorExecutadoEm(d.custos, d.medicoes, ultima) / d.custoTotal) * 10000) / 100 : 0,
+        dataUltimaMedicao: ultima || null,
+        medicoes,
+      };
+    });
+
     app.get<{ Params: { id: string }; Querystring: { data?: string } }>('/obras/:id/relatorios-gerenciais/previsto-realizado', async (req) => {
       const empresaId = empresaDo(req);
       const obra = await obraDaEmpresa(banco, empresaId, req.params.id);
