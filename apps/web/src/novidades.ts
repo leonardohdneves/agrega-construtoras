@@ -3,7 +3,7 @@
 // Os dados e as imagens vêm do Hub (liberado em connect-src e img-src).
 const HUB = (import.meta.env.VITE_HUB_URL as string | undefined) ?? 'https://hub.agregaerp.com.br';
 
-type Opcoes = { org?: string; admin?: boolean; nome?: string; usuario?: string };
+type Opcoes = { org?: string; admin?: boolean; nome?: string; usuario?: string; pular?: boolean };
 type Api = { iniciar: (o: Record<string, unknown>) => Promise<boolean>; abrir: (o: Record<string, unknown>) => Promise<boolean> };
 declare global {
   interface Window {
