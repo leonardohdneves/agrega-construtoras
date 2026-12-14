@@ -298,7 +298,7 @@ export function rotasPropostasObra(banco: Banco) {
       const empresaId = empresaDo(req);
       if (!UUID.test(req.params.id)) throw naoEncontrado('Contrato');
       const r = (await banco.query(
-        `SELECT ct.id, ct.numero, ct.tipo, ct.titulo, ct.valor_total_centavos, ct.status, ct.escopo, ct.criado_em, ct.proposta_id,
+        `SELECT ct.id, ct.numero, ct.tipo, ct.titulo, ct.valor_total_centavos, ct.status, ct.escopo, ct.criado_em, ct.proposta_id, ct.origem, ct.data_inicio::text AS data_inicio, ct.data_fim::text AS data_fim, ct.observacoes,
                 coalesce(cl.nome_fantasia, cl.razao_social) AS cliente_nome, o.codigo AS obra_codigo
            FROM contratos_cliente ct JOIN clientes cl ON cl.id = ct.cliente_id LEFT JOIN obras o ON o.id = ct.obra_id
           WHERE ct.id = $1 AND ct.empresa_id = $2`,
@@ -317,6 +317,10 @@ export function rotasPropostasObra(banco: Banco) {
           status: r.status,
           propostaId: r.proposta_id,
           escopo: r.escopo ?? null,
+          origem: r.origem as string,
+          dataInicio: r.data_inicio ?? null,
+          dataFim: r.data_fim ?? null,
+          observacoes: r.observacoes ?? null,
           criadoEm: r.criado_em,
         },
       };
@@ -327,9 +331,9 @@ export function rotasPropostasObra(banco: Banco) {
       const r = await banco.query(
         `SELECT ct.id, ct.numero, ct.tipo, ct.titulo, ct.valor_total_centavos, ct.status, ct.criado_em,
                 p.id AS proposta_id, p.numero AS proposta_numero, coalesce(cl.nome_fantasia, cl.razao_social) AS cliente_nome,
-                o.codigo AS obra_codigo, ct.lancamento_id
+                o.codigo AS obra_codigo, ct.lancamento_id, ct.origem
            FROM contratos_cliente ct
-           JOIN propostas_obra p ON p.id = ct.proposta_id
+           LEFT JOIN propostas_obra p ON p.id = ct.proposta_id
            JOIN clientes cl ON cl.id = ct.cliente_id
            LEFT JOIN obras o ON o.id = ct.obra_id
           WHERE ct.empresa_id = $1
@@ -345,11 +349,12 @@ export function rotasPropostasObra(banco: Banco) {
           titulo: c.titulo,
           valorTotal: reais(c.valor_total_centavos),
           status: c.status,
-          propostaId: c.proposta_id,
-          propostaNumero: c.proposta_numero,
+          propostaId: c.proposta_id ?? null,
+          propostaNumero: c.proposta_numero ?? null,
           clienteNome: c.cliente_nome ?? null,
           obraCodigo: c.obra_codigo ?? null,
           lancamentoId: c.lancamento_id ?? null,
+          origem: c.origem as string,
           criadoEm: c.criado_em,
         })),
       };

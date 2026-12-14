@@ -24,6 +24,7 @@ import { rotasPermutas } from './rotas/permutas.ts';
 import { rotasComercial } from './rotas/comercial.ts';
 import { rotasPropostas } from './rotas/propostas.ts';
 import { rotasPropostasObra } from './rotas/propostasObra.ts';
+import { rotasContratosServico } from './rotas/contratos-servico.ts';
 import { rotasIncorporacao } from './rotas/incorporacao.ts';
 import { rotasEngenharia } from './rotas/engenharia.ts';
 import { rotasRdo } from './rotas/rdo.ts';
@@ -161,6 +162,7 @@ export async function criarApp(banco: Banco, opcoes: { log?: boolean; documentar
   await app.register(rotasComercial(banco), { prefix: '/api/com' });
   await app.register(rotasPropostas(banco), { prefix: '/api/com' });
   await app.register(rotasPropostasObra(banco), { prefix: '/api/com' });
+  await app.register(rotasContratosServico(banco), { prefix: '/api/contratos-servico' });
   await app.register(rotasIncorporacao(banco), { prefix: '/api/com' });
   await app.register(rotasEngenharia(banco), { prefix: '/api/eng' });
   await app.register(rotasRdo(banco), { prefix: '/api/eng' });

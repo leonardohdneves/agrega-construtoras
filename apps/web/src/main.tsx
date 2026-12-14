@@ -63,6 +63,7 @@ import { ReciboRecebimento } from './paginas/ReciboRecebimento';
 import { Campo } from './paginas/Campo';
 import { modoAtual, PERFIS_CAMPO } from './modo';
 import { ComContratos } from './paginas/ComContratos';
+import { ComContratoNovo } from './paginas/ComContratoNovo';
 import { ComRelatoriosContratos } from './paginas/ComRelatoriosContratos';
 import { ComIncorporacao } from './paginas/ComIncorporacao';
 import { EngTabelas, EngTabelaDetalhe } from './paginas/EngTabelas';
@@ -206,6 +207,7 @@ createRoot(document.getElementById('raiz')!).render(
             <Route path="com/propostas/nova" element={<Protegido perfis={COMERCIAL}><PropostaNova /></Protegido>} />
             <Route path="com/propostas/:id" element={<Protegido perfis={COMERCIAL}><PropostaDetalhe /></Protegido>} />
             <Route path="com/contratos" element={<Protegido perfis={COMERCIAL}><ComContratos /></Protegido>} />
+            <Route path="com/contratos/novo" element={<Protegido perfis={['dono', 'gestor']}><ComContratoNovo /></Protegido>} />
             <Route path="com/contratos/:id" element={<Protegido perfis={COMERCIAL}><ComContratoDetalhe /></Protegido>} />
             <Route path="com/propostas/:id/editar" element={<Protegido perfis={COMERCIAL}><PropostaEditar /></Protegido>} />
             <Route path="com/propostas/:id/imprimir" element={<Protegido perfis={COMERCIAL}><PropostaImprimir /></Protegido>} />

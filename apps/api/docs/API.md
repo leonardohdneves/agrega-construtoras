@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 505 rotas, 17 públicas, 4 do legado da concreteira.
+Total: 513 rotas, 17 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -39,7 +39,7 @@ Total: 505 rotas, 17 públicas, 4 do legado da concreteira.
 | `POST /api/eng/tabelas/{id}/itens/lote` |  | Dono, Gestor, Orçamentista |  | `itens`* |
 | `POST /api/eng/tabelas/{id}/itens/{itemId}/preco-ultima-compra` |  | Dono, Gestor, Orçamentista |  |  |
 | `GET /api/eng/obras` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra, Financeiro, Almoxarife |  |  |
-| `POST /api/eng/obras` |  | Dono, Gestor, Orçamentista |  | `codigo`, `nome`, `endereco`, `cidade`, `uf`, `responsavel`, `contatoObraNome`, `contatoObraTelefone`, `referenciaEntrega`, `status`, `tipo`, `tipoCanteiro`, `exigeMaterialInicio`, `materialMinimoPct`, `exigeAfericao`, `medeSoAferido`, `eapPadrao`, `dataInicio`, `dataPrevisao`, `nivelApropriacao`, `bdiModo`, `bdiPercentual`, `horasDia`, `empresaGrupoId`, `responsaveis`, `bdiParametros` |
+| `POST /api/eng/obras` |  | Dono, Gestor, Orçamentista |  | `codigo`, `nome`, `endereco`, `cidade`, `uf`, `responsavel`, `contatoObraNome`, `contatoObraTelefone`, `referenciaEntrega`, `status`, `tipo`, `tipoCanteiro`, `exigeMaterialInicio`, `materialMinimoPct`, `exigeAfericao`, `medeSoAferido`, `eapPadrao`, `dataInicio`, `dataPrevisao`, `nivelApropriacao`, `bdiModo`, `bdiPercentual`, `horasDia`, `empresaGrupoId`, `responsaveis`, `bdiParametros`, `contratoId` |
 | `GET /api/eng/panorama` |  | Dono, Gestor, Orçamentista, Engenheiro de obra, Mestre de obra |  |  |
 | `GET /api/eng/insumo-grupos` |  | Dono, Gestor, Orçamentista |  |  |
 | `POST /api/eng/insumo-grupos` |  | Dono, Gestor, Orçamentista |  | `nome`*, `ordem` |
@@ -249,7 +249,7 @@ Total: 505 rotas, 17 públicas, 4 do legado da concreteira.
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
 | `GET /api/laudos` |  | Dono, Gestor | `tipo` |  |
-| `POST /api/laudos` |  | Dono, Gestor |  | `tipo`* |
+| `POST /api/laudos` |  | Dono, Gestor |  | `tipo`*, `contratoId` |
 | `GET /api/laudos/{id}` |  | Dono, Gestor |  |  |
 | `PUT /api/laudos/{id}` |  | Dono, Gestor |  | `titulo`, `dados` |
 | `DELETE /api/laudos/{id}` |  | Dono, Gestor |  |  |
@@ -627,6 +627,21 @@ Total: 505 rotas, 17 públicas, 4 do legado da concreteira.
 | `GET /api/conta/empresas/{ref}/contrato` |  | Ninguém |  |  |
 | `PUT /api/conta/empresas/{ref}/contrato` |  | Ninguém |  |  |
 | `POST /api/conta/criar-empresa` |  | Ninguém |  |  |
+
+## Contrato do serviço
+
+8 rotas.
+
+| Rota | O que faz | Acesso | Consulta | Corpo |
+|---|---|---|---|---|
+| `GET /api/contratos-servico/disponiveis` | Contratos vigentes ainda sem serviço ligado, do tipo certo para o serviço que está sendo criado (lista do formulário). | Dono, Gestor, Engenheiro de obra, Comercial | `servico` |  |
+| `GET /api/contratos-servico/sem-contrato` | Serviços que ainda não têm contrato vigente: é a fila de regularização. | Dono, Gestor, Engenheiro de obra, Comercial |  |  |
+| `POST /api/contratos-servico` | Contrato direto, sem proposta (serviço já fechado, contrato em papel). Não gera lançamentos a receber. | Dono, Gestor |  | `tipo`*, `clienteId`*, `titulo`*, `valor`, `dataInicio`, `dataFim`, `observacoes`, `obraId`, `laudoId` |
+| `POST /api/contratos-servico/{id}/vincular` | Liga um serviço antigo (obra ou laudo) a um contrato vigente que já existe. | Dono, Gestor |  | `obraId`, `laudoId` |
+| `GET /api/contratos-servico/{id}/anexos` |  | Dono, Gestor, Engenheiro de obra, Comercial |  |  |
+| `POST /api/contratos-servico/{id}/anexos` |  | Dono, Gestor |  | `nome`*, `tipo`*, `arquivo`* |
+| `GET /api/contratos-servico/{id}/anexos/{anexoId}` |  | Dono, Gestor, Engenheiro de obra, Comercial |  |  |
+| `DELETE /api/contratos-servico/{id}/anexos/{anexoId}` |  | Dono, Gestor |  |  |
 
 ## Sistema
 

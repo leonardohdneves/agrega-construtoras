@@ -11,6 +11,7 @@ import { blocoDoArquivo } from '../lib/texto-documento.ts';
 import { ferramentaLaudo, instrucaoLaudo, limparLeitura } from '../lib/laudos-importacao.ts';
 import { empresaDo, exigir } from '../sessao.ts';
 import { LIMITE_IA } from '../lib/limites.ts';
+import { validarContratoDoServico } from '../lib/contrato-servico.ts';
 
 const TIPOS = ['glp', 'avaliacao', 'patologia', 'estrutural'] as const;
 type Tipo = (typeof TIPOS)[number];
@@ -188,18 +189,22 @@ export function rotasLaudos(banco: Banco) {
       }));
     });
 
-    const corpoPostLaudos = z.object({ tipo: z.enum(TIPOS) });
+    const corpoPostLaudos = z.object({ tipo: z.enum(TIPOS), contratoId: z.string().uuid().optional().nullable() });
     app.post('/laudos', { schema: { body: corpoPostLaudos } }, async (req, reply) => {
       const empresaId = empresaDo(req);
-      const { tipo } = corpoPostLaudos.parse(req.body);
+      const { tipo, contratoId } = corpoPostLaudos.parse(req.body);
       const dados = ESQUEMA_POR_TIPO[tipo].parse({});
-      const id = await banco.query(
-        `INSERT INTO laudos (empresa_id, tipo, numero, titulo, dados, criado_por)
-         VALUES ($1, $2, (SELECT coalesce(max(numero), 0) + 1 FROM laudos WHERE empresa_id = $1 AND tipo = $2), '', $3, $4)
-         RETURNING id, numero`,
-        [empresaId, tipo, JSON.stringify(dados), req.usuario!.id],
-      );
-      await auditar(banco, { empresaId, usuarioId: req.usuario!.id, acao: 'criar', entidade: 'laudos', entidadeId: id.rows[0].id, depois: { tipo } });
+      // Todo laudo pertence a um contrato vigente com o cliente (proposta aceita ou contrato cadastrado direto).
+      const id = await emTransacao(banco, async (c) => {
+        const contrato = await validarContratoDoServico(c, empresaId, 'laudo', contratoId);
+        return c.query(
+          `INSERT INTO laudos (empresa_id, tipo, numero, titulo, dados, criado_por, contrato_cliente_id)
+           VALUES ($1, $2, (SELECT coalesce(max(numero), 0) + 1 FROM laudos WHERE empresa_id = $1 AND tipo = $2), '', $3, $4, $5)
+           RETURNING id, numero`,
+          [empresaId, tipo, JSON.stringify(dados), req.usuario!.id, contrato],
+        );
+      });
+      await auditar(banco, { empresaId, usuarioId: req.usuario!.id, acao: 'criar', entidade: 'laudos', entidadeId: id.rows[0].id, depois: { tipo, contrato: contratoId ?? null } });
       reply.code(201);
       return { id: id.rows[0].id, numero: id.rows[0].numero };
     });

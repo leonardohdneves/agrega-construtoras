@@ -8,6 +8,7 @@ import { ConferenciaComposicao, type DetalheComposicao, type Tabela } from './En
 import { rotuloEmpresaGrupo, type EmpresaGrupo } from './EmpresasGrupo';
 import { useSessao } from '../sessao';
 import { SeletorBusca } from '../componentes/SeletorBusca';
+import { SeletorContrato } from '../componentes/SeletorContrato';
 
 import type { Nivel, No } from './arvorePlanejamento';
 export type { Nivel, No };
@@ -185,12 +186,16 @@ function FormObra({ inicial, aoSalvar, aoCancelar }: { inicial?: Obra; aoSalvar:
     if (atribui) api<{ engenheiros: Engenheiro[] }>('/eng/engenheiros').then((r) => setEngenheiros(r.engenheiros)).catch(() => setEngenheiros(null));
   }, [atribui]);
 
+  const [contratoId, setContratoId] = useState('');
+  // Obra em orçamento ainda não tem contrato: ele nasce quando a proposta é aceita.
+  const pedeContrato = !editando && d.status !== 'orcamento';
+
   async function salvar(e: FormEvent) {
     e.preventDefault();
     setErro('');
     setOcupado(true);
     const corpo = {
-      ...(editando ? {} : { codigo: d.codigo.trim() || undefined, tipo: d.tipo, eapPadrao: d.tipo === 'execucao' && d.eapPadrao }),
+      ...(editando ? {} : { codigo: d.codigo.trim() || undefined, tipo: d.tipo, eapPadrao: d.tipo === 'execucao' && d.eapPadrao, contratoId: contratoId || undefined }),
       nome: d.nome.trim(),
       tipoCanteiro: d.tipoCanteiro,
       endereco: d.endereco.trim() || null,
@@ -235,6 +240,11 @@ function FormObra({ inicial, aoSalvar, aoCancelar }: { inicial?: Obra; aoSalvar:
               <option value="execucao">Execução (orçamento, EAP, planejamento, estoque e diário)</option>
               <option value="acompanhamento">Acompanhamento por visitas (fotos, anotações e relatório)</option>
             </select>
+          </div>
+        )}
+        {pedeContrato && (
+          <div style={{ gridColumn: 'span 2' }}>
+            <SeletorContrato servico={d.tipo === 'acompanhamento' ? 'acompanhamento' : 'execucao'} valor={contratoId} aoMudar={(v) => setContratoId(v)} id="ob-contrato" />
           </div>
         )}
         {d.tipo === 'execucao' && (

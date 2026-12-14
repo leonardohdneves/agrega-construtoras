@@ -10,6 +10,7 @@ import { comprimirImagem } from '../lib/comprimirFoto';
 import { EnviarRelatorioVisita } from '../componentes/EnviarRelatorioVisita';
 
 type ObraVisitas = { id: string; codigo: string; nome: string; cidade: string | null; uf: string | null; status: string; visitas: number; ultimaVisita: string | null };
+type ContratoObra = { contrato: { id: string; numero: number; titulo: string } | null; contratoObrigatorio: boolean; prazoContratoAte: string | null };
 type Visita = { id: string; numero: number; data: string; responsavel: string | null; observacoes: string | null; fotos: number };
 type FotoVisita = { id: string; legenda: string | null; ordem: number };
 type Assinatura = { papel: 'responsavel' | 'dono_obra'; nome: string; imagem: string; codigo: string; assinado_em: string };
@@ -67,6 +68,7 @@ export function EngVisitasObra() {
   const { obraId } = useParams();
   const navegar = useNavigate();
   const [visitas, setVisitas] = useState<Visita[] | null>(null);
+  const [contrato, setContrato] = useState<ContratoObra | null>(null);
   const [obra, setObra] = useState<ObraVisitas | null>(null);
   const [erro, setErro] = useState('');
   // Obra que não é de acompanhamento: não é erro, é só a tela errada para ela (aviso neutro com o caminho certo).
@@ -77,8 +79,8 @@ export function EngVisitasObra() {
     api<{ obras: ObraVisitas[] }>('/eng/acompanhamento/obras')
       .then((r) => setObra(r.obras.find((o) => o.id === obraId) ?? null))
       .catch(() => undefined);
-    api<{ visitas: Visita[] }>(`${apiBase(obraId!)}`)
-      .then((r) => setVisitas(r.visitas))
+    api<{ visitas: Visita[] } & ContratoObra>(`${apiBase(obraId!)}`)
+      .then((r) => { setVisitas(r.visitas); setContrato({ contrato: r.contrato, contratoObrigatorio: r.contratoObrigatorio, prazoContratoAte: r.prazoContratoAte }); })
       .catch((e) => (e instanceof ErroApi && e.status === 409 ? setNaoAcompanhamento(true) : setErro((e as Error).message)));
   }, [obraId]);
 
@@ -113,6 +115,16 @@ export function EngVisitasObra() {
       {naoAcompanhamento && (
         <div className="alerta alerta-info" role="status">
           Esta obra é de execução e não usa visitas de acompanhamento. O dia a dia dela fica no diário de obra e no acompanhamento físico.
+        </div>
+      )}
+      {contrato?.contrato && <p className="small muted" style={{ margin: 0 }}>Contrato nº {String(contrato.contrato.numero).padStart(4, '0')} · {contrato.contrato.titulo}</p>}
+      {contrato && !contrato.contrato && contrato.contratoObrigatorio && !naoAcompanhamento && (
+        <div className="alerta alerta-aviso" role="status">
+          <b>Esta obra não tem contrato com o cliente.</b>{' '}
+          {contrato.prazoContratoAte && contrato.prazoContratoAte >= new Date().toISOString().slice(0, 10)
+            ? `Regularize até ${formatarData(contrato.prazoContratoAte)}; depois dessa data não será possível abrir novas visitas.`
+            : 'Para abrir novas visitas, regularize o contrato.'}{' '}
+          <Link to={`/com/contratos/novo?obraId=${obraId}&tipo=acompanhamento&titulo=${encodeURIComponent(obra?.nome ?? '')}`}>Cadastrar contrato</Link>
         </div>
       )}
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}

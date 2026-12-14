@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { api, formatarData } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
+import { SeletorContrato } from '../componentes/SeletorContrato';
 import { AnexosLaudo, ARQUIVO_BASE64, useAnexosLaudo } from '../componentes/AnexosLaudo';
 import { FolhaLaudo, QuadroLaudo, TextoLaudo } from '../componentes/FolhaLaudo';
 import { BotaoImportarLaudo, CartaoImportarLaudo, type TipoLaudo } from '../componentes/ImportarLaudo';
@@ -72,6 +73,7 @@ export function LaudosLista({ tipo, titulo, descricao }: { tipo: TipoLaudo; titu
   const [laudos, setLaudos] = useState<ResumoLaudo[] | null>(null);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [contratoId, setContratoId] = useState('');
   useEffect(() => {
     api<ResumoLaudo[]>(`/laudos?tipo=${tipo}`).then(setLaudos).catch((e) => setErro(e.message));
   }, [tipo]);
@@ -79,7 +81,7 @@ export function LaudosLista({ tipo, titulo, descricao }: { tipo: TipoLaudo; titu
   async function novo() {
     setOcupado(true);
     try {
-      const r = await api<{ id: string }>('/laudos', { metodo: 'POST', corpo: { tipo } });
+      const r = await api<{ id: string }>('/laudos', { metodo: 'POST', corpo: { tipo, contratoId: contratoId || undefined } });
       navegar(`/laudos/${ROTA_TIPO[tipo]}/${r.id}`);
     } catch (e) {
       setErro((e as Error).message);
@@ -89,7 +91,7 @@ export function LaudosLista({ tipo, titulo, descricao }: { tipo: TipoLaudo; titu
 
   /** O arquivo já foi lido pela IA: cria o laudo com os dados e guarda o original (PDF ou foto) como anexo. */
   async function importar(dados: Record<string, unknown>, arquivo: File) {
-    const r = await api<{ id: string }>('/laudos', { metodo: 'POST', corpo: { tipo } });
+    const r = await api<{ id: string }>('/laudos', { metodo: 'POST', corpo: { tipo, contratoId: contratoId || undefined } });
     await api(`/laudos/${r.id}`, { metodo: 'PUT', corpo: { titulo: '', dados } });
     if (/^(application\/pdf|image\/(jpeg|png|webp))$/.test(arquivo.type)) {
       try {
@@ -105,6 +107,9 @@ export function LaudosLista({ tipo, titulo, descricao }: { tipo: TipoLaudo; titu
     <>
       <CabecalhoDocumento modulo="Laudos" titulo={titulo} descricao={descricao} />
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
+      <div className="card nao-imprimir" style={{ maxWidth: 560 }}>
+        <SeletorContrato servico="laudo" valor={contratoId} aoMudar={(v) => setContratoId(v)} id="laudo-contrato" />
+      </div>
       <div className="acoes nao-imprimir" style={{ alignItems: 'flex-start' }}>
         <button className="btn btn-primario" type="button" onClick={novo} disabled={ocupado}>Novo laudo</button>
         <BotaoImportarLaudo tipo={tipo} rotulo="Importar laudo (PDF, Word, HTML…)" onLido={importar} />
