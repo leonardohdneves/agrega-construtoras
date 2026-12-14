@@ -60,7 +60,7 @@ async function visitaDaObra(c: Cliente | Banco, empresaId: string, obraId: strin
 }
 
 /** Cliente da obra pelo cadastro: o do contrato vigente mais recente. */
-async function clienteDaObra(c: Cliente | Banco, empresaId: string, obraId: string) {
+export async function clienteDaObra(c: Cliente | Banco, empresaId: string, obraId: string) {
   const r = await c.query(
     `SELECT cl.razao_social, cl.nome_fantasia, cl.email, cl.tipo_pessoa
        FROM contratos_cliente ct JOIN clientes cl ON cl.id = ct.cliente_id
@@ -177,9 +177,10 @@ export function rotasAcompanhamento(banco: Banco) {
         'SELECT papel, nome, imagem, codigo, assinado_em FROM visita_assinaturas WHERE visita_id = $1',
         [v.id],
       );
+      const cliente = await clienteDaObra(banco, empresaId, obra.id);
       return {
         visita: { ...v, data: dataTexto(v.data), fotos: fotos.rows, assinaturas: assinaturas.rows },
-        obra: { id: obra.id, codigo: obra.codigo, nome: obra.nome, endereco: obra.endereco, cidade: obra.cidade, uf: obra.uf, responsavel: obra.responsavel },
+        obra: { cliente: cliente?.nome ?? null, id: obra.id, codigo: obra.codigo, nome: obra.nome, endereco: obra.endereco, cidade: obra.cidade, uf: obra.uf, responsavel: obra.responsavel },
       };
     });
 
@@ -318,6 +319,7 @@ export function rotasAcompanhamento(banco: Banco) {
       const v = await visitaDaObra(banco, empresaId, obra.id, req.params.id);
       const emp = (await banco.query('SELECT razao_social, nome_fantasia FROM empresas WHERE id = $1', [empresaId])).rows[0];
       const assin = (await banco.query('SELECT papel FROM visita_assinaturas WHERE visita_id = $1', [v.id])).rows.map((a) => a.papel as string);
+      const clienteNome = (await clienteDaObra(banco, empresaId, obra.id))?.nome ?? null;
       const para = [...new Set(d.para)];
       // Reaproveita o link se ainda tiver mais de 30 dias; senão gera um novo.
       const t = (await banco.query('SELECT relatorio_token, relatorio_token_expira FROM obra_visitas WHERE id = $1', [v.id])).rows[0];
@@ -333,7 +335,7 @@ export function rotasAcompanhamento(banco: Banco) {
           visitaNumero: v.numero,
           data: dataTexto(v.data),
           responsavel: v.responsavel,
-          assinaturas: assin.length === 2 ? 'Responsável e dono da obra' : assin.includes('responsavel') ? 'Responsável' : assin.includes('dono_obra') ? 'Dono da obra' : '',
+          assinaturas: assin.length === 2 ? `Responsável e ${clienteNome ?? 'dono da obra'}` : assin.includes('responsavel') ? 'Responsável' : assin.includes('dono_obra') ? (clienteNome ?? 'Dono da obra') : '',
           resumo: v.observacoes,
           mensagem: d.mensagem,
           url: `${cfg.appUrl}/relatorio/${token}`,

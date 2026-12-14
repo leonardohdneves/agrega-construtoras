@@ -34621,7 +34621,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:186"
+        "x-fonte": "src/rotas/acompanhamento.ts:187"
       },
       "delete": {
         "parameters": [
@@ -34676,7 +34676,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:202"
+        "x-fonte": "src/rotas/acompanhamento.ts:203"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/assinaturas": {
@@ -34760,7 +34760,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:214"
+        "x-fonte": "src/rotas/acompanhamento.ts:215"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/link-assinatura": {
@@ -34818,7 +34818,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:235"
+        "x-fonte": "src/rotas/acompanhamento.ts:236"
       }
     },
     "/api/eng/obras/{obraId}/contato-cliente": {
@@ -34909,7 +34909,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:251"
+        "x-fonte": "src/rotas/acompanhamento.ts:252"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/envio": {
@@ -34968,7 +34968,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:263"
+        "x-fonte": "src/rotas/acompanhamento.ts:264"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/mensagem-ia": {
@@ -35056,7 +35056,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:297"
+        "x-fonte": "src/rotas/acompanhamento.ts:298"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/enviar": {
@@ -35156,7 +35156,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:312"
+        "x-fonte": "src/rotas/acompanhamento.ts:313"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/fotos": {
@@ -35246,7 +35246,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:362"
+        "x-fonte": "src/rotas/acompanhamento.ts:364"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/fotos/{fotoId}": {
@@ -35312,7 +35312,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:385"
+        "x-fonte": "src/rotas/acompanhamento.ts:387"
       },
       "put": {
         "requestBody": {
@@ -35393,7 +35393,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:396"
+        "x-fonte": "src/rotas/acompanhamento.ts:398"
       },
       "delete": {
         "parameters": [
@@ -35456,7 +35456,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:408"
+        "x-fonte": "src/rotas/acompanhamento.ts:410"
       }
     },
     "/api/eng/obras/{id}/chave-acompanhamento": {
@@ -37436,7 +37436,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/relatorio-visita-publico.ts:30"
+        "x-fonte": "src/rotas/relatorio-visita-publico.ts:31"
       }
     },
     "/api/relatorio-visita/{token}/fotos/{fotoId}": {
@@ -37484,7 +37484,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/relatorio-visita-publico.ts:45"
+        "x-fonte": "src/rotas/relatorio-visita-publico.ts:47"
       }
     },
     "/api/relatorio-visita/{token}/logo": {
@@ -37524,7 +37524,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/relatorio-visita-publico.ts:53"
+        "x-fonte": "src/rotas/relatorio-visita-publico.ts:55"
       }
     }
   },

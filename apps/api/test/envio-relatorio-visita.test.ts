@@ -80,4 +80,8 @@ test('o cliente do contrato da obra vem do cadastro de clientes, com nome e e-ma
   );
   const depois = (await ctx.pedir('dono', 'GET', `/api/eng/obras/${obra}/visitas/${visita}/envio`)).corpo;
   assert.deepEqual(depois.cliente, { nome: 'Aurora Incorp', email: 'contato@aurora.com.br', empresa: true });
+  // O nome do cliente do cadastro vai para a linha de assinatura do relatório (tela interna e link público).
+  assert.equal((await ctx.pedir('dono', 'GET', `/api/eng/obras/${obra}/visitas/${visita}`)).corpo.obra.cliente, 'Aurora Incorp');
+  const token = (await ctx.banco.query('SELECT relatorio_token FROM obra_visitas WHERE id = $1', [visita])).rows[0].relatorio_token;
+  assert.equal((await ctx.pedir(null, 'GET', `/api/relatorio-visita/${token}`)).corpo.obra.cliente, 'Aurora Incorp');
 });

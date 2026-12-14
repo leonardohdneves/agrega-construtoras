@@ -3,6 +3,7 @@
 import type { FastifyInstance } from 'fastify';
 import type { Banco } from '../db.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
+import { clienteDaObra } from './acompanhamento.ts';
 
 const TOKEN = /^[A-Za-z0-9_-]{20,80}$/;
 
@@ -10,7 +11,7 @@ async function visitaDoRelatorio(banco: Banco, token: string) {
   if (!TOKEN.test(token)) throw naoEncontrado('Relatório');
   const r = await banco.query(
     `SELECT v.id, v.empresa_id, v.numero, v.data::text AS data, v.responsavel, v.observacoes, v.relatorio_token_expira,
-            o.codigo AS obra_codigo, o.nome AS obra_nome, o.endereco, o.cidade, o.uf, o.responsavel AS obra_responsavel,
+            o.id AS obra_id, o.codigo AS obra_codigo, o.nome AS obra_nome, o.endereco, o.cidade, o.uf, o.responsavel AS obra_responsavel,
             e.razao_social, e.nome_fantasia, e.cnpj, e.cor_primaria, e.cor_secundaria, e.telefone, e.email,
             (e.logo IS NOT NULL) AS tem_logo
        FROM obra_visitas v JOIN obras o ON o.id = v.obra_id JOIN empresas e ON e.id = v.empresa_id
@@ -31,13 +32,14 @@ export function rotasRelatorioVisitaPublico(banco: Banco) {
       const v = await visitaDoRelatorio(banco, req.params.token);
       const fotos = await banco.query('SELECT id, legenda FROM obra_visita_fotos WHERE visita_id = $1 ORDER BY ordem, id', [v.id]);
       const assinaturas = await banco.query('SELECT papel, nome, imagem, codigo, assinado_em FROM visita_assinaturas WHERE visita_id = $1', [v.id]);
+      const cliente = await clienteDaObra(banco, v.empresa_id, v.obra_id);
       reply.header('Cache-Control', 'private, no-store');
       return {
         empresa: {
           razaoSocial: v.razao_social, nomeFantasia: v.nome_fantasia, cnpj: v.cnpj, corPrimaria: v.cor_primaria, corSecundaria: v.cor_secundaria,
           telefone: v.telefone, email: v.email, temLogo: v.tem_logo,
         },
-        obra: { codigo: v.obra_codigo, nome: v.obra_nome, endereco: v.endereco, cidade: v.cidade, uf: v.uf, responsavel: v.obra_responsavel },
+        obra: { cliente: cliente?.nome ?? null, codigo: v.obra_codigo, nome: v.obra_nome, endereco: v.endereco, cidade: v.cidade, uf: v.uf, responsavel: v.obra_responsavel },
         visita: { numero: v.numero, data: v.data, responsavel: v.responsavel, observacoes: v.observacoes, fotos: fotos.rows, assinaturas: assinaturas.rows },
       };
     });

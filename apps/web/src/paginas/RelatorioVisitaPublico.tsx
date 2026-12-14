@@ -7,7 +7,7 @@ import { RelatorioVisitaArtigo, type EmpresaRelatorio } from './EngVisitas';
 // Página pública: o cliente abre o link recebido por e-mail e vê o relatório da visita, com a opção de salvar em PDF.
 type Dados = {
   empresa: EmpresaRelatorio;
-  obra: { codigo: string; nome: string; endereco: string | null; cidade: string | null; uf: string | null; responsavel: string | null; id?: string };
+  obra: { cliente?: string | null; codigo: string; nome: string; endereco: string | null; cidade: string | null; uf: string | null; responsavel: string | null; id?: string };
   visita: {
     numero: number; data: string; responsavel: string | null; observacoes: string | null;
     fotos: { id: string; legenda: string | null; ordem?: number }[];
@@ -34,7 +34,7 @@ export function RelatorioVisitaPublico() {
       <RelatorioVisitaArtigo
         empresa={dados.empresa}
         visita={{ id: '', numero: dados.visita.numero, data: dados.visita.data, responsavel: dados.visita.responsavel, observacoes: dados.visita.observacoes, fotos: dados.visita.fotos.map((f, i) => ({ id: f.id, legenda: f.legenda, ordem: f.ordem ?? i })), assinaturas: dados.visita.assinaturas }}
-        obra={{ id: '', codigo: dados.obra.codigo, nome: dados.obra.nome, endereco: dados.obra.endereco, cidade: dados.obra.cidade, uf: dados.obra.uf, responsavel: dados.obra.responsavel }}
+        obra={{ cliente: dados.obra.cliente, id: '', codigo: dados.obra.codigo, nome: dados.obra.nome, endereco: dados.obra.endereco, cidade: dados.obra.cidade, uf: dados.obra.uf, responsavel: dados.obra.responsavel }}
         urlFoto={(fotoId) => `/api/relatorio-visita/${token}/fotos/${fotoId}`}
         urlLogo={`/api/relatorio-visita/${token}/logo`}
       />
