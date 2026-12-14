@@ -82,6 +82,7 @@ export async function redefinirSenha(
       [hash, u.id],
     );
     await c.query(`UPDATE redefinicoes_senha SET usado_em = now() WHERE usuario_id = $1 AND usado_em IS NULL`, [u.id]);
+    await c.query(`UPDATE convites_usuario SET cancelado_em = now() WHERE usuario_id = $1 AND aceito_em IS NULL AND cancelado_em IS NULL`, [u.id]);
     await aoTrocar(c, u.id);
   });
 }

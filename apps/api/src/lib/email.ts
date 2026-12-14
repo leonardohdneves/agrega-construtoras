@@ -209,11 +209,11 @@ function assinaturaHtml(a: Assinatura | undefined, cfg: ConfigEmail): string {
           </td>`;
 }
 
-function montar(para: string | string[], assunto: string, c: Conteudo, cfg: ConfigEmail, responderPara?: string): Email {
+export function montar(para: string | string[], assunto: string, c: Conteudo, cfg: ConfigEmail, responderPara?: string): Email {
   return { para, assunto, texto: montarTexto(c, cfg), html: montarHtml(c, cfg), ...(responderPara ? { responderPara } : {}) };
 }
 
-const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] || nome;
+export const primeiroNome = (nome: string) => nome.trim().split(/\s+/)[0] || nome;
 
 // ---------------------------------------------------------------------------------------------------------------
 // E-mails do sistema

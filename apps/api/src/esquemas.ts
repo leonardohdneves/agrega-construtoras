@@ -91,7 +91,6 @@ export const esquemaNovoUsuario = z.object({
   perfil: z.enum(PERFIS_EMPRESA, { message: 'Escolha o perfil.' }),
   contratoIds: z.array(z.string().uuid()).max(200).optional(),
   perfilSecundario: z.enum(PERFIS_EMPRESA).nullable().optional(),
-  senha: esquemaSenha,
   telefoneWhatsapp: opcional,
   administrador: z.boolean().optional().default(false),
   somenteLeitura: z.boolean().optional().default(false),

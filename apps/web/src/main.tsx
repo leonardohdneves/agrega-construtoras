@@ -12,6 +12,7 @@ import { podeAcessar } from './acesso';
 import { Layout } from './componentes/Layout';
 import { Entrar } from './paginas/Entrar';
 import { EsqueciSenha } from './paginas/EsqueciSenha';
+import { ConviteUsuario } from './paginas/ConviteUsuario';
 import { PortaEntrada } from './componentes/EscolhaTipo';
 import { Painel } from './paginas/Painel';
 import { Empresa } from './paginas/Empresa';
@@ -128,6 +129,7 @@ createRoot(document.getElementById('raiz')!).render(
         <Routes>
           <Route path="/entrar" element={<Entrar />} />
           <Route path="/esqueci" element={<EsqueciSenha />} />
+          <Route path="/convite/:token" element={<ConviteUsuario />} />
           <Route path="/interesse" element={<Interesse />} />
           <Route path="/aceite/:codigo" element={<Aceite />} />
           <Route path="/oauth/authorize" element={<OAuthAutorizar />} />

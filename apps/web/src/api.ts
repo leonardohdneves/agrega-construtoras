@@ -67,6 +67,10 @@ export type Usuario = {
   perfilSecundario?: Perfil | null;
   /** Senha inicial ainda não trocada: o sistema só libera a tela Conta. */
   senhaProvisoria?: boolean;
+  /** Convite enviado e senha ainda não criada (só na lista de usuários). */
+  convitePendente?: boolean;
+  conviteExpiraEm?: string | null;
+  conviteVencido?: boolean;
   empresaId: string | null;
   telefoneWhatsapp: string | null;
   ativo: boolean;

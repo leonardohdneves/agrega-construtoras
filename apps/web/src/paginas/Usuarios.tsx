@@ -8,8 +8,8 @@ const PERFIS: PerfilEmpresa[] = ['dono', 'gestor', 'orcamentista', 'engenheiro_o
 
 type Acesso = { perfil: PerfilEmpresa; segundo: PerfilEmpresa | ''; administrador: boolean; somenteLeitura: boolean; padrao: boolean; modulos: Modulo[]; contratoIds: string[] };
 type ContratoLigavel = { id: string; numero: number; objeto: string; fornecedor: string; obra: string | null };
-type Novo = { nome: string; email: string; senha: string; telefoneWhatsapp: string } & Acesso;
-const VAZIO: Novo = { nome: '', email: '', senha: '', telefoneWhatsapp: '', perfil: 'engenheiro_obra', segundo: '', administrador: false, somenteLeitura: false, padrao: true, modulos: MODULOS_PADRAO.engenheiro_obra, contratoIds: [] };
+type Novo = { nome: string; email: string; telefoneWhatsapp: string } & Acesso;
+const VAZIO: Novo = { nome: '', email: '', telefoneWhatsapp: '', perfil: 'engenheiro_obra', segundo: '', administrador: false, somenteLeitura: false, padrao: true, modulos: MODULOS_PADRAO.engenheiro_obra, contratoIds: [] };
 
 /** Quem não é dono cuida de todos, menos dos donos. */
 function podeGerenciar(eu: Usuario, alvo: Perfil) {
@@ -204,9 +204,9 @@ export function Usuarios() {
     if (!novo) return;
     if (!novo.padrao && novo.perfil !== 'dono' && novo.modulos.length === 0) return setErro('Marque pelo menos um módulo.');
     await executar(async () => {
-      await api('/usuarios', { corpo: { nome: novo.nome, email: novo.email, senha: novo.senha, telefoneWhatsapp: novo.telefoneWhatsapp, ...corpoAcesso(novo) } });
+      await api('/usuarios', { corpo: { nome: novo.nome, email: novo.email, telefoneWhatsapp: novo.telefoneWhatsapp, ...corpoAcesso(novo) } });
       setNovo(null);
-    }, `${novo.nome} foi cadastrado. Passe o e-mail e a senha inicial para a pessoa.`);
+    }, `Convite enviado para ${novo.email}. ${novo.nome.split(' ')[0]} cria a própria senha pelo link do e-mail (vale 14 dias).`);
   }
 
   async function salvarAcesso(ev: FormEvent) {
@@ -262,11 +262,7 @@ export function Usuarios() {
               <label htmlFor="nu-whats">WhatsApp (opcional)</label>
               <input id="nu-whats" inputMode="tel" value={novo.telefoneWhatsapp} onChange={(e) => setNovo({ ...novo, telefoneWhatsapp: e.target.value })} />
             </div>
-            <div className="campo">
-              <label htmlFor="nu-senha">Senha inicial</label>
-              <input id="nu-senha" type="text" autoComplete="new-password" value={novo.senha} onChange={(e) => setNovo({ ...novo, senha: e.target.value })} />
-              <span className="ajuda">Mínimo de 8 caracteres. A pessoa pode trocar depois em Minha conta.</span>
-            </div>
+            <p className="ajuda" style={{ gridColumn: '1 / -1' }}>A pessoa recebe um convite por e-mail e cria a própria senha pelo link (vale 14 dias).</p>
           </div>
           <EditorAcesso eu={eu} contratos={ligacoes.contratos} valor={novo} aoMudar={(a) => setNovo({ ...novo, ...a })} />
           <div className="acoes">
@@ -341,7 +337,14 @@ export function Usuarios() {
                     </td>
                     <td className="small mono">{formatarDataHora(u.ultimoAcesso)}</td>
                     <td>
-                      <span className={`selo ${u.ativo ? 'selo-ok' : 'selo-neutro'}`}>{u.ativo ? 'Ativo' : 'Desativado'}</span>
+                      {u.convitePendente ? (
+                        <>
+                          <span className="selo selo-aviso">{u.conviteVencido ? 'Convite vencido' : 'Convite pendente'}</span>
+                          {u.conviteExpiraEm && !u.conviteVencido && <div className="small muted">até {formatarDataHora(u.conviteExpiraEm)}</div>}
+                        </>
+                      ) : (
+                        <span className={`selo ${u.ativo ? 'selo-ok' : 'selo-neutro'}`}>{u.ativo ? 'Ativo' : 'Desativado'}</span>
+                      )}
                     </td>
                     <td>
                       {gerencia && (
@@ -349,10 +352,21 @@ export function Usuarios() {
                           <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => { setNovo(null); setAcesso({ id: u.id, nome: u.nome, a: deUsuario(u, contratosDe(u.id)) }); }}>
                             Acesso
                           </button>
-                          <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => setSenhaDe({ id: u.id, nome: u.nome, senha: '' })}>
-                            Nova senha
-                          </button>
-                          <button
+                          {u.convitePendente ? (
+                            <>
+                              <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar(() => api(`/usuarios/${u.id}/convite`, { metodo: 'POST' }), `Convite reenviado para ${u.email}.`)}>
+                                Reenviar convite
+                              </button>
+                              <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar(() => api(`/usuarios/${u.id}/convite`, { metodo: 'DELETE' }), `Convite de ${u.nome} cancelado.`)}>
+                                Cancelar convite
+                              </button>
+                            </>
+                          ) : (
+                            <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => setSenhaDe({ id: u.id, nome: u.nome, senha: '' })} title="Só para emergência: o normal é a pessoa usar Esqueci a senha.">
+                              Nova senha
+                            </button>
+                          )}
+                          {!u.convitePendente && <button
                             className="btn btn-link"
                             type="button"
                             disabled={ocupado}
@@ -364,7 +378,7 @@ export function Usuarios() {
                             }
                           >
                             {u.ativo ? 'Desativar' : 'Reativar'}
-                          </button>
+                          </button>}
                         </div>
                       )}
                     </td>
