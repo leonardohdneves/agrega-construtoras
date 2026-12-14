@@ -7,7 +7,8 @@
    ou, sem código: <script src=".../novidades.js" data-app="erp" data-org="..." data-admin="1" data-nome="Leo" defer></script>
    Se o app tiver uma cópia deste arquivo (política de conteúdo só com 'self'), passe base: 'https://hub.agregaerp.com.br'.
    Passe pular:true quando o app já mostra um aviso de plano (somente leitura) para não empilhar janelas.
-   AgregaNovidades.abrir() reabre a tela (botão "Novidades" no app). */
+   AgregaNovidades.abrir() reabre a tela (botão "Novidades" no app).
+   AgregaNovidades.ajuda(<a>, { app }) mostra o botão "Ajuda em vídeo" se o Leo cadastrou a playlist do app. */
 (function () {
   if (window.AgregaNovidades) return;
   const SCRIPT = document.currentScript;
@@ -47,6 +48,7 @@
 .agn-go:hover{filter:brightness(1.08)}.agn-go:focus-visible,.agn button:focus-visible,.agn a:focus-visible{outline:3px solid color-mix(in srgb,var(--agn-c) 55%,transparent);outline-offset:2px}
 .agn-w{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px 22px 8px}
 .agn-oi{color:#6B7280;font-size:14px}.agn-h1{font-family:Montserrat,Inter,sans-serif;font-weight:800;font-size:24px;letter-spacing:-.02em;margin:0 0 14px;line-height:1.15}
+.agn-vd{display:inline-flex;align-items:center;gap:8px;margin:-4px 0 14px;padding:8px 14px;border-radius:999px;background:#fff;border:1px solid #E5E7EB;font-size:14px;font-weight:600;text-decoration:none;color:#1F2328}.agn-vd svg{width:16px;height:16px;color:var(--agn-c)}.agn-vd:hover{border-color:var(--agn-c)}
 .agn-urg{display:flex;gap:12px;align-items:flex-start;background:#FEF2F2;border:1px solid #FECACA;color:#991B1B;border-radius:14px;padding:12px 16px;margin-bottom:12px;font-size:14px}
 .agn-urg b{font-weight:700}.agn-urg a{font-weight:600;white-space:nowrap}
 .agn-car{position:relative}
@@ -120,6 +122,7 @@ ${x.botaoLink ? `<a class="agn-bt" href="${esc(x.botaoLink)}" target="_blank" re
     const h = new Date(Date.now()).getHours(), saud = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
     el.innerHTML = `<div class="agn-bx"><header class="agn-hd${escuro ? ' esc' : ''}"><div class="agn-lg">${simbolo(a.destaque, escuro ? '#fff' : '#1F2328')}<span>agrega <i>${esc(nomeProd)}</i></span></div><button class="agn-xx" data-x aria-label="Fechar">×</button></header>
 <div class="agn-w"><div class="agn-oi">${saud}${primeiro ? ', ' + esc(primeiro) : ''}</div><div class="agn-h1">Novidades e avisos</div>
+${dados.ajuda?.primeiroAcesso ? `<a class="agn-vd" href="${esc(dados.ajuda.primeiroAcesso)}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Assista ao tutorial do primeiro acesso</a>` : ''}
 ${dados.urgentes.map(u => `<div class="agn-urg" role="alert"><span aria-hidden="true">⚠️</span><span><b>Urgente:</b> ${esc(u.titulo)}${u.texto ? '. ' + esc(u.texto) : ''}${u.botaoLink ? ` <a href="${esc(u.botaoLink)}" target="_blank" rel="noopener">${esc(u.botaoTexto || 'Saiba mais')} ↗</a>` : ''}</span></div>`).join('')}
 ${r.length ? `<div class="agn-car" aria-roledescription="carrossel" aria-label="Destaques">${r.map(slide).join('')}</div>
 <div class="agn-nav"><button class="agn-ar" data-p aria-label="Anterior">‹</button><div class="agn-ds">${r.map((x, i) => `<button class="agn-d" data-d="${i}" aria-label="${esc(x.tipo === 'produto' ? x.nome : x.titulo)}"><i></i>${esc(x.tipo === 'produto' ? x.nome.replace(/^Agrega\s+/i, '') : ROT[x.tipo] || 'Notícia')}</button>`).join('')}</div><button class="agn-ar" data-n aria-label="Próximo">›</button></div>` : ''}
@@ -200,7 +203,27 @@ ${dados.blog.length ? `<div class="agn-sec"><h3>Do blog da Agrega</h3><a href="$
   }
   /** Reabre a tela (botão Novidades no app). */
   const abrir = (opcoes = {}) => iniciar({ ...opcoes, forcar: true });
-  window.AgregaNovidades = { iniciar, abrir, fechar };
+  /**
+   * Botão "Ajuda em vídeo": `elemento` é um <a> (começa escondido). Busca o link da playlist do app no cadastro
+   * do Agrega Conta; se estiver vazio ou a busca falhar, o botão continua escondido. Abre em nova aba.
+   *   AgregaNovidades.ajuda(document.getElementById('ajudaBt'), { app: 'erp' })   (base: igual ao iniciar)
+   */
+  async function ajuda(elemento, opcoes = {}) {
+    if (!elemento) return '';
+    elemento.hidden = true;
+    try {
+      const u = new URL('/api/ajuda', opcoes.base || cfg?.base || BASE);
+      u.searchParams.set('app', opcoes.app || cfg?.app || 'hub');
+      const r = await fetch(u, { credentials: 'omit' });
+      if (!r.ok) return '';
+      const url = String((await r.json()).playlist || '');
+      if (!/^https:\/\//.test(url)) return '';
+      elemento.href = url; elemento.target = '_blank'; elemento.rel = 'noopener';
+      elemento.hidden = false;
+      return url;
+    } catch { return ''; }
+  }
+  window.AgregaNovidades = { iniciar, abrir, fechar, ajuda };
 
   const d = SCRIPT?.dataset;
   if (d?.app) {
