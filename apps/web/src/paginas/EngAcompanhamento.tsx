@@ -1,4 +1,4 @@
-// Engenharia · Acompanhamento de obra: medições físicas por linha da EAP (etapas e subetapas do orçamento e do planejamento).
+// Engenharia · Medições físicas: medições físicas por linha da EAP (etapas e subetapas do orçamento e do planejamento).
 // Cada medição é uma data. Em cada linha folha informa-se o % acumulado, ou a quantidade executada na unidade do serviço.
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ErroApi, formatarMoeda } from '../api';
@@ -18,7 +18,7 @@ const profundidade = (codigo: string) => codigo.split('.').length - 1;
 
 export function EngAcompanhamento() {
   return (
-    <SecaoObra titulo="Acompanhamento de obra" ajuda="Registre as medições físicas. Em cada linha da EAP, informe o % executado acumulado ou a quantidade executada na unidade do serviço. As etapas e subetapas são as do orçamento e do planejamento.">
+    <SecaoObra titulo="Medições físicas" ajuda="Registre as medições físicas. Em cada linha da EAP, informe o % executado acumulado ou a quantidade executada na unidade do serviço. As etapas e subetapas são as do orçamento e do planejamento.">
       {(c) => <PainelAcompanhamento obraId={c.obra.id} setErro={c.setErro} />}
     </SecaoObra>
   );

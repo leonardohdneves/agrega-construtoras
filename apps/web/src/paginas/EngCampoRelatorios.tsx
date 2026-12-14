@@ -6,6 +6,7 @@ import { CabecalhoDocumento } from '../componentes/Documento';
 import { AvisosFluxo, NOMES_DESTINO } from '../componentes/CanteiroFluxo';
 import { Assinatura } from '../componentes/Suprimentos';
 import { useSessao } from '../sessao';
+import { MedicoesFisicasRelatorio } from './EngMedicoesRelatorio';
 
 type OsRel = {
   id: string; codigo: string; status: string; destino: string; destinoNome: string; eapCodigo: string; servico: string; prioridade: string;
@@ -25,7 +26,7 @@ export function EngCampoRelatorios() {
   const [obras, setObras] = useState<Obra[] | null>(null);
   const [erro, setErro] = useState('');
   const obraId = params.get('obra') ?? obras?.[0]?.id ?? '';
-  const aba = params.get('aba') === 'analise' ? 'analise' : 'os';
+  const aba = params.get('aba') === 'analise' ? 'analise' : params.get('aba') === 'medicoes' ? 'medicoes' : 'os';
   useEffect(() => {
     api<{ obras: Obra[] }>('/eng/obras').then((r) => setObras(r.obras)).catch((e) => setErro((e as Error).message));
   }, []);
@@ -41,7 +42,7 @@ export function EngCampoRelatorios() {
       <div className="cabecalho nao-imprimir">
         <div className="titulo">
           <h1>Relatórios de campo</h1>
-          <span className="muted">Ordens de serviço e análise do fluxo entre as centrais, a Obra e a subida vertical.</span>
+          <span className="muted">Ordens de serviço, análise do fluxo entre as centrais, a Obra e a subida vertical, e as medições físicas.</span>
         </div>
       </div>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
@@ -58,11 +59,11 @@ export function EngCampoRelatorios() {
             </select>
           </div>
           <div className="abas nao-imprimir" role="tablist" aria-label="Relatórios de campo">
-            {([['os', 'Ordens de serviço'], ['analise', 'Análise das OS (IA)']] as const).map(([id, texto]) => (
+            {([['os', 'Ordens de serviço'], ['analise', 'Análise das OS (IA)'], ['medicoes', 'Medições físicas']] as const).map(([id, texto]) => (
               <button key={id} type="button" role="tab" aria-selected={aba === id} className={aba === id ? 'ativa' : ''} onClick={() => mudar('aba', id)}>{texto}</button>
             ))}
           </div>
-          {aba === 'os' ? <RelatorioOs key={obra.id} obra={obra} /> : <AnaliseOs key={obra.id} obra={obra} />}
+          {aba === 'os' ? <RelatorioOs key={obra.id} obra={obra} /> : aba === 'medicoes' ? <MedicoesFisicasRelatorio key={obra.id} obra={obra} /> : <AnaliseOs key={obra.id} obra={obra} />}
         </>
       )}
     </>
