@@ -204,6 +204,24 @@ table.tabela { border-collapse: collapse; width: 100%; }
 .tela-entrar { min-height: 100%; display: grid; place-items: center; padding: 24px 16px; }
 .tela-entrar .caixa { width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 24px; }
 
+/* login com painel de resumo (padrão dos logins Agrega) */
+.tela-entrar.com-resumo {
+  grid-template-columns: 1.1fr 1fr; gap: 48px; padding: 48px max(24px, calc((100vw - 1080px) / 2));
+  background:
+    radial-gradient(ellipse 70% 50% at 85% 0%, color-mix(in srgb, var(--brand-orange) 14%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 45% at 0% 100%, color-mix(in srgb, var(--brand-orange) 8%, transparent), transparent 70%);
+}
+.tela-entrar.com-resumo .caixa { justify-self: end; }
+.tela-entrar.com-resumo .caixa .card { border-top: 5px solid var(--brand-orange); }
+.resumo { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.resumo h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.15; letter-spacing: -0.03em; margin: 24px 0 8px; max-width: 16ch; }
+.resumo p { max-width: 46ch; font-size: 1.05rem; color: var(--ink-muted); line-height: 1.55; }
+@media (max-width: 760px) {
+  .tela-entrar.com-resumo { grid-template-columns: 1fr; gap: 28px; padding: 32px 16px; place-items: start center; }
+  .tela-entrar.com-resumo .caixa { justify-self: center; }
+  .resumo h2 { margin-top: 16px; font-size: 1.6rem; }
+}
+
 .carregando { min-height: 100%; display: grid; place-items: center; color: var(--ink-muted); }
 
 /* ---------- Frota ---------- */
