@@ -46,12 +46,14 @@ export function Entrar() {
   }
 
   return (
-    <div className="tela-entrar">
+    <div className="tela-entrar com-resumo">
+      <section className="resumo">
+        <Logo tamanho={44} />
+        <span className="muted">ERP para construtoras</span>
+        <h2>A obra, o orçamento e o financeiro conversando entre si.</h2>
+        <p>Planejamento e cronograma, orçamento integrado (orçado x realizado), medições físicas e diário de obra, com o financeiro no mesmo sistema.</p>
+      </section>
       <div className="caixa">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <Logo tamanho={36} />
-          <span className="muted">ERP para construtoras</span>
-        </div>
         <form className="card form" onSubmit={aoEnviar} noValidate>
           <h1 style={{ fontSize: 26 }}>Entrar</h1>
           {erro && (
