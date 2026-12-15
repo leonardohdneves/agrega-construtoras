@@ -1,4 +1,4 @@
-// Proposta comercial personalizada do Agrega Construtoras (material/proposta-comercial.html).
+// Proposta comercial personalizada do Agrega ERP (material/proposta-comercial.html).
 // Serve a dois públicos: um interessado (cadastro da página de interesse) e uma construtora já cadastrada
 // (contrato no sistema). Preenche os marcadores, destaca o pacote e escreve a indicação.
 // O que o sistema não sabe (CNPJ, cargo) sai como "a informar", para completar antes do envio.

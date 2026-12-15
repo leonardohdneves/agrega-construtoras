@@ -62,7 +62,7 @@ export async function consultarCnpj(entrada: string): Promise<DadosCnpj> {
   if (!cnpjValido(cnpj)) throw new ErroHttp(400, 'CNPJ inválido. Confira os números.');
   let resp: Response;
   try {
-    resp = await fetch(`${URL_BASE}/${cnpj}`, { headers: { accept: 'application/json', 'user-agent': 'Mozilla/5.0 (compatible; AgregaConstrutoras/1.0)' }, signal: AbortSignal.timeout(12_000) });
+    resp = await fetch(`${URL_BASE}/${cnpj}`, { headers: { accept: 'application/json', 'user-agent': 'Mozilla/5.0 (compatible; AgregaERP/1.0)' }, signal: AbortSignal.timeout(12_000) });
   } catch {
     throw new ErroHttp(502, 'Não foi possível consultar o CNPJ agora. Preencha os dados manualmente ou tente de novo em instantes.');
   }
