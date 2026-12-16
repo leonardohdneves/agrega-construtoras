@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 518 rotas, 19 públicas, 4 do legado da concreteira.
+Total: 520 rotas, 20 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -525,7 +525,7 @@ Total: 518 rotas, 19 públicas, 4 do legado da concreteira.
 
 ## Autenticação
 
-19 rotas.
+20 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -534,6 +534,7 @@ Total: 518 rotas, 19 públicas, 4 do legado da concreteira.
 | `POST /api/auth/redefinir` |  | Pública |  | `email`*, `codigo`*, `novaSenha`* |
 | `GET /api/auth/convite/{token}` | Convite por e-mail: a tela mostra quem foi convidado; ao aceitar, a pessoa cria a própria senha e já entra. | Pública |  |  |
 | `POST /api/auth/convite/{token}/aceitar` |  | Pública |  | `senha`* |
+| `GET /api/auth/conta` | Entrada direta pelo Agrega Conta: o link de uso único (60 segundos) vira a sessão e leva à tela inicial. | Pública | `c` |  |
 | `POST /api/auth/sair` |  | Pública |  |  |
 | `GET /api/auth/eu` |  | Todos |  |  |
 | `POST /api/auth/aceitar-termos` |  | Todos |  | `aceite`* |
@@ -623,12 +624,13 @@ Total: 518 rotas, 19 públicas, 4 do legado da concreteira.
 
 ## Agrega Conta (cobrança)
 
-5 rotas.
+6 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
 | `GET /api/conta/empresas` |  | Ninguém | `detalhe` |  |
 | `GET /api/conta/catalogo` | O Conta define o contrato (pacote, módulos, recursos, limites). Mesmo esquema e mesma gravação da tela de contrato do ERP. | Ninguém |  |  |
+| `POST /api/conta/entrar` |  | Ninguém |  |  |
 | `GET /api/conta/empresas/{ref}/contrato` |  | Ninguém |  |  |
 | `PUT /api/conta/empresas/{ref}/contrato` |  | Ninguém |  |  |
 | `POST /api/conta/criar-empresa` |  | Ninguém |  |  |
