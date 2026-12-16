@@ -14,7 +14,8 @@ export function Simbolo({ tamanho = 28, escuro = false, cor }: { tamanho?: numbe
   );
 }
 
-export function Logo({ tamanho = 28, escuro = false }: { tamanho?: number; escuro?: boolean }) {
+/** letra: tamanho do nome "agrega" (por padrão 80% do símbolo); a tela de entrada usa o tamanho padrão da família. */
+export function Logo({ tamanho = 28, escuro = false, letra }: { tamanho?: number; escuro?: boolean; letra?: number }) {
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
       <Simbolo tamanho={tamanho} escuro={escuro} />
@@ -22,7 +23,7 @@ export function Logo({ tamanho = 28, escuro = false }: { tamanho?: number; escur
         style={{
           fontFamily: 'var(--font-display)',
           fontWeight: 800,
-          fontSize: Math.round(tamanho * 0.8),
+          fontSize: letra ?? Math.round(tamanho * 0.8),
           letterSpacing: '-0.03em',
           color: escuro ? '#FFFFFF' : 'var(--ink)',
         }}
