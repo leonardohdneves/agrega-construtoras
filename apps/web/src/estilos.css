@@ -214,12 +214,21 @@ table.tabela { border-collapse: collapse; width: 100%; }
 .tela-entrar.com-resumo .caixa { justify-self: end; }
 .tela-entrar.com-resumo .caixa .card { border-top: 5px solid var(--brand-orange); }
 .resumo { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.resumo h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.15; letter-spacing: -0.03em; margin: 24px 0 8px; max-width: 16ch; }
-.resumo p { max-width: 46ch; font-size: 1.05rem; color: var(--ink-muted); line-height: 1.55; }
+.resumo h2 { font-family: var(--font-display); font-weight: 800; font-size: clamp(28px, 3.6vw, 40px); line-height: 1.15; letter-spacing: -0.03em; margin: 28px 0 8px; max-width: 16ch; }
+.resumo p { max-width: 46ch; font-size: 17px; color: var(--ink-muted); line-height: 1.55; }
+.resumo-produto { font-size: 14px; color: var(--ink-muted); }
+/* tamanhos do padrão de entrada dos apps Agrega (iguais no Hub, Incorporadoras, ERP e CRM) */
+.tela-entrar .caixa { max-width: 420px; }
+.tela-entrar .card { padding: 32px; border-radius: 20px; box-shadow: 0 12px 40px rgba(20, 23, 28, 0.08); }
+.tela-entrar .titulo-entrar { font-size: 26px; }
+.tela-entrar .campo label { font-size: 14px; }
+.tela-entrar .campo input { height: 48px; padding: 0 16px; border-radius: 12px; font-size: 16px; }
+.tela-entrar .btn-bloco { min-height: 52px; font-size: 16px; border-radius: 999px; }
+.tela-entrar .form > a { font-size: 15px; font-weight: 600; align-self: center; }
 @media (max-width: 760px) {
   .tela-entrar.com-resumo { grid-template-columns: 1fr; gap: 28px; padding: 32px 16px; place-items: start center; }
   .tela-entrar.com-resumo .caixa { justify-self: center; }
-  .resumo h2 { margin-top: 16px; font-size: 1.6rem; }
+  .resumo h2 { margin-top: 20px; font-size: 26px; }
 }
 
 .carregando { min-height: 100%; display: grid; place-items: center; color: var(--ink-muted); }
