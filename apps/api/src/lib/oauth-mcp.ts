@@ -51,7 +51,7 @@ async function usuarioApto(c: Cliente, usuarioId: string): Promise<UsuarioOAuth 
   const u = (
     await c.query(
       `SELECT u.id, u.perfil, u.empresa_id, u.sessao_versao FROM usuarios u JOIN empresas e ON e.id = u.empresa_id
-        WHERE u.id = $1 AND u.ativo AND u.excluido_em IS NULL AND NOT u.senha_provisoria AND e.ativo`,
+        WHERE u.id = $1 AND u.ativo AND u.excluido_em IS NULL AND NOT u.senha_provisoria AND NOT u.suporte_agrega AND e.ativo`,
       [usuarioId],
     )
   ).rows[0];

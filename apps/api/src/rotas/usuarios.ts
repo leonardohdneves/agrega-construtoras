@@ -32,7 +32,7 @@ async function limiteUsuarios(c: Cliente, empresaId: string) {
   const e = (await c.query(`SELECT limite_usuarios, ${SQL_EM_TESTE} AS em_teste FROM empresas WHERE id = $1 FOR UPDATE`, [empresaId])).rows[0];
   const lim = limitesVigentes({ limite_obras: null, limite_usuarios: e?.limite_usuarios ?? null, em_teste: !!e?.em_teste });
   if (!lim.usuarios) return;
-  const n = (await c.query('SELECT count(*)::int AS n FROM usuarios WHERE empresa_id = $1 AND ativo AND excluido_em IS NULL', [empresaId])).rows[0].n;
+  const n = (await c.query('SELECT count(*)::int AS n FROM usuarios WHERE empresa_id = $1 AND ativo AND excluido_em IS NULL AND NOT suporte_agrega', [empresaId])).rows[0].n;
   if (n >= lim.usuarios) throw new ErroHttp(403, lim.emTeste ? `Durante o período de teste, a construtora pode ter até ${lim.usuarios} usuários ativos. Para mais pessoas, contrate um plano.` : `Seu contrato permite até ${lim.usuarios} usuários ativos. Desative um usuário ou amplie o contrato.`);
 }
 
@@ -88,7 +88,7 @@ export function rotasUsuarios(banco: Banco) {
     app.get('/', { preHandler: exigir(banco, ...PERFIS_EMPRESA) }, async (req) => {
       if (!req.usuario!.administrador && !['dono', 'gestor'].includes(req.usuario!.perfil)) throw semPermissao();
       const r = await banco.query(
-        `SELECT * FROM usuarios WHERE empresa_id = $1 AND excluido_em IS NULL
+        `SELECT * FROM usuarios WHERE empresa_id = $1 AND excluido_em IS NULL AND NOT suporte_agrega
           ORDER BY ativo DESC, array_position(ARRAY['dono','gestor','orcamentista','engenheiro_obra','mestre_obra','comprador','financeiro','administrativo','vendedor','almoxarife','terceirizado','operador_usina','laboratorista','motorista']::perfil[], perfil), nome`,
         [empresaDo(req)],
       );
@@ -167,7 +167,7 @@ export function rotasUsuarios(banco: Banco) {
       const empresaId = empresaDo(req);
       let token = '';
       const u = await emTransacao(banco, async (c) => {
-        const x = (await c.query('SELECT * FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL FOR UPDATE', [req.params.id, empresaId])).rows[0];
+        const x = (await c.query('SELECT * FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL AND NOT suporte_agrega FOR UPDATE', [req.params.id, empresaId])).rows[0];
         if (!x) throw naoEncontrado('Usuário');
         if (x.senha_hash !== SENHA_PENDENTE) throw new ErroHttp(400, 'Esta pessoa já criou a senha. Se ela esqueceu, use "Esqueci a senha" na tela de entrada.');
         if (!podeGerenciarPerfil(req.usuario!.perfil, x.perfil)) throw semPermissao();
@@ -183,7 +183,7 @@ export function rotasUsuarios(banco: Banco) {
       exigirAdministrador(req);
       const empresaId = empresaDo(req);
       await emTransacao(banco, async (c) => {
-        const x = (await c.query('SELECT * FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL FOR UPDATE', [req.params.id, empresaId])).rows[0];
+        const x = (await c.query('SELECT * FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL AND NOT suporte_agrega FOR UPDATE', [req.params.id, empresaId])).rows[0];
         if (!x) throw naoEncontrado('Usuário');
         if (x.senha_hash !== SENHA_PENDENTE) throw new ErroHttp(400, 'Esta pessoa já criou a senha. Para tirar o acesso, desative o usuário.');
         if (!podeGerenciarPerfil(req.usuario!.perfil, x.perfil)) throw semPermissao();
@@ -201,7 +201,7 @@ export function rotasUsuarios(banco: Banco) {
       const eu = req.usuario!;
       const atualizado = await emTransacao(banco, async (c) => {
         const antes = (
-          await c.query('SELECT * FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL FOR UPDATE', [req.params.id, empresaId])
+          await c.query('SELECT * FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL AND NOT suporte_agrega FOR UPDATE', [req.params.id, empresaId])
         ).rows[0];
         if (!antes) throw naoEncontrado('Usuário');
         if (d.ativo === true && !antes.ativo) {
@@ -217,7 +217,7 @@ export function rotasUsuarios(banco: Banco) {
         const deixaDeSerDono = antes.perfil === 'dono' && ((d.perfil && d.perfil !== 'dono') || d.ativo === false);
         if (deixaDeSerDono) {
           const donos = await c.query(
-            `SELECT count(*)::int AS n FROM usuarios WHERE empresa_id = $1 AND perfil = 'dono' AND ativo AND excluido_em IS NULL`,
+            `SELECT count(*)::int AS n FROM usuarios WHERE empresa_id = $1 AND perfil = 'dono' AND ativo AND excluido_em IS NULL AND NOT suporte_agrega`,
             [empresaId],
           );
           if (donos.rows[0].n <= 1) throw new ErroHttp(400, 'A empresa precisa ter pelo menos um dono ativo.');

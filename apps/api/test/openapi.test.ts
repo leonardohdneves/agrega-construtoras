@@ -20,6 +20,7 @@ test('documentação da API: só estas rotas respondem sem login', () => {
   assert.deepEqual(publicas, [
     'GET /api/aceite/{codigo}',
     'GET /api/assinatura/{token}',
+    'GET /api/auth/conta', // entrada pelo Agrega Conta: vale o código de uso único, não a sessão
     'GET /api/auth/convite/{token}',
     'GET /api/auth/oauth-destino',
     'GET /api/relatorio-visita/{token}',

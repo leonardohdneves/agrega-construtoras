@@ -132,7 +132,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:23"
+        "x-fonte": "src/rotas/auth.ts:25"
       }
     },
     "/api/auth/esqueci": {
@@ -182,7 +182,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:47"
+        "x-fonte": "src/rotas/auth.ts:49"
       }
     },
     "/api/auth/redefinir": {
@@ -243,7 +243,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:53"
+        "x-fonte": "src/rotas/auth.ts:55"
       }
     },
     "/api/auth/convite/{token}": {
@@ -284,7 +284,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:60"
+        "x-fonte": "src/rotas/auth.ts:62"
       }
     },
     "/api/auth/convite/{token}/aceitar": {
@@ -345,7 +345,48 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:64"
+        "x-fonte": "src/rotas/auth.ts:66"
+      }
+    },
+    "/api/auth/conta": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "get_auth_conta",
+        "summary": "Entrada direta pelo Agrega Conta: o link de uso único (60 segundos) vira a sessão e leva à tela inicial.",
+        "security": [],
+        "x-acesso": {
+          "publica": true,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/auth.ts:80",
+        "parameters": [
+          {
+            "name": "c",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/auth/sair": {
@@ -375,7 +416,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:77"
+        "x-fonte": "src/rotas/auth.ts:99"
       }
     },
     "/api/auth/eu": {
@@ -422,7 +463,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:82"
+        "x-fonte": "src/rotas/auth.ts:104"
       }
     },
     "/api/auth/aceitar-termos": {
@@ -491,7 +532,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:99"
+        "x-fonte": "src/rotas/auth.ts:121"
       }
     },
     "/api/auth/senha": {
@@ -564,7 +605,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:106"
+        "x-fonte": "src/rotas/auth.ts:128"
       }
     },
     "/api/auth/oauth-destino": {
@@ -596,7 +637,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:128",
+        "x-fonte": "src/rotas/auth.ts:150",
         "parameters": [
           {
             "name": "redirect_uri",
@@ -666,7 +707,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:134"
+        "x-fonte": "src/rotas/auth.ts:156"
       }
     },
     "/api/auth/oauth-exchange": {
@@ -727,7 +768,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:172"
+        "x-fonte": "src/rotas/auth.ts:194"
       }
     },
     "/api/auth/oauth-refresh": {
@@ -783,7 +824,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:183"
+        "x-fonte": "src/rotas/auth.ts:205"
       }
     },
     "/api/auth/passkey/registro/opcoes": {
@@ -3201,7 +3242,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:32",
+        "x-fonte": "src/rotas/conta.ts:33",
         "parameters": [
           {
             "name": "detalhe",
@@ -3247,7 +3288,41 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:49"
+        "x-fonte": "src/rotas/conta.ts:50"
+      }
+    },
+    "/api/conta/entrar": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Agrega Conta (cobrança)"
+        ],
+        "operationId": "post_conta_entrar",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": []
+        },
+        "x-fonte": "src/rotas/conta.ts:58"
       }
     },
     "/api/conta/empresas/{ref}/contrato": {
@@ -3291,7 +3366,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:55"
+        "x-fonte": "src/rotas/conta.ts:64"
       },
       "put": {
         "parameters": [
@@ -3333,7 +3408,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:62"
+        "x-fonte": "src/rotas/conta.ts:71"
       }
     },
     "/api/conta/criar-empresa": {
@@ -3367,7 +3442,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:69"
+        "x-fonte": "src/rotas/conta.ts:78"
       }
     },
     "/api/admin/backups": {

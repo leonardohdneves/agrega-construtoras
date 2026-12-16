@@ -110,7 +110,7 @@ export function rotasAdmin(banco: Banco) {
 
     app.get('/empresas', { preHandler: exigir(banco, 'admin_sistema') }, async () => {
       const r = await banco.query(
-        `SELECT e.*, (SELECT count(*)::int FROM usuarios u WHERE u.empresa_id = e.id AND u.excluido_em IS NULL) AS total_usuarios
+        `SELECT e.*, (SELECT count(*)::int FROM usuarios u WHERE u.empresa_id = e.id AND u.excluido_em IS NULL AND NOT u.suporte_agrega) AS total_usuarios
            FROM empresas e WHERE e.excluido_em IS NULL ORDER BY e.razao_social`,
       );
       return { empresas: r.rows.map((e) => ({ ...empresaPublica(e), totalUsuarios: e.total_usuarios })), criacaoPeloConta: process.env.CRIACAO_PELO_CONTA === '1' };
@@ -121,7 +121,7 @@ export function rotasAdmin(banco: Banco) {
       const e = (await banco.query('SELECT * FROM empresas WHERE id = $1 AND excluido_em IS NULL', [req.params.id])).rows[0];
       if (!e) throw naoEncontrado('Construtora');
       const u = await banco.query(
-        `SELECT * FROM usuarios WHERE empresa_id = $1 AND excluido_em IS NULL ORDER BY (perfil = 'dono') DESC, nome`,
+        `SELECT * FROM usuarios WHERE empresa_id = $1 AND excluido_em IS NULL AND NOT suporte_agrega ORDER BY (perfil = 'dono') DESC, nome`,
         [e.id],
       );
       const usuarios = u.rows.map((x) => usuarioPublico(x));
@@ -133,7 +133,7 @@ export function rotasAdmin(banco: Banco) {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) throw naoEncontrado('Empresa');
       const e = (await banco.query('SELECT razao_social, nome_fantasia FROM empresas WHERE id = $1 AND excluido_em IS NULL', [req.params.id])).rows[0];
       if (!e) throw naoEncontrado('Empresa');
-      const dono = (await banco.query(`SELECT nome FROM usuarios WHERE empresa_id = $1 AND perfil = 'dono' AND ativo AND excluido_em IS NULL ORDER BY criado_em LIMIT 1`, [req.params.id])).rows[0];
+      const dono = (await banco.query(`SELECT nome FROM usuarios WHERE empresa_id = $1 AND perfil = 'dono' AND ativo AND excluido_em IS NULL AND NOT suporte_agrega ORDER BY criado_em LIMIT 1`, [req.params.id])).rows[0];
       const modelo = await readFile(path.join(PASTA_MATERIAL, 'apresentacao-teste.html'), 'utf8');
       const html = preencherApresentacao(modelo, { cliente: e.nome_fantasia || e.razao_social, responsavel: dono?.nome ?? null, cadastrado: true }, new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }), `${req.protocol}://${req.headers.host}`);
       return reply.header('Content-Type', 'text/html; charset=utf-8').header('Cache-Control', 'private, no-store').header('X-Robots-Tag', 'noindex').send(html);
@@ -146,8 +146,8 @@ export function rotasAdmin(banco: Banco) {
                 to_char(e.teste_inicio, 'YYYY-MM-DD') AS teste_inicio_txt, to_char(e.teste_fim, 'YYYY-MM-DD') AS teste_fim_txt,
                 ${SQL_EM_TESTE} AS em_teste,
                 (e.teste_fim - (now() AT TIME ZONE 'America/Sao_Paulo')::date) AS dias_restantes,
-                (SELECT count(*)::int FROM usuarios u WHERE u.empresa_id = e.id AND u.ativo AND u.excluido_em IS NULL) AS usuarios_ativos,
-                (SELECT coalesce(array_agg(DISTINCT u.perfil::text ORDER BY u.perfil::text), '{}') FROM usuarios u WHERE u.empresa_id = e.id AND u.ativo AND u.excluido_em IS NULL) AS perfis_ativos,
+                (SELECT count(*)::int FROM usuarios u WHERE u.empresa_id = e.id AND u.ativo AND u.excluido_em IS NULL AND NOT u.suporte_agrega) AS usuarios_ativos,
+                (SELECT coalesce(array_agg(DISTINCT u.perfil::text ORDER BY u.perfil::text), '{}') FROM usuarios u WHERE u.empresa_id = e.id AND u.ativo AND u.excluido_em IS NULL AND NOT u.suporte_agrega) AS perfis_ativos,
                 (SELECT count(*)::int FROM obras o WHERE o.empresa_id = e.id AND o.status <> 'concluida') AS obras_ativas
            FROM empresas e
           WHERE e.excluido_em IS NULL
@@ -219,7 +219,7 @@ export function rotasAdmin(banco: Banco) {
       if (!e) throw naoEncontrado('Empresa');
       const dono = (
         await banco.query(
-          `SELECT nome FROM usuarios WHERE empresa_id = $1 AND perfil = 'dono' AND ativo AND excluido_em IS NULL ORDER BY criado_em LIMIT 1`,
+          `SELECT nome FROM usuarios WHERE empresa_id = $1 AND perfil = 'dono' AND ativo AND excluido_em IS NULL AND NOT suporte_agrega ORDER BY criado_em LIMIT 1`,
           [req.params.id],
         )
       ).rows[0];
