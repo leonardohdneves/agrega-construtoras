@@ -135,4 +135,9 @@ test('e-mail do convite: link, validade e marca, sem senha', () => {
     assert.doesNotMatch(parte, /senha provisória/i);
   }
   assert.equal(sha('a').length, 64);
+  // Convite é da Equipe Agrega: a assinatura do CEO fica só nas boas-vindas do dono, no cadastro da empresa.
+  assert.match(m.texto, /Equipe Agrega/);
+  assert.doesNotMatch(m.texto + (m.html ?? ''), /CEO|Leonardo|assinatura-leonardo/);
+  assert.equal(m.nomeRemetente, undefined);
+  assert.equal(m.responderPara, undefined);
 });

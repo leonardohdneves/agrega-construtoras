@@ -3,7 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Banco, Cliente } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { ErroHttp } from './erros.ts';
-import { assinaturaCeo, montar, primeiroNome, type Assinatura, type ConfigEmail, type Email } from './email.ts';
+import { montar, primeiroNome, type ConfigEmail, type Email } from './email.ts';
 import { gerarHashSenha } from './senha.ts';
 
 export const VALIDADE_CONVITE_DIAS = 14;
@@ -30,15 +30,16 @@ export async function cancelarConvites(c: Cliente, usuarioId: string): Promise<v
 
 export type NovoConvite = { nome: string; email: string; empresa: string; quemCadastrou: string; perfil: string; link: string; dias?: number };
 
-export function emailConvite(u: NovoConvite, cfg: ConfigEmail, ceo: Assinatura = assinaturaCeo()): Email {
-  const e = montar(
+/** Convite de quem entra numa empresa que já existe: assinado pela Equipe Agrega (a assinatura do CEO é só do dono, no cadastro da empresa). */
+export function emailConvite(u: NovoConvite, cfg: ConfigEmail): Email {
+  return montar(
     u.email,
     `${u.quemCadastrou} convidou você para o Agrega`,
     {
       previa: `${u.quemCadastrou} convidou você para a ${u.empresa} no Agrega. Crie sua senha para entrar.`,
       titulo: `Bem-vindo ao Agrega, ${primeiroNome(u.nome)}!`,
       paragrafos: [
-        `Aqui é o ${primeiroNome(ceo.nome)}, CEO da Agrega. ${u.quemCadastrou} convidou você para o Agrega da ${u.empresa}, e é muito bom ter você com a gente.`,
+        `${u.quemCadastrou} convidou você para o Agrega da ${u.empresa}, onde a empresa acompanha obras, orçamento, compras e financeiro em um só lugar.`,
         'Crie a sua senha pelo botão abaixo. Ninguém mais precisa saber dela.',
       ],
       dados: [
@@ -48,14 +49,11 @@ export function emailConvite(u: NovoConvite, cfg: ConfigEmail, ceo: Assinatura =
         ['Validade do convite', `${u.dias ?? VALIDADE_CONVITE_DIAS} dias`],
       ],
       botao: { texto: 'Criar minha senha', url: u.link },
-      depois: ['Se o botão não abrir, copie este endereço no navegador: ' + u.link, 'Se tiver qualquer dúvida, é só responder este e-mail. Ele chega direto para mim.', 'Um abraço,'],
+      depois: ['Se o botão não abrir, copie este endereço no navegador: ' + u.link, `Se tiver qualquer dúvida sobre o seu acesso, fale com ${u.quemCadastrou}.`],
       motivo: `Você recebeu este e-mail porque ${u.quemCadastrou} cadastrou seu acesso ao Agrega.`,
-      assinatura: ceo,
     },
     cfg,
-    ceo.email,
   );
-  return { ...e, nomeRemetente: `${ceo.nome} · Agrega` };
 }
 
 /** Dados do convite para a tela de aceite (sem revelar nada além do necessário). */
