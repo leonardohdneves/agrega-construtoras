@@ -17,7 +17,7 @@ export function AvisoCobranca() {
     texto = (cobranca.diasAtraso ?? 0) >= 5
       ? `⚠ Fatura em atraso há ${cobranca.diasAtraso} dias. Em ${cobranca.diasParaBloqueio} dia(s) o sistema passa para modo somente leitura.`
       : `⚠ Sua fatura${fatura ? ' de ' + dt(fatura.vencimento) : ''} está em atraso. Regularize para evitar o bloqueio.`;
-  } else if (situacao === 'pendente_implantacao') texto = 'Seu ambiente está em implantação. Pode entrar e configurar com a nossa equipe. Os 15 dias grátis começam quando a implantação for concluída.';
+  } else if (situacao === 'pendente_implantacao') texto = 'Seu ambiente está em implantação. Pode entrar e configurar com a nossa equipe. A assinatura começa quando a implantação for concluída.';
   else if (situacao === 'teste') { link = null; texto = `Seu teste grátis termina em ${regras.diasRestantesTeste} dia(s). Depois, a cobrança começa no cartão cadastrado.`; }
   const earlyVencido = regras.motivo === 'early_access_expirado';
   const planos = cobranca.linkPlanos ?? 'https://agregaerp.com.br/planos';
