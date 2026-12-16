@@ -293,7 +293,7 @@ export function rotasRelatorios(banco: Banco) {
         await banco.query(
           `SELECT u.id, u.nome, u.email, u.perfil, u.ativo, u.ultimo_acesso,
                   (SELECT count(*)::int FROM auditoria a WHERE a.usuario_id = u.id AND a.data_hora >= $2::date AND a.data_hora < $3::date AND a.acao <> 'entrar') AS alteracoes
-             FROM usuarios u WHERE u.empresa_id = $1 AND u.excluido_em IS NULL ORDER BY u.ativo DESC, u.nome`,
+             FROM usuarios u WHERE u.empresa_id = $1 AND u.excluido_em IS NULL AND NOT u.suporte_agrega ORDER BY u.ativo DESC, u.nome`,
           [empresaId, inicio, fim],
         )
       ).rows.map((x) => ({ id: x.id, nome: x.nome, email: x.email, perfil: x.perfil, ativo: x.ativo, ultimoAcesso: x.ultimo_acesso, alteracoes: x.alteracoes }));

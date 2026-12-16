@@ -11,6 +11,8 @@ import { esquemaEmail, esquemaSenha } from '../esquemas.ts';
 import { empresaPublica, usuarioPublico } from '../formatos.ts';
 import { apagarSessao, criarTokenSessao, exigir, gravarSessao } from '../sessao.ts';
 import { config } from '../config.ts';
+import { consumirEntrada } from '../lib/entrada-conta.ts';
+import { auditar } from '../auditoria.ts';
 import { destinoPermitido, emitirCodigo, renovar, revogarConexoes, segredoConfere, trocarCodigo } from '../lib/oauth-mcp.ts';
 
 const MSG_LOGIN = 'E-mail ou senha incorretos.';
@@ -28,7 +30,7 @@ export function rotasAuth(banco: Banco) {
         const r = await banco.query(
           `SELECT u.*, e.ativo AS empresa_ativa, e.modulos_contratados FROM usuarios u
              LEFT JOIN empresas e ON e.id = u.empresa_id
-            WHERE lower(u.email) = $1 AND u.excluido_em IS NULL`,
+            WHERE lower(u.email) = $1 AND u.excluido_em IS NULL AND NOT u.suporte_agrega`,
           [dados.email],
         );
         const u = r.rows[0];
@@ -74,6 +76,26 @@ export function rotasAuth(banco: Banco) {
       },
     );
 
+    // Entrada direta pelo Agrega Conta: o link de uso único (60 segundos) vira a sessão e leva à tela inicial.
+    app.get<{ Querystring: { c?: string } }>('/conta', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+      reply.header('cache-control', 'no-store').header('referrer-policy', 'no-referrer');
+      const e = await consumirEntrada(banco, String(req.query.c ?? ''));
+      const u = e
+        ? (await banco.query(
+            `SELECT u.id, u.perfil, u.empresa_id, u.sessao_versao, u.ativo, emp.ativo AS empresa_ativa FROM usuarios u JOIN empresas emp ON emp.id = u.empresa_id
+              WHERE u.id = $1 AND u.excluido_em IS NULL`,
+            [e.usuarioId],
+          )).rows[0]
+        : null;
+      if (!u || !u.ativo || !u.empresa_ativa || u.empresa_id !== e!.empresaId) {
+        return reply.code(410).type('text/html; charset=utf-8').send('<!doctype html><meta charset="utf-8"><title>Agrega ERP</title><p style="font-family:sans-serif">Este link de acesso já foi usado ou venceu. Volte ao Agrega Conta e clique em Acessar de novo.</p>');
+      }
+      await banco.query('UPDATE usuarios SET ultimo_acesso = now() WHERE id = $1', [u.id]);
+      await auditar(banco, { empresaId: u.empresa_id, usuarioId: u.id, acao: 'entrar', entidade: 'entrada_pelo_conta', entidadeId: u.id, depois: { como: e!.como } });
+      gravarSessao(reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao });
+      return reply.redirect('/');
+    });
+
     app.post('/sair', async (_req, reply) => {
       apagarSessao(reply);
       return { ok: true };
@@ -91,7 +113,7 @@ export function rotasAuth(banco: Banco) {
       // Avisos de cobrança do Agrega Conta (faixa, popup); sem Conta configurado ou sem vínculo, não há aviso.
       const cobranca = u.empresa_id && u.perfil !== 'admin_sistema' ? await acessoDaEmpresa(u.empresa_id) : null;
       const aceitou = (await banco.query('SELECT 1 FROM aceites_termos WHERE usuario_id = $1 AND versao = $2 LIMIT 1', [u.id, VERSAO_LEGAL])).rowCount! > 0;
-      return { usuario: usuarioPublico(u, contratados), empresa, cobranca: cobranca?.vinculado ? cobranca : null, termosPendente: !aceitou, versaoLegal: VERSAO_LEGAL };
+      return { usuario: usuarioPublico(u, contratados), empresa, cobranca: cobranca?.vinculado ? cobranca : null, termosPendente: !aceitou && !u.suporte_agrega, versaoLegal: VERSAO_LEGAL };
     });
 
     // Aceite dos Termos de Uso e da Política de Privacidade: grava versão, data, IP e navegador.
@@ -145,7 +167,7 @@ export function rotasAuth(banco: Banco) {
           await banco.query(
             `SELECT u.id, u.senha_hash, u.ativo, u.empresa_id, u.senha_provisoria, e.ativo AS empresa_ativa FROM usuarios u
                LEFT JOIN empresas e ON e.id = u.empresa_id
-              WHERE lower(u.email) = $1 AND u.excluido_em IS NULL`,
+              WHERE lower(u.email) = $1 AND u.excluido_em IS NULL AND NOT u.suporte_agrega`,
             [dados.email],
           )
         ).rows[0];

@@ -29,7 +29,7 @@ export function emailDeCodigoSenha(nome: string, codigo: string, cfg: ConfigEmai
 export async function pedirCodigo(banco: Banco, email: string, cfg: ConfigEmail = configEmail()): Promise<void> {
   const u = (
     await banco.query(
-      `SELECT id, nome, email FROM usuarios WHERE lower(email) = $1 AND ativo AND excluido_em IS NULL AND senha_hash IS NOT NULL`,
+      `SELECT id, nome, email FROM usuarios WHERE lower(email) = $1 AND ativo AND excluido_em IS NULL AND NOT suporte_agrega AND senha_hash IS NOT NULL`,
       [email],
     )
   ).rows[0];
@@ -59,7 +59,7 @@ export async function redefinirSenha(
   aoTrocar: (c: any, usuarioId: string) => Promise<void>,
 ): Promise<void> {
   const invalido = () => new ErroHttp(400, 'Código inválido, vencido ou já usado. Peça um novo.');
-  const u = (await banco.query(`SELECT id FROM usuarios WHERE lower(email) = $1 AND ativo AND excluido_em IS NULL`, [email])).rows[0];
+  const u = (await banco.query(`SELECT id FROM usuarios WHERE lower(email) = $1 AND ativo AND excluido_em IS NULL AND NOT suporte_agrega`, [email])).rows[0];
   if (!u) throw invalido();
   const r = (
     await banco.query(

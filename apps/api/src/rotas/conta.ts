@@ -13,6 +13,7 @@ import { empresaPublica } from '../formatos.ts';
 import { aplicarContratoEmpresa } from './admin.ts';
 import { chaveDoContaConfere, hashDoContaParaErp } from '../lib/conta.ts';
 import { aplicarPlanoPadrao } from './financeiro.ts';
+import { criarEntrada } from '../lib/entrada-conta.ts';
 
 const corpo = z.object({
   nome: z.string().trim().min(2).max(160),
@@ -34,9 +35,9 @@ export function rotasConta(banco: Banco) {
         // Cadastro completo, só leitura, para o Conta importar as empresas (CNPJ, contato, dono e usuários ativos).
         const d = await banco.query(
           `SELECT e.id, e.razao_social AS nome, e.cnpj, e.email, e.cidade, e.ativo,
-                  (SELECT u.email FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'dono' AND u.excluido_em IS NULL ORDER BY u.criado_em LIMIT 1) AS "donoEmail",
-                  (SELECT u.nome FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'dono' AND u.excluido_em IS NULL ORDER BY u.criado_em LIMIT 1) AS "donoNome",
-                  (SELECT count(*)::int FROM usuarios u WHERE u.empresa_id = e.id AND u.ativo AND u.excluido_em IS NULL) AS usuarios
+                  (SELECT u.email FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'dono' AND u.excluido_em IS NULL AND NOT u.suporte_agrega ORDER BY u.criado_em LIMIT 1) AS "donoEmail",
+                  (SELECT u.nome FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'dono' AND u.excluido_em IS NULL AND NOT u.suporte_agrega ORDER BY u.criado_em LIMIT 1) AS "donoNome",
+                  (SELECT count(*)::int FROM usuarios u WHERE u.empresa_id = e.id AND u.ativo AND u.excluido_em IS NULL AND NOT u.suporte_agrega) AS usuarios
              FROM empresas e WHERE e.excluido_em IS NULL ORDER BY e.razao_social`,
         );
         return d.rows;
@@ -52,6 +53,14 @@ export function rotasConta(banco: Banco) {
       recursos: ['canteiro_horizontal', 'canteiro_vertical', 'centrais'],
     }));
     const idOk = (ref: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(ref);
+    // Entrada direta pelo Conta: devolve o caminho de uso único (60 segundos) que o navegador abre no ERP.
+    const corpoEntrar = z.object({ ref: z.string(), como: z.enum(['suporte', 'dono']), email: z.string().trim().toLowerCase().email().optional() });
+    app.post('/entrar', async (req) => {
+      const d = corpoEntrar.parse(req.body);
+      if (!idOk(d.ref)) throw new ErroHttp(404, 'Empresa não encontrada.');
+      const codigo = await criarEntrada(banco, d.ref, d.como, d.email);
+      return { caminho: `/api/auth/conta?c=${codigo}` };
+    });
     app.get<{ Params: { ref: string } }>('/empresas/:ref/contrato', async (req) => {
       if (!idOk(req.params.ref)) throw new ErroHttp(404, 'Empresa não encontrada.');
       const e = (await banco.query('SELECT * FROM empresas WHERE id = $1 AND excluido_em IS NULL', [req.params.ref])).rows[0];
