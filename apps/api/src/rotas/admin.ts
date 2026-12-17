@@ -287,9 +287,9 @@ export function rotasAdmin(banco: Banco) {
           await c.query(
             `INSERT INTO empresas (razao_social, nome_fantasia, cnpj, regime_tributario, aliquotas_dre, telefone, email, cidade, uf,
                                    contrato_pacote, modulos_contratados, limite_obras, limite_usuarios, contrato_obrigatorio)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'obra', $10, $11, $12, true) RETURNING *`,
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'essencial', $10, $11, $12, true) RETURNING *`,
             [d.razaoSocial, d.nomeFantasia, d.cnpj, d.regimeTributario, JSON.stringify(d.aliquotasDre), d.telefone, d.email ?? null, d.cidade, d.uf ?? null,
-              contratoComBase(PACOTES.obra.modulos), PACOTES.obra.limiteObras, PACOTES.obra.limiteUsuarios],
+              contratoComBase(PACOTES.essencial.modulos), PACOTES.essencial.limiteObras, PACOTES.essencial.limiteUsuarios],
           )
         ).rows[0];
         const dono = (

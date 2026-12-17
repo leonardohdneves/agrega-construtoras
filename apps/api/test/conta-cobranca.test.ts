@@ -55,6 +55,12 @@ test('criar-empresa cria o dono com a senha do cadastro e ele consegue entrar', 
     nome: 'Construtora do Cadastro', cnpj: '11.444.777/0001-61', adminEmail: 'Dono@Cadastro.com', adminNome: 'Zé Dono', senhaHash, usuarios: 5,
   });
   assert.equal(r.statusCode, 201, r.body);
+  // Nasce no Essencial (Engenharia, Financeiro e Suprimentos); o Conta envia em seguida o pacote contratado.
+  const criada = (await ctx.banco.query('SELECT contrato_pacote, modulos_contratados, limite_obras, limite_usuarios FROM empresas WHERE id = $1', [JSON.parse(r.body).id])).rows[0];
+  assert.equal(criada.contrato_pacote, 'essencial');
+  assert.deepEqual([...criada.modulos_contratados].sort(), ['configuracoes', 'engenharia', 'financeiro', 'suprimentos']);
+  assert.equal(criada.limite_obras, null);
+  assert.equal(criada.limite_usuarios, 5);
   const dup = await chamar('/api/conta/criar-empresa', 'POST', 'chave-de-teste-do-conta-0123456789', { nome: 'Outra', cnpj: '11444777000161', adminEmail: 'x@y.com', senhaHash });
   assert.equal(dup.statusCode, 409);
   const login = await ctx.app.inject({ method: 'POST', url: '/api/auth/entrar', payload: { email: 'dono@cadastro.com', senha: 'MinhaSenha123' } });

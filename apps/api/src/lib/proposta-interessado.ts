@@ -3,7 +3,8 @@
 // (contrato no sistema). Preenche os marcadores, destaca o pacote e escreve a indicação.
 // O que o sistema não sabe (CNPJ, cargo) sai como "a informar", para completar antes do envio.
 
-export type PacoteProposta = 'obra' | 'obra_gestao' | 'completo' | 'personalizado' | 'ainda_nao_sei';
+// essencial: pacote de contrato desde 17/12/2026 (o formulário de interesse ainda usa os nomes antigos).
+export type PacoteProposta = 'obra' | 'obra_gestao' | 'essencial' | 'completo' | 'personalizado' | 'ainda_nao_sei';
 
 export type DadosProposta = {
   empresa: string;
@@ -102,6 +103,7 @@ export function aplicarCondicoes(html: string, c: Condicoes = CONDICOES_PADRAO):
 const NOME_PACOTE: Record<Exclude<PacoteProposta, 'ainda_nao_sei' | 'personalizado'>, string> = {
   obra: 'Obra',
   obra_gestao: 'Obra + Gestão',
+  essencial: 'Essencial',
   completo: 'Completo',
 };
 

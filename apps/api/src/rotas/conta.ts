@@ -88,8 +88,8 @@ export function rotasConta(banco: Banco) {
         const e = (
           await c.query(
             `INSERT INTO empresas (razao_social, cnpj, regime_tributario, aliquotas_dre, email, contrato_pacote, modulos_contratados, limite_obras, limite_usuarios, contrato_obrigatorio)
-             VALUES ($1, $2, 'simples', '{}'::jsonb, $3, 'obra', $4, $5, $6, true) RETURNING id`,
-            [d.nome, d.cnpj, d.adminEmail, contratoComBase(PACOTES.obra.modulos), PACOTES.obra.limiteObras, d.usuarios ?? PACOTES.obra.limiteUsuarios],
+             VALUES ($1, $2, 'simples', '{}'::jsonb, $3, 'essencial', $4, $5, $6, true) RETURNING id`,
+            [d.nome, d.cnpj, d.adminEmail, contratoComBase(PACOTES.essencial.modulos), PACOTES.essencial.limiteObras, d.usuarios ?? PACOTES.essencial.limiteUsuarios],
           )
         ).rows[0];
         const dono = (

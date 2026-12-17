@@ -115,7 +115,7 @@ export const esquemaAlterarUsuario = z
 /** Contrato vendido: o pacote define os módulos; o personalizado usa a lista escolhida. */
 export const esquemaContrato = z
   .object({
-    pacote: z.enum(['obra', 'obra_gestao', 'completo', 'personalizado'], { message: 'Escolha o pacote.' }),
+    pacote: z.enum(['essencial', 'completo', 'personalizado'], { message: 'Escolha o pacote.' }),
     modulos: z.array(z.enum(['engenharia', 'comercial', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo'])).optional(),
     // Recursos do canteiro vendidos à parte (ver lib/recursos.ts). Ausente: não mexe.
     recursos: z.array(z.enum(['canteiro_horizontal', 'canteiro_vertical', 'centrais'])).optional(),

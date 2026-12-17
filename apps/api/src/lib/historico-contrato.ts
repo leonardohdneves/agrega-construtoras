@@ -1,6 +1,6 @@
 // Histórico do contrato das construtoras: lê os registros de auditoria (em mais de um formato, porque o registro mudou
 // com o tempo) e descreve em texto o que mudou em cada alteração. Funções puras, sem banco.
-import { NOMES_PACOTE } from './pacotes.ts';
+import { NOMES_PACOTE, NOMES_PACOTE_ANTIGO } from './pacotes.ts';
 import { NOMES_MODULO } from './modulos.ts';
 import { NOMES_RECURSO } from './recursos.ts';
 
@@ -40,7 +40,7 @@ export function lerContrato(json: unknown): ContratoRegistrado {
   };
 }
 
-const nomePacote = (p: string) => (NOMES_PACOTE as Record<string, string>)[p] ?? p;
+const nomePacote = (p: string) => (NOMES_PACOTE as Record<string, string>)[p] ?? NOMES_PACOTE_ANTIGO[p] ?? p;
 const nomeModulo = (m: string) => (NOMES_MODULO as Record<string, string>)[m] ?? m;
 const nomeRecurso = (r: string) => (NOMES_RECURSO as Record<string, string>)[r] ?? r;
 const limite = (n: number | null) => (n === null ? 'sem limite' : String(n));
