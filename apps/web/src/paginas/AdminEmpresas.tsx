@@ -18,15 +18,14 @@ const REGIMES = { simples: 'Simples Nacional', presumido: 'Lucro Presumido', rea
 
 /** Pacotes vendidos. Os valores preenchem o formulário; o servidor confirma e grava. */
 const PACOTES_TELA: { v: PacoteContrato; nome: string; resumo: string }[] = [
-  { v: 'obra', nome: 'Obra', resumo: 'Engenharia e Suprimentos (estoque e compras)' },
-  { v: 'obra_gestao', nome: 'Obra + Gestão', resumo: 'Obra mais Financeiro, Gerencial e Administrativo' },
-  { v: 'completo', nome: 'Completo', resumo: 'Todos os módulos, incluindo Comercial' },
-  { v: 'personalizado', nome: 'Personalizado', resumo: 'Você escolhe os módulos e os limites' },
+  { v: 'essencial', nome: 'Essencial', resumo: 'Engenharia, Financeiro e Suprimentos' },
+  { v: 'completo', nome: 'Completo', resumo: 'Essencial mais Gerencial, Administrativo e Comercial' },
+  { v: 'personalizado', nome: 'Personalizado', resumo: 'Você escolhe os módulos e os limites (o Agrega Conta envia os módulos do pacote montado na proposta)' },
 ];
-const PREDEFINIDO: Record<Exclude<PacoteContrato, 'personalizado'>, { modulos: string[]; obras: number; usuarios: number }> = {
-  obra: { modulos: ['engenharia', 'suprimentos'], obras: 3, usuarios: 3 },
-  obra_gestao: { modulos: ['engenharia', 'suprimentos', 'financeiro', 'gerencial', 'administrativo'], obras: 3, usuarios: 5 },
-  completo: { modulos: ['engenharia', 'comercial', 'suprimentos', 'financeiro', 'gerencial', 'administrativo'], obras: 10, usuarios: 8 },
+/** Sem limite de obras: o preço é por usuário. O limite de usuários vem do Agrega Conta; 3 é o mínimo da oferta. */
+const PREDEFINIDO: Record<Exclude<PacoteContrato, 'personalizado'>, { modulos: string[]; obras: number | null; usuarios: number }> = {
+  essencial: { modulos: ['engenharia', 'financeiro', 'suprimentos'], obras: null, usuarios: 3 },
+  completo: { modulos: ['engenharia', 'financeiro', 'suprimentos', 'gerencial', 'administrativo', 'comercial'], obras: null, usuarios: 3 },
 };
 const MODULOS_CONTRATO: [string, string][] = [
   ['engenharia', 'Engenharia'],
@@ -155,7 +154,7 @@ function ContratoEmpresa({ edicao, aoMudar, aoSalvar, aoFechar, salvando }: { ed
   function escolherPacote(pacote: PacoteContrato) {
     if (pacote === 'personalizado') return aoMudar({ ...edicao, pacote });
     const p = PREDEFINIDO[pacote];
-    aoMudar({ ...edicao, pacote, modulos: p.modulos, limiteObras: String(p.obras), limiteUsuarios: String(p.usuarios) });
+    aoMudar({ ...edicao, pacote, modulos: p.modulos, limiteObras: p.obras === null ? '' : String(p.obras), limiteUsuarios: String(p.usuarios) });
   }
   function alternarModulo(m: string) {
     const modulos = edicao.modulos.includes(m) ? edicao.modulos.filter((x) => x !== m) : [...edicao.modulos, m];

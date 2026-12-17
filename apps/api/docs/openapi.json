@@ -3054,8 +3054,7 @@
                   "pacote": {
                     "type": "string",
                     "enum": [
-                      "obra",
-                      "obra_gestao",
+                      "essencial",
                       "completo",
                       "personalizado"
                     ]

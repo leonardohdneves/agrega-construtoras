@@ -38,6 +38,12 @@ test('histórico: registros antigos (sem pacote anterior nem recursos) ainda sã
   assert.deepEqual(descreverMudancas(antes, depois), ['Pacote: Obra + Gestão', 'Módulos liberados: Financeiro', 'Limite de usuários: 5 → 8']);
 });
 
+test('histórico: pacotes antigos (Obra, Obra + Gestão) continuam com o nome de antes', () => {
+  const antes = lerContrato({ pacote: 'obra', modulos: ['engenharia', 'suprimentos', 'configuracoes'], limiteObras: 3, limiteUsuarios: 3, testeFim: null });
+  const depois = lerContrato({ pacote: 'essencial', modulos: ['engenharia', 'financeiro', 'suprimentos', 'configuracoes'], limiteObras: null, limiteUsuarios: 3, testeFim: null });
+  assert.ok(descreverMudancas(antes, depois).includes('Pacote: Obra → Essencial'));
+});
+
 test('histórico: teste encerrado', () => {
   const antes = lerContrato({ pacote: 'completo', testeFim: '2026-11-30' });
   assert.deepEqual(descreverMudancas(antes, lerContrato({ pacote: 'completo', testeFim: null })), ['Teste encerrado']);
@@ -55,14 +61,14 @@ after(async () => {
 test('histórico: cada alteração do contrato aparece, da mais recente para a mais antiga', { skip: semBanco }, async () => {
   const url = `/api/admin/empresas/${ctx.empresas.a}/contrato`;
   const salvar = (corpo: Record<string, unknown>) => ctx.pedir('admin_sistema', 'PUT', url, { corpo });
-  assert.equal((await salvar({ pacote: 'obra', recursos: [], limiteObras: 3, limiteUsuarios: 3 })).status, 200);
+  assert.equal((await salvar({ pacote: 'essencial', recursos: [], limiteObras: 3, limiteUsuarios: 3 })).status, 200);
   assert.equal((await salvar({ pacote: 'completo', recursos: ['centrais'], limiteObras: 10, limiteUsuarios: 8 })).status, 200);
 
   const r = await ctx.pedir('admin_sistema', 'GET', `${url}/historico`);
   assert.equal(r.status, 200, JSON.stringify(r.corpo));
   const [ultima, anterior] = r.corpo.historico as { tipo: string; quem: string | null; mudancas: string[] }[];
   assert.equal(ultima.tipo, 'alteracao');
-  assert.ok(ultima.mudancas.includes('Pacote: Obra → Completo'), ultima.mudancas.join(' | '));
+  assert.ok(ultima.mudancas.includes('Pacote: Essencial → Completo'), ultima.mudancas.join(' | '));
   assert.ok(ultima.mudancas.includes('Recursos do canteiro liberados: Centrais de produção'));
   assert.ok(ultima.mudancas.includes('Limite de obras: 3 → 10'));
   assert.ok(anterior.mudancas.some((m) => m.startsWith('Pacote:')));
