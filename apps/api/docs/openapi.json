@@ -3242,7 +3242,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:33",
+        "x-fonte": "src/rotas/conta.ts:34",
         "parameters": [
           {
             "name": "detalhe",
@@ -3288,7 +3288,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:50"
+        "x-fonte": "src/rotas/conta.ts:51"
       }
     },
     "/api/conta/entrar": {
@@ -3322,7 +3322,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:58"
+        "x-fonte": "src/rotas/conta.ts:59"
       }
     },
     "/api/conta/empresas/{ref}/contrato": {
@@ -3366,7 +3366,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:64"
+        "x-fonte": "src/rotas/conta.ts:65"
       },
       "put": {
         "parameters": [
@@ -3408,7 +3408,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:71"
+        "x-fonte": "src/rotas/conta.ts:72"
       }
     },
     "/api/conta/criar-empresa": {
@@ -3442,7 +3442,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/conta.ts:78"
+        "x-fonte": "src/rotas/conta.ts:79"
       }
     },
     "/api/admin/backups": {
