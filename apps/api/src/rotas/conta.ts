@@ -14,6 +14,7 @@ import { aplicarContratoEmpresa } from './admin.ts';
 import { chaveDoContaConfere, hashDoContaParaErp } from '../lib/conta.ts';
 import { aplicarPlanoPadrao } from './financeiro.ts';
 import { criarEntrada } from '../lib/entrada-conta.ts';
+import { configEmail, emailBoasVindas, enviarEmSegundoPlano } from '../lib/email.ts';
 
 const corpo = z.object({
   nome: z.string().trim().min(2).max(160),
@@ -101,6 +102,9 @@ export function rotasConta(banco: Banco) {
         await auditar(c, { empresaId: e.id, usuarioId: dono.id, acao: 'criar', entidade: 'empresas', entidadeId: e.id, depois: { origem: 'agrega-conta', razaoSocial: d.nome } });
         return e.id as string;
       });
+      // Cadastro da empresa concluído: o dono recebe as boas-vindas assinadas pelo CEO. Os demais usuários entram por convite (Equipe Agrega).
+      const cfg = configEmail();
+      if (cfg.ativo) enviarEmSegundoPlano(emailBoasVindas({ nome: d.adminNome || d.nome, email: d.adminEmail, empresa: d.nome }, cfg), cfg);
       reply.code(201);
       return { id, nome: d.nome, acessoDireto: true };
     });

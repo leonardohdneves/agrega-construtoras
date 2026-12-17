@@ -303,17 +303,22 @@ export function emailPropostaAceita(a: Aceite, cfg: ConfigEmail): Email | null {
   );
 }
 
-export type NovoUsuario = { nome: string; email: string; empresa: string; quemCadastrou: string };
+/** Dono da empresa recém-cadastrada pelo Agrega Conta. */
+export type NovoDono = { nome: string; email: string; empresa: string };
 
-export function emailBoasVindas(u: NovoUsuario, cfg: ConfigEmail, ceo: Assinatura = assinaturaCeo()): Email {
+/**
+ * Boas-vindas assinadas pelo CEO. Saem só para o dono, quando o cadastro da empresa é concluído pelo Agrega Conta.
+ * Quem entra depois, por convite, recebe o e-mail do convite assinado pela Equipe Agrega.
+ */
+export function emailBoasVindas(u: NovoDono, cfg: ConfigEmail, ceo: Assinatura = assinaturaCeo()): Email {
   const e = montar(
     u.email,
     `Bem-vindo ao Agrega, ${primeiroNome(u.nome)}`,
     {
-      previa: `${u.quemCadastrou} criou seu acesso ao Agrega na ${u.empresa}.`,
+      previa: `O Agrega da ${u.empresa} está pronto.`,
       titulo: `Bem-vindo ao Agrega, ${primeiroNome(u.nome)}!`,
       paragrafos: [
-        `Aqui é o ${primeiroNome(ceo.nome)}, CEO da Agrega. ${u.quemCadastrou} criou seu acesso ao Agrega na ${u.empresa}, e é muito bom ter você com a gente.`,
+        `Aqui é o ${primeiroNome(ceo.nome)}, CEO da Agrega. Obrigado por criar a conta da ${u.empresa} no Agrega. É muito bom ter vocês com a gente.`,
         'Criei o Agrega para que a construtora acompanhe obras, orçamento, compras, financeiro e o diário de obra em um só lugar, no computador ou no celular.',
       ],
       dados: [
@@ -323,11 +328,11 @@ export function emailBoasVindas(u: NovoUsuario, cfg: ConfigEmail, ceo: Assinatur
       ],
       botao: { texto: 'Acessar o Agrega', url: cfg.appUrl },
       depois: [
-        `A senha provisória é passada por ${u.quemCadastrou}. No primeiro acesso, o Agrega pede para você criar a sua própria senha.`,
+        'Entre com o e-mail e a senha que você criou no cadastro. Depois, em Usuários, convide a sua equipe: cada pessoa recebe um convite para criar a própria senha.',
         'Se tiver qualquer dúvida ou sugestão, é só responder este e-mail. Ele chega direto para mim.',
         'Um abraço,',
       ],
-      motivo: `Você recebeu este e-mail porque ${u.quemCadastrou} cadastrou seu acesso ao Agrega.`,
+      motivo: `Você recebeu este e-mail porque concluiu o cadastro da ${u.empresa} no Agrega com ${u.email}.`,
       assinatura: ceo,
     },
     cfg,

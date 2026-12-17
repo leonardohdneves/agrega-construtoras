@@ -63,11 +63,12 @@ test('modelos: aviso de interessado, aceite e boas-vindas em HTML e texto', () =
   const a = emailPropostaAceita({ empresa: 'Alfa', nome: 'Ana', cargo: 'Diretora', testeInicio: '10/12/2026', testeFim: '09/01/2027' }, ativo)!;
   assert.equal(a.assunto, 'Proposta aceita: Alfa');
 
-  const b = emailBoasVindas({ nome: 'João Silva', email: 'joao@alfa.com', empresa: 'Alfa', quemCadastrou: 'Ana' }, ativo);
+  const b = emailBoasVindas({ nome: 'João Silva', email: 'joao@alfa.com', empresa: 'Alfa' }, ativo);
   assert.equal(b.para, 'joao@alfa.com');
   assert.equal(b.assunto, 'Bem-vindo ao Agrega, João');
   assert.match(b.texto, /Acessar o Agrega: https:\/\/app\.agregaerp\.com\.br/);
   assert.match(b.texto, /Leonardo Neves\nCEO · Agrega/);
+  assert.match(b.texto, /Obrigado por criar a conta da Alfa/);
   assert.equal(b.nomeRemetente, 'Leonardo Neves · Agrega');
   assert.equal(b.responderPara, 'leonardoneves@agregaerp.com.br');
   assert.match(b.html!, /src="https:\/\/app\.agregaerp\.com\.br\/email\/assinatura-leonardo\.png"/);
