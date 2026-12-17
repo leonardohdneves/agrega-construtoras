@@ -15,7 +15,7 @@ import { obrasPermitidas } from '../lib/obras-acesso.ts';
 import { somarDias, somarMeses } from '../lib/financeiro.ts';
 import { normalizar } from '../lib/sugestoes.ts';
 import { fornecedorAtende } from '../lib/atuacao.ts';
-import { cabeNoLimiteDoComprador, SQL_USADO_NO_MES, dispensaAprovacao, lerRegras, lerRegrasDe, podeAprovar, proximoNumero, textoRegras, type RegrasAprovacao } from '../lib/aprovacao.ts';
+import { cabeNoLimiteDoComprador, SQL_USADO_NO_MES, dispensaAprovacao, ehAutorDoDocumento, lerRegras, lerRegrasDe, MSG_AUTOR_NAO_APROVA, passaDoTetoComoAdministrador, podeAprovar, podeAprovarDocumento, proximoNumero, textoRegras, type RegrasAprovacao } from '../lib/aprovacao.ts';
 import { empresaDo, exigir } from '../sessao.ts';
 import { LIMITE_IA } from '../lib/limites.ts';
 import { ErroIa, iaDisponivel } from '../lib/ia-nota.ts';
@@ -763,7 +763,7 @@ async function recebidosDoPedido(c: Cliente, pedidoId: string) {
   return new Map(r.rows.map((x) => [x.pedido_item_id as string, { quantidade: Number(x.quantidade ?? 0), valorCentavos: Number(x.valor ?? 0) }]));
 }
 
-async function detalharPedido(c: Cliente, empresaId: string, id: string, usuario?: { perfil: string; administrador: boolean }) {
+async function detalharPedido(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean }) {
   if (!UUID.test(id)) throw naoEncontrado('Pedido');
   const p = (
     await c.query(
@@ -899,7 +899,9 @@ async function detalharPedido(c: Cliente, empresaId: string, id: string, usuario
       itensLigados: n.itens_ligados,
     })),
     divergencias: linhas.filter((l) => (l.diferencaPreco !== null && Math.abs(l.diferencaPreco) > 0.005) || (l.diferencaQuantidade !== null && l.saldo === 0 && Math.abs(l.diferencaQuantidade) > l.quantidade * 0.005)).length,
-    podeAprovar: usuario ? podeAprovar(usuario, Number(p.total_centavos), regras) : false,
+    podeAprovar: usuario ? podeAprovarDocumento(usuario, Number(p.total_centavos), regras, p) : false,
+    // Quem lançou ou enviou o pedido não o aprova (exceto o dono): a tela explica por que o botão não aparece.
+    autorNaoAprova: usuario ? podeAprovar(usuario, Number(p.total_centavos), regras) && ehAutorDoDocumento(usuario, p) : false,
     regrasAprovacao: textoRegras(regras),
   };
 }
@@ -2337,8 +2339,8 @@ export function rotasSuprimentos(banco: Banco) {
         if (!itens) throw new ErroHttp(400, 'O pedido não tem itens.');
         const regras = await lerRegras(c, empresaId);
         const valor = Number(p.total_centavos);
-        // Envio novo: a marca de um limite usado antes (pedido reaberto) não vale mais.
-        await c.query('UPDATE pedidos_compra SET limite_comprador_id = NULL WHERE id = $1', [p.id]);
+        // Envio novo: a marca de um limite usado antes (pedido reaberto) não vale mais. Guarda quem enviou (não aprova o próprio envio).
+        await c.query('UPDATE pedidos_compra SET limite_comprador_id = NULL, enviado_aprovacao_por_id = $2 WHERE id = $1', [p.id, u.id]);
         const geral = dispensaAprovacao(valor, regras);
         const peloLimite = !geral && (await cabeNoLimiteDoComprador(c, u.id, valor));
         if (peloLimite) await c.query('UPDATE pedidos_compra SET limite_comprador_id = $2 WHERE id = $1', [p.id, u.id]);
@@ -2363,6 +2365,12 @@ export function rotasSuprimentos(banco: Banco) {
         const p = await pedidoPara(c, empresaId, req.params.id);
         if (p.status !== 'aguardando_aprovacao') throw new ErroHttp(409, 'Este pedido não está aguardando aprovação.');
         if (!podeAprovar(u, Number(p.total_centavos), await lerRegras(c, empresaId))) throw new ErroHttp(403, 'Você não tem alçada para aprovar este valor.');
+        if (ehAutorDoDocumento(u, p)) throw new ErroHttp(403, MSG_AUTOR_NAO_APROVA);
+        // Comprador que aprova como administrador: o pedido entra no teto mensal dele (dono e gestor não têm teto).
+        if (u.perfil !== 'dono' && u.perfil !== 'gestor') {
+          const teto = await passaDoTetoComoAdministrador(c, u.id, Number(p.total_centavos));
+          if (teto) throw new ErroHttp(403, teto);
+        }
         await c.query("UPDATE pedidos_compra SET status = 'aprovado', aprovado_em = now(), aprovado_por_id = $2, aprovacao_automatica = false, atualizado_em = now() WHERE id = $1", [p.id, u.id]);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'confirmar', entidade: 'pedidos_compra', entidadeId: p.id, depois: { acao: 'aprovar', valor: reais(p.total_centavos) } });
       });
@@ -2725,20 +2733,21 @@ export function rotasAprovacoes(banco: Banco) {
       const u = usuarioDe(req);
       const regras = await lerRegras(banco, empresaId);
       const r = await banco.query(
-        `SELECT p.id, p.numero, p.data, p.total_centavos, p.enviado_aprovacao_em, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor, uc.nome AS criado_por,
+        `SELECT p.id, p.numero, p.data, p.total_centavos, p.enviado_aprovacao_em, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor, uc.nome AS criado_por, p.criado_por_id, p.enviado_aprovacao_por_id,
                 (SELECT string_agg(pi.descricao, ', ' ORDER BY pi.descricao) FROM pedidos_itens pi WHERE pi.pedido_id = p.id) AS resumo
            FROM pedidos_compra p JOIN fornecedores f ON f.id = p.fornecedor_id LEFT JOIN usuarios uc ON uc.id = p.criado_por_id
           WHERE p.empresa_id = $1 AND p.status = 'aguardando_aprovacao' ORDER BY p.enviado_aprovacao_em`,
         [empresaId],
       );
       const meds = await banco.query(
-        `SELECT m.id, m.numero, m.sequencia, m.valor_centavos, m.enviado_aprovacao_em, k.numero AS contrato, k.objeto, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor, uc.nome AS criado_por
+        `SELECT m.id, m.numero, m.sequencia, m.valor_centavos, m.enviado_aprovacao_em, k.numero AS contrato, k.objeto, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor, uc.nome AS criado_por,
+                m.criado_por_id, m.enviado_aprovacao_por_id
            FROM medicoes m JOIN contratos k ON k.id = m.contrato_id JOIN fornecedores f ON f.id = k.fornecedor_id LEFT JOIN usuarios uc ON uc.id = m.criado_por_id
           WHERE m.empresa_id = $1 AND m.status = 'aguardando_aprovacao' ORDER BY m.enviado_aprovacao_em`,
         [empresaId],
       );
       const auts = await banco.query(
-        `SELECT a.id, a.numero, a.tipo, a.bruto_centavos, a.liquido_centavos, a.enviado_aprovacao_em, k.numero AS contrato, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor,
+        `SELECT a.id, a.numero, a.tipo, a.bruto_centavos, a.liquido_centavos, a.enviado_aprovacao_em, k.numero AS contrato, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor, a.criado_por_id,
                 uc.nome AS criado_por, m.sequencia
            FROM autorizacoes_pagamento a JOIN contratos k ON k.id = a.contrato_id JOIN fornecedores f ON f.id = k.fornecedor_id
            LEFT JOIN usuarios uc ON uc.id = a.criado_por_id LEFT JOIN medicoes m ON m.id = a.medicao_id
@@ -2756,21 +2765,21 @@ export function rotasAprovacoes(banco: Banco) {
         enviadoEm: p.enviado_aprovacao_em as string,
         criadoPor: p.criado_por as string | null,
         link: `/sup/pedidos/${p.id}`,
-        podeAprovar: podeAprovar(u, Number(p.total_centavos), regras),
+        podeAprovar: podeAprovarDocumento(u, Number(p.total_centavos), regras, p),
       }));
       for (const m of meds.rows)
         itens.push({
           tipo: 'medicao', id: m.id, numero: m.numero, titulo: `Medição ${m.sequencia} · contrato nº ${String(m.contrato).padStart(4, '0')}`, pessoa: m.fornecedor, resumo: m.objeto,
-          valor: reais(m.valor_centavos)!, enviadoEm: m.enviado_aprovacao_em, criadoPor: m.criado_por, link: `/sup/medicoes/${m.id}`, podeAprovar: podeAprovar(u, Number(m.valor_centavos), regras),
+          valor: reais(m.valor_centavos)!, enviadoEm: m.enviado_aprovacao_em, criadoPor: m.criado_por, link: `/sup/medicoes/${m.id}`, podeAprovar: podeAprovarDocumento(u, Number(m.valor_centavos), regras, m),
         });
       for (const a of auts.rows)
         itens.push({
           tipo: 'autorizacao', id: a.id, numero: a.numero, titulo: `Autorização de pagamento nº ${String(a.numero).padStart(4, '0')}`, pessoa: a.fornecedor,
           resumo: a.tipo === 'caucao' ? `Liberação da caução · contrato nº ${String(a.contrato).padStart(4, '0')}` : `Medição ${a.sequencia} · contrato nº ${String(a.contrato).padStart(4, '0')} · líquido ${(Number(a.liquido_centavos) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`,
-          valor: reais(a.bruto_centavos)!, enviadoEm: a.enviado_aprovacao_em, criadoPor: a.criado_por, link: `/sup/autorizacoes/${a.id}`, podeAprovar: podeAprovar(u, Number(a.bruto_centavos), regras),
+          valor: reais(a.bruto_centavos)!, enviadoEm: a.enviado_aprovacao_em, criadoPor: a.criado_por, link: `/sup/autorizacoes/${a.id}`, podeAprovar: podeAprovarDocumento(u, Number(a.bruto_centavos), regras, a),
         });
       const cts = await banco.query(
-        `SELECT k.id, k.numero, k.objeto, k.tipo, k.valor_global_centavos, k.enviado_aprovacao_em, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor, uc.nome AS criado_por,
+        `SELECT k.id, k.numero, k.objeto, k.tipo, k.valor_global_centavos, k.enviado_aprovacao_em, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor, uc.nome AS criado_por, k.criado_por_id, k.enviado_aprovacao_por_id,
                 coalesce((SELECT sum(round(ci.quantidade * ci.preco_unitario_centavos)) FROM contratos_itens ci WHERE ci.contrato_id = k.id), 0) AS valor_itens
            FROM contratos k JOIN fornecedores f ON f.id = k.fornecedor_id LEFT JOIN usuarios uc ON uc.id = k.criado_por_id
           WHERE k.empresa_id = $1 AND k.status = 'aguardando_aprovacao' ORDER BY k.enviado_aprovacao_em`,
@@ -2780,7 +2789,7 @@ export function rotasAprovacoes(banco: Banco) {
         const valor = k.tipo === 'global' ? Number(k.valor_global_centavos) : Number(k.valor_itens);
         itens.push({
           tipo: 'contrato', id: k.id, numero: k.numero, titulo: `Contrato nº ${String(k.numero).padStart(4, '0')}`, pessoa: k.fornecedor, resumo: k.objeto,
-          valor: reais(valor)!, enviadoEm: k.enviado_aprovacao_em, criadoPor: k.criado_por, link: `/sup/contratos/${k.id}`, podeAprovar: podeAprovar(u, valor, regras),
+          valor: reais(valor)!, enviadoEm: k.enviado_aprovacao_em, criadoPor: k.criado_por, link: `/sup/contratos/${k.id}`, podeAprovar: podeAprovarDocumento(u, valor, regras, k),
         });
       }
       // Vendas do Comercial: só o dono ou o gestor aprova.
@@ -2822,8 +2831,10 @@ export function rotasAprovacoes(banco: Banco) {
       const aprovados = (
         await banco.query(
           `SELECT p.id, p.numero, p.total_centavos, p.aprovado_em, u.nome AS comprador, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor
-             FROM pedidos_compra p JOIN usuarios u ON u.id = p.limite_comprador_id JOIN fornecedores f ON f.id = p.fornecedor_id
+             FROM pedidos_compra p JOIN fornecedores f ON f.id = p.fornecedor_id
+             JOIN usuarios u ON u.id = coalesce(p.limite_comprador_id, CASE WHEN NOT p.aprovacao_automatica THEN p.aprovado_por_id END)
             WHERE p.empresa_id = $1 AND p.status IN ('aprovado', 'enviado', 'parcial', 'recebido', 'encerrado')
+              AND (p.limite_comprador_id IS NOT NULL OR u.perfil = 'comprador' OR u.perfil_secundario = 'comprador')
               AND date_trunc('month', p.aprovado_em AT TIME ZONE 'America/Sao_Paulo') = date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo')
             ORDER BY p.aprovado_em DESC LIMIT 200`,
           [empresaId],

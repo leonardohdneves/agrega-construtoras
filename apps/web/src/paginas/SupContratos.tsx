@@ -211,11 +211,16 @@ function FormContrato({ inicial, aoSalvar, aoCancelar }: { inicial?: Contrato; a
   return (
     <form className="card form" onSubmit={salvar}>
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
-      {inicial?.status === 'vigente' && <div className="alerta alerta-info">Contrato vigente: as mudanças ficam registradas como aditivo. Itens já medidos não podem sair nem ficar abaixo do medido.</div>}
+      {inicial?.status === 'vigente' && (
+        <div className="alerta alerta-info">
+          Contrato vigente: as mudanças ficam registradas como aditivo. Itens já medidos não podem sair nem ficar abaixo do medido. O prestador não muda. Se o valor
+          aumentar, o contrato volta para aprovação (com a alçada do novo valor) e só recebe medição depois de aprovado de novo.
+        </div>
+      )}
       <div className="campos">
         <div className="campo">
           <label htmlFor="ct-forn">Prestador</label>
-          <select id="ct-forn" value={f.fornecedorId} disabled={temMedicao} onChange={(e) => setF({ ...f, fornecedorId: e.target.value })} required>
+          <select id="ct-forn" value={f.fornecedorId} disabled={temMedicao || inicial?.status === 'vigente'} onChange={(e) => setF({ ...f, fornecedorId: e.target.value })} required>
             <option value="">Escolha o prestador</option>
             {fornecedores.map((x) => <option key={x.id} value={x.id}>{nomeFornecedor(x)}</option>)}
           </select>
@@ -487,7 +492,16 @@ export function ContratoDetalhe() {
       {k.vencido && <div className="alerta alerta-erro nao-imprimir">A vigência terminou em {formatarData(k.fim)}. Faça um aditivo de prazo ou encerre o contrato.</div>}
 
       {editar ? (
-        <FormContrato inicial={k} aoSalvar={(n) => { setK(n); setEditar(false); setAviso('Contrato alterado.'); }} aoCancelar={() => setEditar(false)} />
+        <FormContrato
+          inicial={k}
+          aoSalvar={(n) => {
+            const voltou = k.status === 'vigente' && n.status === 'aguardando_aprovacao';
+            setK(n);
+            setEditar(false);
+            setAviso(voltou ? 'Aditivo salvo. O valor aumentou e o contrato voltou para aprovação: ele aparece em Gerencial › Aprovações e só recebe medição depois de aprovado.' : 'Contrato alterado.');
+          }}
+          aoCancelar={() => setEditar(false)}
+        />
       ) : (
         <>
           <div className="grade">
@@ -725,6 +739,7 @@ export function ContratoDetalhe() {
                 Enviar para aprovação
               </button>
             )}
+            {k.status === 'aguardando_aprovacao' && k.autorNaoAprova && <span className="small muted">Você lançou ou enviou este contrato: outro aprovador decide (o dono pode aprovar o que lançou).</span>}
             {k.status === 'aguardando_aprovacao' && k.podeAprovar && reprovar === null && (
               <>
                 <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => acao('aprovar', 'Contrato aprovado e vigente. Já pode lançar medições.')}>Aprovar contrato</button>

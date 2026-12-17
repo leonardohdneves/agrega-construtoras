@@ -269,7 +269,9 @@ async function carregarLancamento(c: Cliente, empresaId: string, id: string) {
   const l = (
     await c.query(
       `SELECT l.*, coalesce(cl.nome_fantasia, cl.razao_social) AS cliente_nome, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor_nome,
-              (SELECT count(*)::int FROM lancamentos x WHERE x.recorrencia_pai_id = coalesce(l.recorrencia_pai_id, l.id) AND x.excluido_em IS NULL) AS recorrencia_total
+              (SELECT count(*)::int FROM lancamentos x WHERE x.recorrencia_pai_id = coalesce(l.recorrencia_pai_id, l.id) AND x.excluido_em IS NULL) AS recorrencia_total,
+              (SELECT a.numero FROM autorizacoes_pagamento a WHERE l.id IN (a.lancamento_id, a.lancamento_impostos_id) AND a.status IN ('aguardando_aprovacao', 'aprovada') LIMIT 1) AS autorizacao_numero,
+              (SELECT p.numero FROM pedidos_compra p WHERE p.id = l.pedido_id) AS pedido_numero
          FROM lancamentos l LEFT JOIN clientes cl ON cl.id = l.cliente_id LEFT JOIN fornecedores f ON f.id = l.fornecedor_id
         WHERE l.id = $1 AND l.empresa_id = $2 AND l.excluido_em IS NULL`,
       [id, empresaId],
@@ -330,6 +332,9 @@ function lancamentoPublico({ l, ap, pa, es }: Awaited<ReturnType<typeof carregar
     fornecedorNome: l.fornecedor_nome,
     origem: l.origem,
     notaId: l.nota_id,
+    // Documento aprovado de onde o lançamento veio: valor e fornecedor seguem a aprovação e não mudam na edição.
+    valorTravadoPor:
+      l.autorizacao_numero != null ? `da autorização de pagamento nº ${String(l.autorizacao_numero).padStart(4, '0')}` : l.pedido_numero != null ? `do pedido de compra nº ${l.pedido_numero}` : null,
     status: l.status,
     recorrencia: l.recorrencia,
     recorrenciaOrdem: l.recorrencia_ordem,
@@ -979,6 +984,32 @@ export function rotasFinanceiro(banco: Banco) {
       return { lancamento: lancamentoPublico(await carregarLancamento(banco, empresaId, primeiroId), hojeBrasil()), criados };
     });
 
+    /**
+     * Lançamento nascido de um documento aprovado (pedido de compra, ou autorização de pagamento de medição ou caução do contrato):
+     * o valor e o fornecedor seguem a aprovação e não mudam aqui. Vencimento, categoria, centro de custo, descrição e
+     * observações continuam livres. Para mudar valor ou fornecedor, o documento de origem passa de novo pela aprovação.
+     */
+    const conferirValorAprovado = async (c: Cliente, antes: Record<string, any>, d: { valorTotal: number; fornecedorId?: string | null; clienteId?: string | null }) => {
+      const ap = (
+        await c.query(
+          `SELECT numero FROM autorizacoes_pagamento WHERE $1 IN (lancamento_id, lancamento_impostos_id) AND status IN ('aguardando_aprovacao', 'aprovada') LIMIT 1`,
+          [antes.id],
+        )
+      ).rows[0];
+      const pedido = antes.pedido_id ? (await c.query('SELECT numero FROM pedidos_compra WHERE id = $1', [antes.pedido_id])).rows[0] : null;
+      if (!ap && !pedido) return;
+      const origem = ap
+        ? `da autorização de pagamento nº ${String(ap.numero).padStart(4, '0')}, já aprovada`
+        : `do pedido de compra nº ${pedido.numero}, já aprovado`;
+      const comoMudar = ap
+        ? 'Para corrigir, cancele a autorização em Suprimentos e gere outra, que passa pela aprovação.'
+        : 'Para corrigir, cancele este lançamento e ajuste o pedido, que passa pela aprovação de novo.';
+      if (d.valorTotal !== Number(antes.valor_total_centavos))
+        throw new ErroHttp(409, `Este lançamento veio ${origem}: o valor não muda aqui. ${comoMudar} Vencimento, categoria e observações podem ser alterados.`, { codigo: 'valor_aprovado' });
+      if ((d.fornecedorId ?? null) !== (antes.fornecedor_id ?? null) || (d.clienteId ?? null) !== (antes.cliente_id ?? null))
+        throw new ErroHttp(409, `Este lançamento veio ${origem}: o fornecedor não muda aqui. ${comoMudar}`, { codigo: 'valor_aprovado' });
+    };
+
     // Edição: as parcelas pagas ficam como estão; "parcelas" traz só as parcelas em aberto (substituídas).
     app.put<{ Params: { id: string } }>('/lancamentos/:id', { schema: { body: esquemaEditarLancamento } }, async (req) => {
       const d = esquemaEditarLancamento.parse(req.body);
@@ -989,6 +1020,7 @@ export function rotasFinanceiro(banco: Banco) {
         if (antes.status === 'cancelado') throw new ErroHttp(409, 'Lançamento cancelado não pode ser alterado.');
         if (antes.nota_id) throw new ErroHttp(409, 'Este lançamento veio de uma nota fiscal. Para mudar, reabra a nota em Notas fiscais.');
         if (antes.tipo !== d.tipo) throw new ErroHttp(400, 'Não dá para trocar entre receita e despesa. Cancele e lance de novo.');
+        await conferirValorAprovado(c, antes, d);
         if (d.apropriacoes.some((a) => (a.valor ?? 0) < 0) && !(await c.query('SELECT 1 FROM apropriacoes WHERE lancamento_id = $1 AND valor_centavos < 0', [antes.id])).rowCount)
           throw new ErroHttp(400, 'Valor negativo só vale para o abatimento de desconto de medição.');
         await validarReferencias(c, empresaId, d);

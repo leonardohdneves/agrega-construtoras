@@ -540,6 +540,8 @@ export type Lancamento = {
   fornecedorNome: string | null;
   origem: string;
   notaId: string | null;
+  /** Documento aprovado de onde veio ("do pedido de compra nº 5", "da autorização de pagamento nº 0003"): valor e fornecedor não mudam. */
+  valorTravadoPor?: string | null;
   status: 'rascunho' | 'aguardando_conferencia' | 'confirmado' | 'cancelado';
   recorrencia: 'nenhuma' | 'semanal' | 'mensal' | 'anual';
   recorrenciaOrdem: number | null;
