@@ -6,7 +6,6 @@ export type CampoCondicao =
   | 'precoObra'
   | 'precoObraGestao'
   | 'precoCompleto'
-  | 'precoIncorporacao'
   | 'implantacaoMin'
   | 'implantacaoMax'
   | 'usuarioAdicional'
@@ -25,7 +24,6 @@ const GRUPOS: Grupo[] = [
       ['precoObra', 'Pacote Obra'],
       ['precoObraGestao', 'Pacote Obra + Gestão'],
       ['precoCompleto', 'Pacote Completo'],
-      ['precoIncorporacao', 'Módulo Incorporação (adicional)'],
       ['usuarioAdicional', 'Usuário adicional (R$/mês)'],
     ],
   },

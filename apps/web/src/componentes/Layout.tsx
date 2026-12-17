@@ -8,7 +8,7 @@ import { lerEscolha } from './EscolhaTipo';
 import { modoAtual, PERFIS_CAMPO, salvarModo } from '../modo';
 import { abrirNovidades, iniciarAjuda, iniciarNovidades } from '../novidades';
 
-const ORDEM_CONSTRUTORA = ['engenharia', 'suprimentos', 'financeiro', 'comercial', 'incorporacao', 'laudos', 'gerencial', 'administrativo', 'configuracoes'];
+const ORDEM_CONSTRUTORA = ['engenharia', 'suprimentos', 'financeiro', 'comercial', 'laudos', 'gerencial', 'administrativo', 'configuracoes'];
 import {
   IconeCapacete,
   IconeCarrinho,
@@ -21,7 +21,6 @@ import {
   IconeMenu,
   IconePasta,
   IconeEmpresa,
-  IconeEdificio,
   IconeVenda,
 } from './Icones';
 
@@ -66,13 +65,6 @@ export const MODULOS: Modulo[] = [
       { rotulo: 'Contratos', para: '/com/contratos' },
       { rotulo: 'Relatórios', para: '/com/relatorios' },
     ],
-  },
-  {
-    id: 'incorporacao',
-    titulo: 'Incorporação',
-    icone: <IconeEdificio />,
-    perfis: ['dono', 'gestor'],
-    itens: [{ rotulo: 'Empreendimentos', para: '/incorporacao' }],
   },
   {
     id: 'laudos',

@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 520 rotas, 20 públicas, 4 do legado da concreteira.
+Total: 516 rotas, 20 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -231,17 +231,6 @@ Total: 520 rotas, 20 públicas, 4 do legado da concreteira.
 | `POST /api/com/obra-propostas/{id}/recusar` |  | Dono, Gestor |  |  |
 | `POST /api/com/obra-propostas/{id}/cancelar` |  | Dono, Gestor, Orçamentista, Comercial |  |  |
 | `POST /api/com/obra-propostas/{id}/aceitar` |  | Dono, Gestor |  |  |
-
-## Incorporação
-
-4 rotas.
-
-| Rota | O que faz | Acesso | Consulta | Corpo |
-|---|---|---|---|---|
-| `POST /api/com/incorporacao/estudos-disponiveis` | Lista os estudos aprovados que o usuário do Viabiliza pode importar. | Dono, Gestor |  | `email`*, `senha`* |
-| `POST /api/com/incorporacao/importar` | Importa um estudo aprovado: cria ou atualiza o empreendimento e as unidades, e registra a importação. | Dono, Gestor |  | `email`*, `senha`*, `estudoId`* |
-| `GET /api/com/incorporacao/empreendimentos` |  | Dono, Gestor |  |  |
-| `GET /api/com/incorporacao/empreendimentos/{id}` |  | Dono, Gestor |  |  |
 
 ## Laudos
 

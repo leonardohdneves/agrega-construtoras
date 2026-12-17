@@ -19,7 +19,6 @@ const ROTA: Record<string, string> = {
   // O panorama, e não a lista de obras: a lista é consulta liberada a quem apropria (almoxarife, Financeiro).
   engenharia: '/api/eng/panorama',
   comercial: '/api/com/propostas',
-  incorporacao: '/api/com/incorporacao/empreendimentos',
   laudos: '/api/laudos',
   suprimentos: '/api/sup/solicitacoes',
   financeiro: '/api/fin/lancamentos',
@@ -30,8 +29,8 @@ const ROTA: Record<string, string> = {
 
 /** Onde cada perfil entra com os módulos padrão (MODULOS_PADRAO e as regras de acessoPermitido). */
 const ESPERADO: Record<PerfilEmpresa, string[]> = {
-  dono: ['engenharia', 'comercial', 'incorporacao', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo', 'configuracoes'],
-  gestor: ['engenharia', 'comercial', 'incorporacao', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo', 'configuracoes'],
+  dono: ['engenharia', 'comercial', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo', 'configuracoes'],
+  gestor: ['engenharia', 'comercial', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo', 'configuracoes'],
   orcamentista: ['engenharia', 'comercial'],
   engenheiro_obra: ['engenharia', 'suprimentos'],
   mestre_obra: ['engenharia'],

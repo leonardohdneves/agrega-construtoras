@@ -92,7 +92,7 @@ test('P35: empresa criada pelo administrador já lança despesa, sem passar pela
 });
 
 test('P15: usuário com os 9 módulos marcados é aceito; permuta com preço vazio explica em português', { skip: semBanco }, async () => {
-  const todos = ['engenharia', 'comercial', 'incorporacao', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo', 'configuracoes'];
+  const todos = ['engenharia', 'comercial', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo', 'configuracoes'];
   const r = await ctx.pedir('dono', 'PATCH', `/api/usuarios/${ctx.usuarios.a.financeiro.id}`, { corpo: { modulos: todos } });
   assert.equal(r.status, 200, JSON.stringify(r.corpo));
   const obra = (await ctx.pedir('dono', 'POST', '/api/eng/obras', { corpo: { codigo: 'P15', nome: 'Obra P15' } })).corpo.obra.id;
