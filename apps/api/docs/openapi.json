@@ -2065,7 +2065,6 @@
                       "enum": [
                         "engenharia",
                         "comercial",
-                        "incorporacao",
                         "laudos",
                         "suprimentos",
                         "financeiro",
@@ -2074,7 +2073,7 @@
                         "configuracoes"
                       ]
                     },
-                    "maxItems": 9,
+                    "maxItems": 8,
                     "nullable": true
                   }
                 },
@@ -2332,7 +2331,6 @@
                       "enum": [
                         "engenharia",
                         "comercial",
-                        "incorporacao",
                         "laudos",
                         "suprimentos",
                         "financeiro",
@@ -2341,7 +2339,7 @@
                         "configuracoes"
                       ]
                     },
-                    "maxItems": 9,
+                    "maxItems": 8,
                     "nullable": true
                   }
                 },
@@ -3069,7 +3067,6 @@
                       "enum": [
                         "engenharia",
                         "comercial",
-                        "incorporacao",
                         "laudos",
                         "suprimentos",
                         "financeiro",
@@ -23796,226 +23793,6 @@
         "x-fonte": "src/rotas/contratos-servico.ts:200"
       }
     },
-    "/api/com/incorporacao/estudos-disponiveis": {
-      "post": {
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "email": {
-                    "type": "string",
-                    "format": "email",
-                    "maxLength": 200
-                  },
-                  "senha": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  }
-                },
-                "required": [
-                  "email",
-                  "senha"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Sucesso. Formato ainda não descrito."
-          },
-          "default": {
-            "description": "Erro.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Incorporação"
-        ],
-        "operationId": "post_com_incorporacao_estudos_disponiveis",
-        "summary": "Lista os estudos aprovados que o usuário do Viabiliza pode importar.",
-        "security": [
-          {
-            "sessao": []
-          }
-        ],
-        "x-acesso": {
-          "publica": false,
-          "modulo": "incorporacao",
-          "perfis": [
-            "dono",
-            "gestor"
-          ]
-        },
-        "x-fonte": "src/rotas/incorporacao.ts:39"
-      }
-    },
-    "/api/com/incorporacao/importar": {
-      "post": {
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "email": {
-                    "type": "string",
-                    "format": "email",
-                    "maxLength": 200
-                  },
-                  "senha": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 200
-                  },
-                  "estudoId": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 120
-                  }
-                },
-                "required": [
-                  "email",
-                  "senha",
-                  "estudoId"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Sucesso. Formato ainda não descrito."
-          },
-          "default": {
-            "description": "Erro.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Incorporação"
-        ],
-        "operationId": "post_com_incorporacao_importar",
-        "summary": "Importa um estudo aprovado: cria ou atualiza o empreendimento e as unidades, e registra a importação.",
-        "security": [
-          {
-            "sessao": []
-          }
-        ],
-        "x-acesso": {
-          "publica": false,
-          "modulo": "incorporacao",
-          "perfis": [
-            "dono",
-            "gestor"
-          ]
-        },
-        "x-fonte": "src/rotas/incorporacao.ts:47"
-      }
-    },
-    "/api/com/incorporacao/empreendimentos": {
-      "get": {
-        "responses": {
-          "200": {
-            "description": "Sucesso. Formato ainda não descrito."
-          },
-          "default": {
-            "description": "Erro.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Incorporação"
-        ],
-        "operationId": "get_com_incorporacao_empreendimentos",
-        "security": [
-          {
-            "sessao": []
-          }
-        ],
-        "x-acesso": {
-          "publica": false,
-          "modulo": "incorporacao",
-          "perfis": [
-            "dono",
-            "gestor"
-          ]
-        },
-        "x-fonte": "src/rotas/incorporacao.ts:116"
-      }
-    },
-    "/api/com/incorporacao/empreendimentos/{id}": {
-      "get": {
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Sucesso. Formato ainda não descrito."
-          },
-          "default": {
-            "description": "Erro.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Erro"
-                }
-              }
-            }
-          }
-        },
-        "tags": [
-          "Incorporação"
-        ],
-        "operationId": "get_com_incorporacao_empreendimentos_id",
-        "security": [
-          {
-            "sessao": []
-          }
-        ],
-        "x-acesso": {
-          "publica": false,
-          "modulo": "incorporacao",
-          "perfis": [
-            "dono",
-            "gestor"
-          ]
-        },
-        "x-fonte": "src/rotas/incorporacao.ts:143"
-      }
-    },
     "/api/eng/engenheiros": {
       "get": {
         "responses": {
@@ -37847,9 +37624,6 @@
     },
     {
       "name": "Comercial"
-    },
-    {
-      "name": "Incorporação"
     },
     {
       "name": "Laudos"

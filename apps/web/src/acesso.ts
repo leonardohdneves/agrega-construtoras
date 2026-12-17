@@ -6,11 +6,11 @@ import type { Modulo, Perfil, Usuario } from './api';
 export const MODULOS_PADRAO: Record<Perfil, Modulo[]> = {
   terceirizado: [],
   admin_sistema: [],
-  dono: ['engenharia', 'comercial', 'incorporacao', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo', 'configuracoes'],
+  dono: ['engenharia', 'comercial', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo', 'configuracoes'],
   // Almoxarife: só Suprimentos › Estoque (entradas, etiquetas, saídas e funcionários).
   almoxarife: ['suprimentos'],
   // O gestor tem o módulo Financeiro, com saldos e contas, como o dono e o perfil Financeiro.
-  gestor: ['engenharia', 'suprimentos', 'financeiro', 'gerencial', 'comercial', 'incorporacao', 'laudos', 'administrativo'],
+  gestor: ['engenharia', 'suprimentos', 'financeiro', 'gerencial', 'comercial', 'laudos', 'administrativo'],
   orcamentista: ['engenharia', 'comercial'],
   // Só as obras atribuídas a ele; administra também os contratos e as medições dessas obras. Em Suprimentos: solicitações,
   // pedidos e estoque dessas obras.

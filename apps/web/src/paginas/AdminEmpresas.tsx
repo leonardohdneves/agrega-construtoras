@@ -35,7 +35,6 @@ const MODULOS_CONTRATO: [string, string][] = [
   ['financeiro', 'Financeiro'],
   ['gerencial', 'Gerencial'],
   ['administrativo', 'Administrativo'],
-  ['incorporacao', 'Incorporação (contratada à parte)'],
   ['laudos', 'Laudos (contratado à parte)'],
 ];
 

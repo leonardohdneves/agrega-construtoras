@@ -2,7 +2,7 @@
 import type { Perfil } from './token.ts';
 import { acessaFinanceiro } from './perfis.ts';
 
-export const MODULOS = ['engenharia', 'comercial', 'incorporacao', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo', 'configuracoes'] as const;
+export const MODULOS = ['engenharia', 'comercial', 'laudos', 'suprimentos', 'financeiro', 'gerencial', 'administrativo', 'configuracoes'] as const;
 export type Modulo = (typeof MODULOS)[number];
 
 /**
@@ -15,7 +15,6 @@ type ModuloRota = Modulo | (typeof MODULOS_RETIRADOS)[number];
 export const NOMES_MODULO: Record<Modulo, string> = {
   engenharia: 'Engenharia',
   comercial: 'Comercial',
-  incorporacao: 'Incorporação',
   laudos: 'Laudos',
   suprimentos: 'Suprimentos',
   financeiro: 'Financeiro',
@@ -31,7 +30,7 @@ export const MODULOS_PADRAO: Record<Perfil, Modulo[]> = {
   // Almoxarife: só o estoque da construtora (Suprimentos › Estoque).
   almoxarife: ['suprimentos'],
   // O gestor tem o módulo Financeiro, com saldos e contas, como o dono e o perfil Financeiro.
-  gestor: ['engenharia', 'suprimentos', 'financeiro', 'gerencial', 'comercial', 'incorporacao', 'laudos', 'administrativo'],
+  gestor: ['engenharia', 'suprimentos', 'financeiro', 'gerencial', 'comercial', 'laudos', 'administrativo'],
   orcamentista: ['engenharia', 'comercial'],
   // Só as obras atribuídas a ele; administra também os contratos e as medições dessas obras. Em Suprimentos: solicitações,
   // pedidos e estoque dessas obras.
@@ -68,7 +67,6 @@ export function modulosEfetivos(perfil: Perfil, modulos: string[] | null | undef
 export function moduloDaRota(url: string): ModuloRota | null {
   const p = url.split('?')[0];
   if (p.startsWith('/api/eng')) return 'engenharia';
-  if (p.startsWith('/api/com/incorporacao')) return 'incorporacao';
   if (p.startsWith('/api/laudos')) return 'laudos';
   if (p.startsWith('/api/com')) return 'comercial';
   if (p.startsWith('/api/frota')) return 'frota';

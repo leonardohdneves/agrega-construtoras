@@ -83,7 +83,7 @@ test('sem condições informadas, o modelo sai com os valores que estavam fixos'
   assert.ok(html.includes('R$ 379<small>'));
   assert.ok(html.includes('R$ 578<small>'));
   assert.ok(html.includes('R$ 649<small>'));
-  assert.ok(html.includes('R$ 450<small>'));
+  assert.ok(!html.includes('Incorporação'), 'o módulo Incorporação saiu do ERP');
   assert.ok(html.includes('2.500 a 6.000'));
   assert.ok(html.includes('Validade desta proposta: 30 dias'));
   assert.ok(html.includes('No anual, a mensalidade tem 15% de desconto, com fidelidade de 12 meses.'));

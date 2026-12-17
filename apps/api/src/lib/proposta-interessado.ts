@@ -22,7 +22,6 @@ export type Condicoes = {
   precoObra: number;
   precoObraGestao: number;
   precoCompleto: number;
-  precoIncorporacao: number;
   implantacaoMin: number;
   implantacaoMax: number;
   usuarioAdicional: number;
@@ -39,7 +38,6 @@ export const CONDICOES_PADRAO: Condicoes = {
   precoObra: 379,
   precoObraGestao: 578,
   precoCompleto: 649,
-  precoIncorporacao: 450,
   implantacaoMin: 2500,
   implantacaoMax: 6000,
   usuarioAdicional: 30,
@@ -56,7 +54,6 @@ const LIMITES: Array<[keyof Condicoes, number, number]> = [
   ['precoObra', 0, 99999],
   ['precoObraGestao', 0, 99999],
   ['precoCompleto', 0, 99999],
-  ['precoIncorporacao', 0, 99999],
   ['implantacaoMin', 0, 999999],
   ['implantacaoMax', 0, 999999],
   ['usuarioAdicional', 0, 99999],
@@ -93,7 +90,6 @@ export function aplicarCondicoes(html: string, c: Condicoes = CONDICOES_PADRAO):
     ['preco_obra', moeda(c.precoObra)],
     ['preco_obra_gestao', moeda(c.precoObraGestao)],
     ['preco_completo', moeda(c.precoCompleto)],
-    ['preco_incorporacao', moeda(c.precoIncorporacao)],
     ['implantacao', `${moeda(c.implantacaoMin)} a ${moeda(c.implantacaoMax)}`],
     ['usuario_adicional', moeda(c.usuarioAdicional)],
     ['aviso_previo', String(c.avisoPrevio)],
