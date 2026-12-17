@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, type Empresa, type Usuario } from './api';
 import { entrarComChaveDeAcesso } from './componentes/chaveAcesso';
+import { esquecerNovidadesVistas } from './novidades';
 
 export type Cobranca = {
   situacao: string;
@@ -40,6 +41,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       setCobranca(r.cobranca ?? null);
       setTermosPendente(!!r.termosPendente);
     } catch {
+      // Sem sessão (saiu ou expirou): o próximo acesso volta a mostrar as novidades.
+      esquecerNovidadesVistas();
       setUsuario(null);
       setEmpresa(null);
       setCobranca(null);
@@ -56,6 +59,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const entrar = useCallback(
     async (email: string, senha: string) => {
       await api('/auth/entrar', { corpo: { email, senha } });
+      esquecerNovidadesVistas();
       await recarregar();
     },
     [recarregar],
@@ -63,11 +67,13 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
 
   const entrarComChave = useCallback(async () => {
     await entrarComChaveDeAcesso();
+    esquecerNovidadesVistas();
     await recarregar();
   }, [recarregar]);
 
   const sair = useCallback(async () => {
     await api('/auth/sair', { metodo: 'POST' }).catch(() => {});
+    esquecerNovidadesVistas();
     setUsuario(null);
     setEmpresa(null);
   }, []);
