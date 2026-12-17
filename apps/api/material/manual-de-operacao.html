@@ -6,7 +6,7 @@
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"></noscript>
 <style>
-@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.16"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
+@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.17"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
 :root { --ink:#1f2328; --muted:#4a4f57; --cinza:#6b7078; --line:#dedbd5; --accent:#1f5fad; --accent-escuro:#174a8a; --soft:#e7eff9; --warn:#78350f; --warnbg:#fdf0d5; --capa:#1f2328; }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; }
@@ -64,7 +64,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <p class="sub">Engenharia, suprimentos, estoque e patrimônio, medições, financeiro e gerencial para construtoras e incorporadoras.</p>
   </div>
   <div class="rod">
-    <p>Versão 1.16 · dezembro de 2026</p>
+    <p>Versão 1.17 · dezembro de 2026</p>
     <p>Para dono, gestor, engenharia, orçamento, compras, almoxarife, financeiro, administrativo e vendas.</p>
   </div>
 </section>
@@ -91,10 +91,15 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <h2>Acesso</h2>
   <ol class="passos">
     <li><span>Abra o endereço do Agrega informado pela sua empresa.</span></li>
-    <li><span>Entre com o e-mail e a senha cadastrados pelo dono ou por um administrador.</span></li>
-    <li><span>Troque a senha provisória. No primeiro acesso, o sistema abre a tela <b>Minha conta</b> e só libera as demais telas depois da troca.</span></li>
+    <li><span>No primeiro acesso, abra o <b>convite</b> que chegou por e-mail e crie a sua senha (mínimo de 8 caracteres). O link do convite vale 14 dias.</span></li>
+    <li><span>Nas próximas vezes, entre com o e-mail e a senha.</span></li>
+    <li><span>Na primeira entrada, leia os <b>Termos de Uso e Privacidade</b>, marque Li e aceito e clique em Continuar. A tela volta a aparecer quando a Agrega publica uma versão nova dos termos.</span></li>
   </ol>
-  <div class="nota"><b>Primeiro acesso</b>Enquanto a senha inicial não for trocada, nenhuma outra tela fica disponível. Informe a senha atual, a nova senha (mínimo de 8 caracteres) e confirme.</div>
+  <div class="nota"><b>Senha definida pelo administrador</b>Se o dono ou um administrador definiu uma senha para você em vez de mandar o convite, o sistema abre a tela <b>Minha conta</b> no primeiro acesso e só libera as demais telas depois que você troca essa senha.</div>
+  <h3>Esqueci minha senha <span class="novo">novo</span></h3>
+  <p>Na tela de entrada, clique em <b>Esqueci minha senha</b> e informe o e-mail. O sistema manda um código de 6 números, que vale por 15 minutos e só pode ser usado uma vez. Digite o código e a nova senha. Se o código não chegar, use Reenviar código e confira a caixa de spam.</p>
+  <h3>Entrar com biometria <span class="novo">novo</span></h3>
+  <p>No celular, dá para entrar com a digital ou o rosto, sem digitar e-mail e senha. Entre uma vez com a senha, abra <b>Minha conta</b> e clique em <b>Cadastrar este aparelho</b>. Nas próximas vezes, use <b>Entrar com biometria</b> na tela de entrada. A senha continua valendo, e o aparelho pode ser removido em Minha conta a qualquer momento. A biometria funciona no Chrome e no Safari do celular.</p>
   <h3>Limites de obras e de usuários <span class="novo">novo</span></h3>
   <p>O contrato da construtora define quantas obras ativas e quantos usuários ativos ela pode ter. Obra concluída e usuário desativado não contam. Ao passar do limite, o sistema recusa a criação ou a reativação e mostra o limite atual.</p>
   <p>Durante o <b>período de teste</b>, valem 1 obra ativa e 3 usuários ativos, e cada perfil tem um único usuário ativo (por exemplo, um gestor, um almoxarife e um engenheiro de obra, além do dono). Terminado o teste, voltam a valer os limites do contrato. As datas do teste são combinadas com o comercial da Agrega.</p>
@@ -114,6 +119,11 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <p>A janela não abre sozinha quando a empresa está com o aviso de plano na tela (teste encerrado ou somente leitura por atraso), para não empilhar as duas.</p>
   <h3>Aviso de implantação <span class="novo">novo</span></h3>
   <p>Enquanto a implantação não é concluída, o topo da tela mostra um aviso de que o ambiente está em implantação. Já dá para entrar e configurar com a equipe da Agrega. A assinatura começa quando a implantação for concluída.</p>
+  <h3>Avisos do plano e modo somente leitura <span class="novo">novo</span></h3>
+  <p>Uma faixa no topo da tela avisa sobre o plano da empresa: implantação em andamento, dias que faltam do período de teste ou fatura em atraso. A partir do 10º dia de atraso, uma janela também aparece a cada entrada no sistema.</p>
+  <p>Quando a fatura passa do prazo de tolerância, ou quando o período de teste termina sem um plano contratado, a empresa entra em <b>modo somente leitura</b>: todos continuam vendo e exportando os dados, mas ninguém consegue incluir ou alterar nada. Tudo volta ao normal quando o plano é regularizado no Agrega Conta.</p>
+  <h3>Versão nova e ajuda em vídeo <span class="novo">novo</span></h3>
+  <p>Quando a Agrega publica uma versão nova do sistema, aparece o aviso <b>Há uma versão nova do Agrega</b>. Clique em <b>Atualizar agora</b> para carregar as últimas mudanças. O botão <b>Ajuda em vídeo</b>, no menu lateral, abre os vídeos de ajuda do Agrega ERP.</p>
   <h2>Perfis</h2>
   <p>O perfil indica a função de cada pessoa. O dono ou um administrador pode ajustar os módulos liberados para cada uma (veja quem cuida de quem em Configurações › Usuários e acessos).</p>
   <div class="grade">
@@ -125,9 +135,14 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <div><b>Comprador</b>Solicitações, cotações, pedidos e contratos de suprimentos.</div>
     <div><b>Financeiro</b>Lançamentos, contas, bancos, conciliação e relatórios financeiros.</div>
     <div><b>Administrativo</b>Cadastros de clientes, fornecedores, credores e colaboradores.</div>
-    <div><b>Vendedor</b>Módulo comercial: vendas da empresa.</div>
+    <div><b>Comercial</b>Módulo comercial: propostas, contratos com o cliente e vendas da empresa. Em versões anteriores do manual, este perfil se chamava Vendedor.</div>
     <div><b>Almoxarife</b>Estoque da obra, saídas por etiqueta, pedidos de compra das obras atribuídas (somente leitura, com preços) e ferramentas e equipamentos.</div>
+    <div><b>Terceirizado</b>Pessoa de uma empresa contratada. Fica ligada a um ou mais contratos de serviço e vê só as ordens de serviço desses contratos, sem preços. Não vê mais nada do sistema.</div>
   </div>
+  <h3>Segundo perfil <span class="novo">novo</span></h3>
+  <p>Uma pessoa pode acumular dois perfis, e as permissões dos dois se somam. A combinação vale só entre perfis diferentes destes cinco: Comprador, Financeiro, Administrativo, Comercial e Orçamentista. Se o perfil principal mudar para um que não combina, o segundo perfil é retirado. No período de teste, o segundo perfil também ocupa a vaga única daquele perfil.</p>
+  <h3>Somente leitura por pessoa <span class="novo">novo</span></h3>
+  <p>Marque <b>Somente leitura</b> no cadastro da pessoa para que ela navegue pelas telas dos módulos liberados sem alterar nada. O dono não pode ficar somente leitura, e quem fica somente leitura perde a marca de administrador.</p>
   <div class="nota"><b>Módulos por pessoa</b>Em Configurações › Usuários e acessos é possível marcar os módulos que cada pessoa vê. O menu mostra só os módulos liberados.</div>
   <div class="nota"><b>Obras atribuídas</b>Engenheiros de obra e almoxarifes só veem as obras que o dono ou o gestor marcou como responsabilidade deles, no cadastro da obra (Engenharia › Obras).</div>
   <div class="nota"><b>Dados restritos</b>Saldos bancários e fluxo de caixa só aparecem para quem tem acesso a eles. Peça ao dono para ajustar, se precisar.</div>
@@ -272,6 +287,9 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <h2>Relatório da visita</h2>
   <p>O relatório traz o logo e as cores da empresa, os dados da obra, a visita, as fotos com legendas e as anotações. No fim, há duas linhas de assinatura. A do responsável pela visita é assinada na tela do celular, pelo botão <b>Registrar assinatura do responsável</b> na própria visita. Digite o nome do responsável no campo da visita e assine: ao assinar, o sistema salva o nome junto com a visita. A do dono da obra é assinada pelo link que a tela da visita gera em <b>Gerar link para o dono assinar</b>: o dono abre o link, informa o nome e assina na tela, sem precisar de login. O link vale 30 dias, e gerar outro substitui o anterior. O relatório traz também um código de verificação, que é um resumo do conteúdo da visita no momento das assinaturas. Se o texto da visita ou as fotos mudarem depois, as assinaturas que deixam de conferir são removidas e precisam ser feitas de novo. Salve a visita antes de abrir o relatório, porque ele sai com os dados salvos. Para imprimir ou salvar em PDF, clique em Imprimir. O relatório não leva o rodapé da Agrega, então pode seguir direto para o cliente.</p>
   <p>Para imprimir ou salvar o relatório em PDF, use o botão <b>Imprimir / salvar em PDF</b>. No celular instalado na tela inicial, o botão abre o relatório numa aba do Safari: toque em Compartilhar e escolha Imprimir ou Salvar em PDF.</p>
+  <h2>Enviar o relatório ao cliente <span class="novo">novo</span></h2>
+  <p>Na visita, clique em <b>Enviar ao cliente</b>. Marque os destinatários: o contato da obra, o cliente do contrato (com o e-mail do cadastro de clientes), e-mails usados em envios anteriores ou outros e-mails. Se quiser, marque o envio de uma cópia para você.</p>
+  <p>Escreva o assunto e a mensagem, ou use o botão da IA para sugerir o texto a partir das anotações da visita, no tom escolhido. A IA cumprimenta a empresa ou a pessoa conforme o cadastro do cliente. Revise o texto antes de enviar. O cliente recebe um e-mail com a marca Agrega e o link do relatório, com fotos e assinaturas, que ele pode salvar em PDF. A lista <b>Envios desta visita</b> mostra o que já foi enviado.</p>
   <div class="nota"><b>Quem vê cada obra</b>O dono e o gestor veem todas as obras de acompanhamento. O engenheiro de obra vê apenas as obras em que foi marcado como responsável.</div>
 </section>
 
@@ -497,6 +515,14 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <li><b>Proposta aceita.</b> A obra passa para Planejamento e o centro de custo fica ativo.</li>
     <li><b>Proposta recusada ou cancelada.</b> A obra é arquivada: sai das listas de obras, mas os dados ficam guardados e o centro de custo é inativado.</li>
   </ul>
+  <h2>Contrato com o cliente em todo serviço <span class="novo">novo</span></h2>
+  <p>Todo serviço precisa de um contrato vigente com o cliente, do tipo certo: obra de execução, obra de acompanhamento e laudo. Ao criar a obra ou o laudo, escolha o contrato. Obra criada por proposta, ainda Em orçamento, fica de fora dessa regra até a aceitação.</p>
+  <ul>
+    <li><b>Contrato sem proposta.</b> Em Comercial › Contratos › Novo contrato, cadastre o contrato direto: tipo de serviço, cliente, título, valor, vigência e o arquivo do contrato assinado (PDF ou foto, até 10 MB).</li>
+    <li><b>Serviços sem contrato.</b> A tela de contratos lista as obras e os laudos que ainda não têm contrato, com o atalho Cadastrar contrato em cada um.</li>
+    <li><b>Prazo para regularizar.</b> Obras antigas sem contrato tiveram um prazo para regularizar. Depois dele, obra de acompanhamento sem contrato não abre visita nova.</li>
+  </ul>
+  <p>Cada contrato vale para uma obra ou um laudo só. O arquivo do contrato assinado também pode ser anexado depois, na tela do contrato.</p>
   <h2>Aceitação: contrato e contas a receber</h2>
   <p>Ao registrar a aceitação, o sistema cria o contrato, o lançamento a receber com as parcelas do cronograma e a receita no centro de custo da obra. Se algo falhar, nada é gravado. Uma proposta aceita não volta a rascunho: confira valores, parcelas e o cliente antes.</p>
   <p>Ao aceitar a proposta de teste pelo link enviado pelo comercial, o período de teste começa no dia do aceite e dura os dias combinados na proposta.</p>
@@ -591,13 +617,18 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <p class="intro">Dados da empresa, pessoas e acessos, backup e exportação.</p>
   <h2>Manual de operação</h2>
   <p>Em Configurações › Manual de operação, baixe o PDF deste manual para consulta.</p>
-  <h2>Comercial do sistema (somente administrador)</h2>
   <h2>Empresa</h2>
   <p>Razão social, nome fantasia, CNPJ, endereço, logo e dados que saem nos documentos impressos.</p>
   <h2>Logo e cores dos relatórios</h2>
   <p>Na seção Relatórios: logo, cores e impressão, escolha a cor principal e a cor secundária da empresa e clique em Salvar cores. O administrador faz essa escolha. As cores valem para os relatórios de visita e para os documentos impressos.</p>
   <h2>Usuários e acessos</h2>
-  <p>Cadastre cada pessoa com um perfil, ajuste os módulos e defina quem é administrador. Para o almoxarife e o engenheiro de obra, as obras são definidas no cadastro da obra (capítulo 3).</p>
+  <p>Cadastre cada pessoa com um perfil (e, se precisar, um segundo perfil), ajuste os módulos, marque se ela é somente leitura e defina quem é administrador. Para o almoxarife e o engenheiro de obra, as obras são definidas no cadastro da obra (capítulo 3). Para o terceirizado, marque os contratos de serviço a que ele tem acesso.</p>
+  <ol class="passos">
+    <li><span>Em Configurações › Usuários e acessos, preencha nome, e-mail e perfil e salve.</span></li>
+    <li><span>A pessoa recebe um <b>convite por e-mail</b> e cria a própria senha pelo link, que vale 14 dias. Enquanto isso, a lista mostra <b>Convite pendente</b> com a data limite.</span></li>
+    <li><span>Se o convite venceu ou não chegou, use <b>Reenviar convite</b>. Para desistir, use <b>Cancelar convite</b>.</span></li>
+  </ol>
+  <p>O botão <b>Nova senha</b> define uma senha para a pessoa. Ela troca essa senha no primeiro acesso.</p>
   <table>
     <tr><th>Quem</th><th>O que pode fazer com os usuários <span class="novo">novo</span></th></tr>
     <tr><td>Dono</td><td>Tudo: cria e promove gestores, dá e tira a marca de administrador e define a alçada de administradores (Gerencial › Aprovações).</td></tr>
@@ -608,7 +639,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <h3>E-mails de boas-vindas <span class="novo">novo</span></h3>
   <p>Quando o cadastro da empresa é concluído pelo Agrega Conta, o dono recebe um e-mail de boas-vindas assinado pelo CEO da Agrega. As demais pessoas da equipe recebem o convite para criar a própria senha, assinado pela Equipe Agrega.</p>
   <h2>Minha conta e mural de avisos</h2>
-  <p>Em Minha conta, cada pessoa troca a própria senha. O Mural de avisos serve para recados à equipe.</p>
+  <p>Em Minha conta, cada pessoa troca a própria senha e cadastra os aparelhos para entrar com biometria. O Mural de avisos serve para recados à equipe.</p>
   <h2>Backup da empresa (dono)</h2>
   <p>Na seção Backup da empresa, em Configurações › Empresa, o dono guarda uma cópia de todos os dados da construtora, com a data do momento. Clique em Fazer backup agora. Os backups ficam listados e podem ser baixados por 30 dias. Para restaurar um backup, é preciso apoio técnico.</p>
   <h2>Exportação de dados</h2>
@@ -649,12 +680,16 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <tr><td>O bem não pode ser retirado.</td><td>Ele pode estar em uso numa obra ou em manutenção. Devolva antes ou peça ao dono para mudar a situação.</td></tr>
     <tr><td>A leitura por foto ou PDF não funciona.</td><td>Confira se o arquivo é PDF ou foto e tem até 10 MB. Se a mensagem disser que a leitura não está configurada, procure o suporte.</td></tr>
     <tr><td>Não consigo ver saldos ou o fluxo de caixa.</td><td>Esses dados têm acesso restrito. Peça ao dono para ajustar os módulos.</td></tr>
+    <tr><td>O convite para criar a senha não chegou ou venceu.</td><td>Peça ao dono ou a um administrador para usar Reenviar convite em Configurações › Usuários e acessos. Confira a caixa de spam. O link vale 14 dias.</td></tr>
+    <tr><td>Esqueci a senha.</td><td>Use Esqueci minha senha na tela de entrada. O código de 6 números vale 15 minutos.</td></tr>
+    <tr><td>Não consigo incluir nem alterar nada, em nenhuma tela.</td><td>A empresa pode estar em modo somente leitura (teste encerrado ou fatura em atraso), ou o seu usuário pode estar marcado como somente leitura. Veja a faixa no topo da tela ou fale com o dono.</td></tr>
+    <tr><td>Não consigo abrir uma visita nova numa obra de acompanhamento.</td><td>A obra não tem contrato com o cliente. Cadastre o contrato em Comercial › Contratos › Serviços sem contrato.</td></tr>
     <tr><td>Preciso restaurar o backup da empresa.</td><td>A restauração é feita com apoio técnico. Informe a data do backup que deseja restaurar.</td></tr>
   </table>
 </section>
 
 <section class="cap">
-  <h1>14 Glossário</h1>
+  <h1>14 Glossário (continuação)</h1>
   <p class="intro">Os termos usados no sistema.</p>
   <table>
     <tr><th>Termo</th><th>Significado</th></tr>
