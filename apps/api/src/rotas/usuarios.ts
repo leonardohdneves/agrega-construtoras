@@ -7,7 +7,7 @@ import { usuarioPublico } from '../formatos.ts';
 import { ErroHttp, naoEncontrado, semPermissao } from '../lib/erros.ts';
 import { MODULOS_PADRAO } from '../lib/modulos.ts';
 import { limitesVigentes, SQL_EM_TESTE } from '../lib/teste.ts';
-import { PERFIS_EMPRESA, podeGerenciarPerfil, podeAcumular } from '../lib/perfis.ts';
+import { MSG_OUTRO_ADMINISTRADOR, MSG_SO_DONO_ADMINISTRADOR, MSG_SO_DONO_GESTOR, PERFIS_EMPRESA, podeGerenciarPerfil, podeGerenciarUsuario, podeAcumular } from '../lib/perfis.ts';
 import { gerarHashSenha } from '../lib/senha.ts';
 import { SENHA_PENDENTE, VALIDADE_CONVITE_DIAS, cancelarConvites, criarConvite, emailConvite } from '../lib/convite-usuario.ts';
 import { NOMES_PERFIL } from '../lib/perfis.ts';
@@ -135,7 +135,9 @@ export function rotasUsuarios(banco: Banco) {
     app.post('/', { preHandler: exigir(banco, ...PERFIS_EMPRESA), schema: { body: esquemaNovoUsuario } }, async (req, reply) => {
       exigirAdministrador(req);
       const d = esquemaNovoUsuario.parse(req.body);
-      if (!podeGerenciarPerfil(req.usuario!.perfil, d.perfil)) throw semPermissao();
+      if (!podeGerenciarPerfil(req.usuario!.perfil, d.perfil)) throw d.perfil === 'gestor' ? new ErroHttp(403, MSG_SO_DONO_GESTOR) : semPermissao();
+      // Só o dono dá a marca de administrador (e, com ela, a alçada de administrador nas aprovações).
+      if (d.administrador && d.perfil !== 'dono' && req.usuario!.perfil !== 'dono') throw new ErroHttp(403, MSG_SO_DONO_ADMINISTRADOR);
       if (d.perfilSecundario && !podeAcumular(d.perfil, d.perfilSecundario)) throw new ErroHttp(400, MSG_ACUMULO);
       if (d.somenteLeitura && d.perfil === 'dono') throw new ErroHttp(400, MSG_DONO_LEITOR);
       const empresaId = empresaDo(req);
@@ -170,7 +172,7 @@ export function rotasUsuarios(banco: Banco) {
         const x = (await c.query('SELECT * FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL AND NOT suporte_agrega FOR UPDATE', [req.params.id, empresaId])).rows[0];
         if (!x) throw naoEncontrado('Usuário');
         if (x.senha_hash !== SENHA_PENDENTE) throw new ErroHttp(400, 'Esta pessoa já criou a senha. Se ela esqueceu, use "Esqueci a senha" na tela de entrada.');
-        if (!podeGerenciarPerfil(req.usuario!.perfil, x.perfil)) throw semPermissao();
+        if (!podeGerenciarUsuario(req.usuario!, x)) throw new ErroHttp(403, MSG_OUTRO_ADMINISTRADOR);
         token = (await criarConvite(c, x.id, req.usuario!.id)).token;
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'alterar', entidade: 'usuarios', entidadeId: x.id, depois: { convite: 'reenviado' } });
         return x;
@@ -186,7 +188,7 @@ export function rotasUsuarios(banco: Banco) {
         const x = (await c.query('SELECT * FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL AND NOT suporte_agrega FOR UPDATE', [req.params.id, empresaId])).rows[0];
         if (!x) throw naoEncontrado('Usuário');
         if (x.senha_hash !== SENHA_PENDENTE) throw new ErroHttp(400, 'Esta pessoa já criou a senha. Para tirar o acesso, desative o usuário.');
-        if (!podeGerenciarPerfil(req.usuario!.perfil, x.perfil)) throw semPermissao();
+        if (!podeGerenciarUsuario(req.usuario!, x)) throw new ErroHttp(403, MSG_OUTRO_ADMINISTRADOR);
         await cancelarConvites(c, x.id);
         await c.query('UPDATE usuarios SET ativo = false, excluido_em = now(), atualizado_em = now() WHERE id = $1', [x.id]);
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'excluir', entidade: 'usuarios', entidadeId: x.id, antes: { ...x, senha_hash: undefined } });
@@ -209,8 +211,10 @@ export function rotasUsuarios(banco: Banco) {
           await perfilLivreNoTeste(c, empresaId, d.perfil ?? antes.perfil, antes.id);
         }
         if (antes.ativo && d.perfil && d.perfil !== antes.perfil) await perfilLivreNoTeste(c, empresaId, d.perfil, antes.id);
-        if (!podeGerenciarPerfil(eu.perfil, antes.perfil)) throw semPermissao();
-        if (d.perfil && !podeGerenciarPerfil(eu.perfil, d.perfil)) throw semPermissao();
+        // Administrador que não é dono não mexe no dono, em gestor nem em outro administrador (nem na senha deles).
+        if (!podeGerenciarUsuario(eu, antes)) throw new ErroHttp(403, MSG_OUTRO_ADMINISTRADOR);
+        if (d.perfil && d.perfil !== antes.perfil && !podeGerenciarPerfil(eu.perfil, d.perfil)) throw d.perfil === 'gestor' ? new ErroHttp(403, MSG_SO_DONO_GESTOR) : semPermissao();
+        if (eu.perfil !== 'dono' && d.administrador !== undefined && d.administrador !== !!antes.administrador) throw new ErroHttp(403, MSG_SO_DONO_ADMINISTRADOR);
         if (antes.id === eu.id && ((d.perfil && d.perfil !== antes.perfil) || d.ativo === false || d.administrador === false || (d.somenteLeitura !== undefined && d.somenteLeitura !== !!antes.somente_leitura) || d.modulos !== undefined || (d.perfilSecundario !== undefined && d.perfilSecundario !== antes.perfil_secundario))) {
           throw new ErroHttp(400, 'Você não pode mudar o próprio perfil, acesso ou módulos.');
         }

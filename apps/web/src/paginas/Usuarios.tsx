@@ -11,10 +11,16 @@ type ContratoLigavel = { id: string; numero: number; objeto: string; fornecedor:
 type Novo = { nome: string; email: string; telefoneWhatsapp: string } & Acesso;
 const VAZIO: Novo = { nome: '', email: '', telefoneWhatsapp: '', perfil: 'engenheiro_obra', segundo: '', administrador: false, somenteLeitura: false, padrao: true, modulos: MODULOS_PADRAO.engenheiro_obra, contratoIds: [] };
 
-/** Quem não é dono cuida de todos, menos dos donos. */
+/** Quem não é dono cuida de todos, menos dos donos e dos gestores (só o dono cria ou promove um gestor). */
 function podeGerenciar(eu: Usuario, alvo: Perfil) {
   if (!eu.administrador || alvo === 'admin_sistema') return false;
-  return eu.perfil === 'dono' || alvo !== 'dono';
+  return eu.perfil === 'dono' || (alvo !== 'dono' && alvo !== 'gestor');
+}
+
+/** Além do perfil, quem não é dono não altera outro administrador (dados, acessos nem senha). */
+function podeGerenciarUsuario(eu: Usuario, alvo: Usuario) {
+  if (!podeGerenciar(eu, alvo.perfil)) return false;
+  return eu.perfil === 'dono' || !alvo.administrador;
 }
 
 const DESCRICAO_MODULO: Record<Modulo, string> = {
@@ -35,6 +41,8 @@ const DESCRICAO_MODULO: Record<Modulo, string> = {
 function EditorAcesso({ valor, aoMudar, eu, contratos }: { valor: Acesso; aoMudar: (a: Acesso) => void; eu: Usuario; contratos: ContratoLigavel[] }) {
   const perfis = PERFIS.filter((p) => podeGerenciar(eu, p));
   const dono = valor.perfil === 'dono';
+  // Só o dono dá ou tira a marca de administrador.
+  const marcaAdmin = eu.perfil === 'dono';
   const combina = PERFIS_COMBINAVEIS.includes(valor.perfil);
   const doSegundo = valor.segundo ? padraoDe(valor.segundo) : [];
   return (
@@ -86,8 +94,8 @@ function EditorAcesso({ valor, aoMudar, eu, contratos }: { valor: Acesso; aoMuda
       ) : (
         <>
       <label className="marcar">
-        <input type="checkbox" checked={dono || (valor.administrador && !valor.somenteLeitura)} disabled={dono || valor.somenteLeitura} onChange={(e) => aoMudar({ ...valor, administrador: e.target.checked })} />
-        Administrador: cadastra usuários e define os acessos{dono ? ' (o dono é sempre administrador)' : ''}
+        <input type="checkbox" checked={dono || (valor.administrador && !valor.somenteLeitura)} disabled={dono || valor.somenteLeitura || !marcaAdmin} onChange={(e) => aoMudar({ ...valor, administrador: e.target.checked })} />
+        Administrador: cadastra usuários e define os acessos{dono ? ' (o dono é sempre administrador)' : !marcaAdmin ? ' (só o dono marca ou desmarca)' : ''}
       </label>
       <label className="marcar">
         <input type="checkbox" checked={!dono && valor.somenteLeitura} disabled={dono} onChange={(e) => aoMudar({ ...valor, somenteLeitura: e.target.checked, administrador: e.target.checked ? false : valor.administrador })} />
@@ -316,7 +324,7 @@ export function Usuarios() {
             </thead>
             <tbody>
               {lista.map((u) => {
-                const gerencia = podeGerenciar(eu, u.perfil) && u.id !== eu.id;
+                const gerencia = podeGerenciarUsuario(eu, u) && u.id !== eu.id;
                 return (
                   <tr key={u.id}>
                     <td>

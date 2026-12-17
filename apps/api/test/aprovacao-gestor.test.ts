@@ -1,7 +1,7 @@
 // Alçada de aprovação: o gestor aprova qualquer valor, como o dono; os demais seguem o limite do administrador.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { podeAprovar, textoRegras } from '../src/lib/aprovacao.ts';
+import { ehAutorDoDocumento, podeAprovar, podeAprovarDocumento, textoRegras } from '../src/lib/aprovacao.ts';
 
 const semLimite = { adminAte: null, dispensaAte: null };
 const comLimite = { adminAte: 100_000, dispensaAte: null };
@@ -23,4 +23,15 @@ test('demais perfis seguem o limite do administrador', () => {
 test('texto das regras menciona o gestor', () => {
   assert.match(textoRegras(semLimite), /dono e o gestor/);
   assert.match(textoRegras(comLimite), /só o dono e o gestor/);
+});
+
+test('quem lançou ou enviou não aprova o próprio documento, exceto o dono', () => {
+  const doc = { criado_por_id: 'u1', enviado_aprovacao_por_id: 'u2' };
+  for (const id of ['u1', 'u2']) {
+    assert.equal(ehAutorDoDocumento({ id, perfil: 'gestor' }, doc), true, id);
+    assert.equal(podeAprovarDocumento({ id, perfil: 'gestor', administrador: true }, 1_000, semLimite, doc), false, id);
+    assert.equal(podeAprovarDocumento({ id, perfil: 'dono', administrador: true }, 1_000, semLimite, doc), true, id);
+  }
+  assert.equal(podeAprovarDocumento({ id: 'u3', perfil: 'gestor', administrador: true }, 1_000, semLimite, doc), true);
+  assert.equal(podeAprovarDocumento({ id: 'u3', perfil: 'comprador', administrador: true }, 200_000, comLimite, doc), false, 'fora da alçada');
 });

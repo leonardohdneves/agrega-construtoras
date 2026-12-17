@@ -457,6 +457,7 @@ export function PedidoDetalhe() {
                   <button className="btn btn-secundario" type="button" onClick={() => setModo('editar')}>Editar</button>
                 </>
               )}
+              {p.status === 'aguardando_aprovacao' && p.autorNaoAprova && <span className="small muted">Você lançou ou enviou este pedido: outro aprovador decide (o dono pode aprovar o que lançou).</span>}
               {p.status === 'aguardando_aprovacao' && p.podeAprovar && (
                 <>
                   <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar(`${base}/aprovar`, 'Pedido aprovado.')}>Aprovar</button>

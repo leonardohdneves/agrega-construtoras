@@ -177,7 +177,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const { usuario } = useSessao();
-  const liberaSemAfericao = usuario?.perfil === 'dono' || usuario?.perfil === 'gestor' || usuario?.perfilSecundario === 'gestor';
+  const liberaSemAfericao = usuario?.perfil === 'dono' || usuario?.perfil === 'gestor';
   // A obra só mede o aferido e a medição passou: o gestor pode seguir com justificativa.
   const [semAfericao, setSemAfericao] = useState<string | null>(null);
   // OS de campo concluídas e ainda não medidas: preenchem as quantidades sem redigitar.
@@ -586,7 +586,7 @@ function FormAutorizacao({ m, aoCriar, aoFechar }: { m: Medicao; aoCriar: (id: s
 // ---------- Detalhe: boletim de medição ----------
 export function MedicaoDetalhe() {
   const { usuario } = useSessao();
-  const liberaSemAfericao = usuario?.perfil === 'dono' || usuario?.perfil === 'gestor' || usuario?.perfilSecundario === 'gestor';
+  const liberaSemAfericao = usuario?.perfil === 'dono' || usuario?.perfil === 'gestor';
   const { id } = useParams();
   const navegar = useNavigate();
   const [m, setM] = useState<Medicao | null>(null);
@@ -770,6 +770,7 @@ export function MedicaoDetalhe() {
                 </button>
               )}
               {corrigivel && <button className="btn btn-secundario" type="button" onClick={() => setModo('editar')}>Editar</button>}
+              {m.status === 'aguardando_aprovacao' && m.autorNaoAprova && <span className="small muted">Você lançou ou enviou esta medição: outro aprovador decide (o dono pode aprovar o que lançou).</span>}
               {m.status === 'aguardando_aprovacao' && m.podeAprovar && (
                 <>
                   <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar('aprovar', 'Medição aprovada.')}>Aprovar</button>

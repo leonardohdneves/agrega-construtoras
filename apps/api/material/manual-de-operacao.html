@@ -111,10 +111,10 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <h3>Aviso de implantação <span class="novo">novo</span></h3>
   <p>Enquanto a implantação não é concluída, o topo da tela mostra um aviso de que o ambiente está em implantação. Já dá para entrar e configurar com a equipe da Agrega. A assinatura começa quando a implantação for concluída.</p>
   <h2>Perfis</h2>
-  <p>O perfil indica a função de cada pessoa. O dono ou um administrador pode ajustar os módulos liberados para cada uma.</p>
+  <p>O perfil indica a função de cada pessoa. O dono ou um administrador pode ajustar os módulos liberados para cada uma (veja quem cuida de quem em Configurações › Usuários e acessos).</p>
   <div class="grade">
-    <div><b>Dono</b>Acesso a tudo. Aprova todos os valores e define as regras de aprovação.</div>
-    <div><b>Gestor</b>Acompanha a gestão da empresa. Pode ser administrador e aprovar até o limite definido.</div>
+    <div><b>Dono</b>Acesso a tudo. Aprova todos os valores, define as regras de aprovação, cria e promove gestores e dá a marca de administrador.</div>
+    <div><b>Gestor</b>Acompanha a gestão da empresa e aprova todos os valores, menos o que ele mesmo lançou ou enviou. Só o dono cria ou altera um gestor.</div>
     <div><b>Engenheiro de obra</b>Trabalha nas obras atribuídas a ele: EAP, medições, RDO, contratos das obras, canteiro de obra (centrais e boletins) e retirada e devolução de ferramentas.</div>
 <div><b>Mestre de obra</b>Consulta, nas obras atribuídas a ele, a EAP, o planejamento e o canteiro de obra com os boletins. Não lança nada: os boletins são gerados pela engenharia.</div>
     <div><b>Orçamentista</b>Monta a EAP, o orçamento e o planejamento das obras.</div>
@@ -325,6 +325,8 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <p>O almoxarife vê, em modo somente leitura, os pedidos aprovados (ou já enviados, recebidos e encerrados) que tenham itens de obras atribuídas a ele, com preços e valores. Ele confere o material no recebimento contra a nota. Não altera o pedido.</p>
   <h2>Contratos</h2>
   <p>Pedidos e contratos de serviço passam pela alçada de aprovação e ficam vigentes depois de aprovados.</p>
+  <h3>Aditivo de contrato vigente <span class="novo">novo</span></h3>
+  <p>Em Aditivo / editar, o contrato aprovado <b>não troca de prestador</b>: para outro prestador, encerre ou cancele o contrato e faça um novo. Se o aditivo <b>aumentar o valor</b>, o contrato volta para <b>aguardando aprovação</b> e precisa ser aprovado de novo por quem tem alçada para o novo valor; até lá, não recebe medição. Reduzir o valor ou mudar o que não mexe no valor (objeto, prazos, retenções) segue valendo sem nova aprovação.</p>
   <table>
     <tr><th>Tipo de contrato</th><th>Como é medido</th></tr>
     <tr><td>Por itens</td><td>Quantidade e preço unitário, por quantitativos ou percentual.</td></tr>
@@ -441,7 +443,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   </ol>
   <div class="tela"><div class="rot">Suprimentos › Medições › Nova medição</div>Medir por: % do contratado &nbsp;&nbsp; Percentual executado: 25 %<br>Escavação vertical &nbsp; Contratado 120 m³ &nbsp; Executado 30 m³<br>Armação de laje &nbsp; Contratado 800 kg &nbsp; Executado 200 kg<br>Descontos: Adiantamento · R$ 1.500,00 &nbsp; Alimentação · R$ 320,00</div>
   <h2>Aprovação</h2>
-  <p>A medição enviada entra na fila de aprovações (Gerencial › Aprovações). Quem tem alçada aprova. Confira quantidades, percentuais e descontos antes de enviar.</p>
+  <p>A medição enviada entra na fila de aprovações (Gerencial › Aprovações). Quem tem alçada aprova, menos quem lançou ou enviou a medição (o dono pode aprovar o que lançou). Confira quantidades, percentuais e descontos antes de enviar.</p>
   <h2>Autorização de pagamento</h2>
   <p>A partir da medição, gere a autorização. As retenções do contrato são calculadas e os descontos da medição também saem do valor pago:</p>
   <table>
@@ -450,7 +452,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <tr><td>(−) descontos (adiantamento, alimentação, EPI)</td></tr>
     <tr><td><b>= líquido a pagar</b>, que vai para a conta a pagar.</td></tr>
   </table>
-  <p>Autorizações dentro do valor de dispensa são aprovadas automaticamente; as demais seguem para a fila de aprovações. A caução é liberada ao encerrar o contrato, também por autorização.</p>
+  <p>Autorizações dentro do valor de dispensa são aprovadas automaticamente; as demais seguem para a fila de aprovações, e quem lançou a autorização não a aprova. A aprovação só autoriza o valor: a conta a pagar nasce quando o financeiro recebe a medição (com a nota fiscal ou sem nota, com o motivo). Depois disso, o valor e o fornecedor da conta a pagar não mudam no Financeiro. A caução é liberada ao encerrar o contrato, também por autorização.</p>
 </section>
 
 <!-- 8 PROPOSTAS -->
@@ -505,6 +507,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <p>O plano de contas organiza receitas e despesas em categorias e contas. A categoria aparece junto da conta, por exemplo 3 · Despesas › 3.7 · Serviços terceirizados. Só as contas que aceitam lançamento podem ser escolhidas nos documentos.</p>
   <h2>Lançamentos e contas a pagar e a receber</h2>
   <p>Cada despesa ou receita gera um lançamento, com categoria, centro de custo, obra e competência. Os lançamentos podem ser parcelados. Para dar baixa numa parcela, informe a data do pagamento e a conta bancária.</p>
+  <div class="nota"><b>Valor aprovado não muda no Financeiro <span class="novo">novo</span></b>A despesa lançada a partir de um pedido de compra e a conta a pagar gerada por uma autorização de pagamento (medição ou caução) seguem o que foi aprovado: o valor e o fornecedor ficam travados. Vencimento, categoria, centro de custo e observações continuam editáveis. Para corrigir valor ou fornecedor, cancele e refaça pelo documento de origem, que passa pela aprovação de novo.</div>
   <h2>Despesa a partir de um pedido de compra <span class="novo">novo</span></h2>
   <p>Ao lançar uma despesa avulsa, escolha <b>Preencher pelo pedido de compra aprovado</b>. A lista traz os pedidos aprovados que ainda não viraram despesa. Ao escolher um pedido:</p>
   <ul>
@@ -549,9 +552,12 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <p>A fila reúne o que está esperando aprovação, como pedidos, contratos, medições e autorizações de pagamento.</p>
   <table>
     <tr><th>Regra</th><th>Como funciona</th></tr>
-    <tr><td>Padrão</td><td>O dono aprova todos os valores.</td></tr>
-    <tr><td>Alçada de administradores</td><td>Administradores aprovam até o valor definido. Acima dele, só o dono.</td></tr>
+    <tr><td>Padrão</td><td>O dono e o gestor aprovam todos os valores.</td></tr>
+    <tr><td>Alçada de administradores</td><td>Administradores aprovam até o valor definido pelo dono. Acima dele, só o dono e o gestor.</td></tr>
     <tr><td>Dispensa</td><td>Valores até o limite de dispensa são aprovados automaticamente.</td></tr>
+    <tr><td>Quem lançou não aprova <span class="novo">novo</span></td><td>Quem lançou ou enviou o pedido, o contrato, a medição ou a autorização não aprova o próprio documento, mesmo com alçada. Só o dono aprova o que ele mesmo lançou.</td></tr>
+    <tr><td>Teto do comprador <span class="novo">novo</span></td><td>O comprador com limite e teto mensal aprova sozinho, ao enviar, os pedidos dentro do limite. O que ele aprova como administrador também soma ao teto do mês; o que passar do teto fica para o dono ou o gestor.</td></tr>
+    <tr><td>Aditivo de contrato <span class="novo">novo</span></td><td>Aumentar o valor de um contrato vigente o devolve para a fila, com a alçada do novo valor.</td></tr>
   </table>
 </section>
 
@@ -588,6 +594,11 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <p>Na seção Relatórios: logo, cores e impressão, escolha a cor principal e a cor secundária da empresa e clique em Salvar cores. O administrador faz essa escolha. As cores valem para os relatórios de visita e para os documentos impressos.</p>
   <h2>Usuários e acessos</h2>
   <p>Cadastre cada pessoa com um perfil, ajuste os módulos e defina quem é administrador. Para o almoxarife e o engenheiro de obra, as obras são definidas no cadastro da obra (capítulo 3).</p>
+  <table>
+    <tr><th>Quem</th><th>O que pode fazer com os usuários <span class="novo">novo</span></th></tr>
+    <tr><td>Dono</td><td>Tudo: cria e promove gestores, dá e tira a marca de administrador e define a alçada de administradores (Gerencial › Aprovações).</td></tr>
+    <tr><td>Gestor e demais administradores</td><td>Cadastram e alteram os outros perfis, redefinem a senha e ajustam os módulos. Não criam nem promovem gestor, não dão nem tiram a marca de administrador e não alteram os dados, os acessos ou a senha do dono, de um gestor ou de outro administrador.</td></tr>
+  </table>
   <h3>Acesso pelo Agrega Conta <span class="novo">novo</span></h3>
   <p>O dono pode entrar no ERP direto pela área do cliente do Agrega Conta, no botão Acessar do app, sem digitar a senha de novo. O suporte da Agrega também pode entrar pelo Conta para ajudar a empresa. Nesse caso, ele entra com o usuário <b>Suporte Agrega</b>, que não aparece na lista de usuários, não conta no limite de usuários do contrato e não entra por senha. O que o suporte fizer fica registrado no histórico em nome de Suporte Agrega.</p>
   <h3>E-mails de boas-vindas <span class="novo">novo</span></h3>

@@ -181,6 +181,8 @@ function LinhaEstoque({ item, numero, aoMudar, aoRemover }: { item: ItemEstoque;
 
 function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc; inicial?: Lanc; cadastros: Cadastros; aoSalvar: (l: Lanc, criados?: number) => void }) {
   const editando = !!inicial;
+  // Veio de pedido ou de autorização de pagamento aprovada: valor e fornecedor seguem a aprovação.
+  const travado = inicial?.valorTravadoPor ?? null;
   const hoje = hojeLocal();
   const [f, setF] = useState(() => ({
     competencia: inicial?.competencia ?? hoje,
@@ -412,11 +414,19 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
             <span className="small muted">Preenche fornecedor, descrição e valor com o pedido. O pedido fica ligado a esta despesa.</span>
           </div>
         )}
+        {travado && (
+          <div className="campo largo">
+            <div className="alerta alerta-info">
+              Este lançamento veio {travado}, que já passou pela aprovação: o valor e o {rotuloPessoa.toLowerCase()} não mudam aqui. Vencimento, categoria, centro de custo e observações podem ser alterados.
+            </div>
+          </div>
+        )}
         <div className="campo">
           <SeletorBusca
             id="l-pessoa"
             label={rotuloPessoa}
             vazio="Não informado"
+            disabled={!!travado}
             valor={f.pessoaId}
             onChange={(id) => setF((atual) => ({ ...atual, pessoaId: id }))}
             opcoes={pessoas
@@ -435,7 +445,7 @@ function FormLancamento({ tipo, inicial, cadastros, aoSalvar }: { tipo: TipoLanc
         )}
         <div className="campo">
           <label htmlFor="l-valor">Valor total (R$)</label>
-          <input id="l-valor" className="mono" inputMode="decimal" placeholder="0,00" value={f.valorTotal} onChange={(e) => setF({ ...f, valorTotal: e.target.value })} required />
+          <input id="l-valor" className="mono" inputMode="decimal" placeholder="0,00" value={f.valorTotal} readOnly={!!travado} onChange={(e) => setF({ ...f, valorTotal: e.target.value })} required />
         </div>
         </div>
       </fieldset>
