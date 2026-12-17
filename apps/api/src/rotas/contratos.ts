@@ -12,7 +12,7 @@ import { idQuery, lerQuery, opcaoQuery } from '../lib/consulta.ts';
 import { hojeBrasil } from '../lib/frota.ts';
 import { somarDias, somarMeses } from '../lib/financeiro.ts';
 import { renumerarMedicoes } from '../lib/medicao-ordem.ts';
-import { dispensaAprovacao, lerRegras, podeAprovar, proximoNumero, textoRegras } from '../lib/aprovacao.ts';
+import { dispensaAprovacao, ehAutorDoDocumento, lerRegras, MSG_AUTOR_NAO_APROVA, podeAprovar, podeAprovarDocumento, proximoNumero, textoRegras } from '../lib/aprovacao.ts';
 import { codigoOs } from '../lib/canteiro-kanban.ts';
 import { caminhoDaRota, empresaDo, exigir } from '../sessao.ts';
 import { ErroIa, iaDisponivel } from '../lib/ia-nota.ts';
@@ -57,6 +57,13 @@ async function carregarContrato(c: Cliente, empresaId: string, id: string, trava
   const r = (await c.query(`SELECT * FROM contratos WHERE id = $1 AND empresa_id = $2${travar ? ' FOR UPDATE' : ''}`, [id, empresaId])).rows[0];
   if (!r) throw naoEncontrado('Contrato');
   return r;
+}
+
+/** Valor do contrato: o global ou a soma dos itens (quantidade × preço). */
+async function valorDoContrato(c: Cliente, k: LinhaContrato): Promise<number> {
+  return k.tipo === 'global'
+    ? Number(k.valor_global_centavos)
+    : Number((await c.query('SELECT coalesce(sum(round(quantidade * preco_unitario_centavos)), 0) AS v FROM contratos_itens WHERE contrato_id = $1', [k.id])).rows[0].v);
 }
 
 /** Retenções de um valor bruto pelas % do contrato. */
@@ -124,7 +131,7 @@ async function lancamentosComOutraCategoria(c: Cliente, empresaId: string, contr
   return r.rows.map((x) => x.id as string);
 }
 
-async function detalharContrato(c: Cliente, empresaId: string, id: string, usuario?: { perfil: string; administrador: boolean }) {
+async function detalharContrato(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean }) {
   const k = (
     await c.query(
       `SELECT k.*, f.razao_social, f.nome_fantasia, f.cnpj_cpf, f.telefone, f.email, f.cidade, f.uf, f.chave_pix, f.endereco AS fornecedor_endereco, eg.endereco AS obra_endereco,
@@ -215,7 +222,8 @@ async function detalharContrato(c: Cliente, empresaId: string, id: string, usuar
     aprovadoEm: k.aprovado_em as string | null,
     aprovacaoAutomatica: !!k.aprovacao_automatica,
     motivoReprovacao: k.motivo_reprovacao as string | null,
-    podeAprovar: usuario ? podeAprovar(usuario, valorContrato, regras) : false,
+    podeAprovar: usuario ? podeAprovarDocumento(usuario, valorContrato, regras, k) : false,
+    autorNaoAprova: usuario ? k.status === 'aguardando_aprovacao' && podeAprovar(usuario, valorContrato, regras) && ehAutorDoDocumento(usuario, k) : false,
     regrasAprovacao: textoRegras(regras),
     fornecedorId: k.fornecedor_id as string,
     fornecedor: {
@@ -419,7 +427,7 @@ async function gravarItensContrato(c: Cliente, empresaId: string, contratoId: st
 
 // ---------------------------------------------------------------- medição
 
-async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuario?: { perfil: string; administrador: boolean }) {
+async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean }) {
   if (!UUID.test(id)) throw naoEncontrado('Medição');
   const m = (
     await c.query(
@@ -516,7 +524,8 @@ async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuari
     })(),
     notaId: (m.nota_id ?? null) as string | null,
     autorizacao: aut ? { id: aut.id as string, numero: aut.numero as number, status: aut.status as string } : null,
-    podeAprovar: usuario ? podeAprovar(usuario, valorAtual, regras) : false,
+    podeAprovar: usuario ? podeAprovarDocumento(usuario, valorAtual, regras, m) : false,
+    autorNaoAprova: usuario ? m.status === 'aguardando_aprovacao' && podeAprovar(usuario, valorAtual, regras) && ehAutorDoDocumento(usuario, m) : false,
     regrasAprovacao: textoRegras(regras),
   };
 }
@@ -606,7 +615,7 @@ async function encaminharAoGestor(c: Cliente, empresaId: string, usuarioId: stri
   const v = Number((await c.query('SELECT valor_centavos FROM medicoes WHERE id = $1', [medicaoId])).rows[0].valor_centavos);
   if (dispensaAprovacao(v, await lerRegras(c, empresaId)))
     await c.query("UPDATE medicoes SET status = 'aprovada', enviado_aprovacao_em = now(), aprovado_em = now(), aprovado_por_id = NULL, aprovacao_automatica = true, motivo_reprovacao = NULL WHERE id = $1", [medicaoId]);
-  else await c.query("UPDATE medicoes SET status = 'aguardando_aprovacao', enviado_aprovacao_em = now(), motivo_reprovacao = NULL WHERE id = $1", [medicaoId]);
+  else await c.query("UPDATE medicoes SET status = 'aguardando_aprovacao', enviado_aprovacao_em = now(), enviado_aprovacao_por_id = $2, motivo_reprovacao = NULL WHERE id = $1", [medicaoId, usuarioId]);
   await auditar(c, { empresaId, usuarioId, acao: 'alterar', entidade: 'medicoes', entidadeId: medicaoId, depois: { acao: 'enviar para aprovação', valor: v / 100, automatico: true } });
 }
 
@@ -701,7 +710,7 @@ export async function registrarMedicaoDaNota(c: Cliente, empresaId: string, n: R
 
 // ---------------------------------------------------------------- autorização de pagamento
 
-async function detalharAutorizacao(c: Cliente, empresaId: string, id: string, usuario?: { perfil: string; administrador: boolean }) {
+async function detalharAutorizacao(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean }) {
   if (!UUID.test(id)) throw naoEncontrado('Autorização');
   const a = (
     await c.query(
@@ -753,7 +762,8 @@ async function detalharAutorizacao(c: Cliente, empresaId: string, id: string, us
     parcelas: ((a.parcelas ?? []) as any[]).map(parc),
     parcelasImpostos: ((a.parcelas_impostos ?? []) as any[]).map(parc),
     pago: ((a.parcelas ?? []) as any[]).length > 0 && ((a.parcelas ?? []) as any[]).every((p) => p.status === 'paga'),
-    podeAprovar: usuario ? podeAprovar(usuario, Number(a.bruto_centavos), regras) : false,
+    podeAprovar: usuario ? podeAprovarDocumento(usuario, Number(a.bruto_centavos), regras, a) : false,
+    autorNaoAprova: usuario ? a.status === 'aguardando_aprovacao' && podeAprovar(usuario, Number(a.bruto_centavos), regras) && ehAutorDoDocumento(usuario, a) : false,
     regrasAprovacao: textoRegras(regras),
   };
 }
@@ -1005,7 +1015,12 @@ export function rotasContratos(banco: Banco) {
         const k = await carregarContrato(c, empresaId, req.params.id, true);
         if (!['rascunho', 'reprovado', 'vigente'].includes(k.status)) throw new ErroHttp(409, k.status === 'aguardando_aprovacao' ? 'Contrato aguardando aprovação não muda. Aguarde a decisão.' : 'Contrato encerrado ou cancelado não muda.');
         const temMedicao = (await c.query(`SELECT 1 FROM medicoes WHERE contrato_id = $1 AND status IN ${MEDICAO_CONTA}`, [k.id])).rowCount;
+        // Contrato aprovado (vigente) não troca de prestador: a aprovação foi dada para aquele prestador.
+        if (k.status === 'vigente' && d.fornecedorId !== k.fornecedor_id)
+          throw new ErroHttp(409, 'Contrato aprovado não troca de prestador. Para contratar outro prestador, encerre ou cancele este contrato e faça um novo.');
         if (temMedicao && (d.tipo !== k.tipo || d.fornecedorId !== k.fornecedor_id)) throw new ErroHttp(409, 'Com medição lançada, o prestador e o tipo do contrato não mudam.');
+        // Valor aprovado antes da alteração: o aditivo que aumentar o valor volta para aprovação.
+        const valorAprovado = k.status === 'vigente' ? await valorDoContrato(c, k) : null;
         await validarContrato(c, empresaId, d);
         if (d.tipo === 'global' && temMedicao) {
           const medido = Number((await c.query(`SELECT coalesce(sum(valor_centavos), 0) AS v FROM medicoes WHERE contrato_id = $1 AND status IN ${MEDICAO_CONTA}`, [k.id])).rows[0].v);
@@ -1023,7 +1038,25 @@ export function rotasContratos(banco: Banco) {
         );
         await gravarItensContrato(c, empresaId, k.id, d.itens);
         if (k.status === 'reprovado') await c.query("UPDATE contratos SET status = 'rascunho', motivo_reprovacao = NULL WHERE id = $1", [k.id]);
-        await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'contratos', entidadeId: k.id, antes: { status: k.status, objeto: k.objeto }, depois: { objeto: d.objeto, aditivo: k.status === 'vigente' } });
+        // Aditivo com aumento de valor: o contrato volta para aprovação, com a alçada do novo valor (dispensa vale como no envio).
+        // Redução de valor ou mudança sem efeito no valor seguem valendo sem nova aprovação.
+        let novoValor: number | null = null;
+        let voltouParaAprovacao = false;
+        if (valorAprovado !== null) {
+          novoValor = await valorDoContrato(c, await carregarContrato(c, empresaId, k.id));
+          if (novoValor > valorAprovado && !dispensaAprovacao(novoValor, await lerRegras(c, empresaId))) {
+            await c.query(
+              "UPDATE contratos SET status = 'aguardando_aprovacao', enviado_aprovacao_em = now(), enviado_aprovacao_por_id = $2, motivo_reprovacao = NULL, atualizado_em = now() WHERE id = $1",
+              [k.id, u.id],
+            );
+            voltouParaAprovacao = true;
+          }
+        }
+        await auditar(c, {
+          empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'contratos', entidadeId: k.id,
+          antes: { status: k.status, objeto: k.objeto, ...(valorAprovado !== null ? { valor: valorAprovado / 100 } : {}) },
+          depois: { objeto: d.objeto, aditivo: k.status === 'vigente', ...(novoValor !== null ? { valor: novoValor / 100 } : {}), ...(voltouParaAprovacao ? { status: 'aguardando_aprovacao' } : {}) },
+        });
       });
       return { contrato: await detalharContrato(banco, empresaId, req.params.id, u) };
     });
@@ -1070,10 +1103,6 @@ export function rotasContratos(banco: Banco) {
         return { contrato: await detalharContrato(banco, empresaId, req.params.id, u) };
       });
     // ----- Aprovação do contrato (padrão: o dono aprova). Aprovado, fica vigente e recebe medições.
-    const valorDoContrato = async (c: Cliente, k: LinhaContrato) =>
-      k.tipo === 'global'
-        ? Number(k.valor_global_centavos)
-        : Number((await c.query('SELECT coalesce(sum(round(quantidade * preco_unitario_centavos)), 0) AS v FROM contratos_itens WHERE contrato_id = $1', [k.id])).rows[0].v);
 
     // Recalcula as retenções das autorizações ainda sem pagamento pelas % atuais do contrato e regera as contas a pagar delas.
     // As com parcela paga ficam como estão. A nota anexada passa para o novo lançamento.
@@ -1134,7 +1163,7 @@ export function rotasContratos(banco: Banco) {
         if (valor <= 0) throw new ErroHttp(400, 'O contrato não tem valor.');
         if (dispensaAprovacao(valor, await lerRegras(c, empresaId))) {
           await c.query("UPDATE contratos SET status = 'vigente', enviado_aprovacao_em = now(), aprovado_em = now(), aprovado_por_id = NULL, aprovacao_automatica = true, motivo_reprovacao = NULL, atualizado_em = now() WHERE id = $1", [k.id]);
-        } else await c.query("UPDATE contratos SET status = 'aguardando_aprovacao', enviado_aprovacao_em = now(), motivo_reprovacao = NULL, atualizado_em = now() WHERE id = $1", [k.id]);
+        } else await c.query("UPDATE contratos SET status = 'aguardando_aprovacao', enviado_aprovacao_em = now(), enviado_aprovacao_por_id = $2, motivo_reprovacao = NULL, atualizado_em = now() WHERE id = $1", [k.id, u.id]);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'contratos', entidadeId: k.id, depois: { acao: 'enviar para aprovação', valor: valor / 100 } });
       });
       return { contrato: await detalharContrato(banco, empresaId, req.params.id, u) };
@@ -1148,6 +1177,7 @@ export function rotasContratos(banco: Banco) {
         if (k.status !== 'aguardando_aprovacao') throw new ErroHttp(409, 'Este contrato não está aguardando aprovação.');
         const valor = await valorDoContrato(c, k);
         if (!podeAprovar(u, valor, await lerRegras(c, empresaId))) throw new ErroHttp(403, 'Você não tem alçada para aprovar este valor.');
+        if (ehAutorDoDocumento(u, k)) throw new ErroHttp(403, MSG_AUTOR_NAO_APROVA);
         await c.query("UPDATE contratos SET status = 'vigente', aprovado_em = now(), aprovado_por_id = $2, aprovacao_automatica = false, atualizado_em = now() WHERE id = $1", [k.id, u.id]);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'confirmar', entidade: 'contratos', entidadeId: k.id, depois: { acao: 'aprovar', valor: valor / 100 } });
       });
@@ -1315,7 +1345,7 @@ export function rotasContratos(banco: Banco) {
         const v = Number(m.valor_centavos);
         if (dispensaAprovacao(v, regras))
           await c.query("UPDATE medicoes SET status = 'aprovada', enviado_aprovacao_em = now(), aprovado_em = now(), aprovado_por_id = NULL, aprovacao_automatica = true, motivo_reprovacao = NULL WHERE id = $1", [m.id]);
-        else await c.query("UPDATE medicoes SET status = 'aguardando_aprovacao', enviado_aprovacao_em = now(), motivo_reprovacao = NULL WHERE id = $1", [m.id]);
+        else await c.query("UPDATE medicoes SET status = 'aguardando_aprovacao', enviado_aprovacao_em = now(), enviado_aprovacao_por_id = $2, motivo_reprovacao = NULL WHERE id = $1", [m.id, u.id]);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'medicoes', entidadeId: m.id, depois: { acao: 'enviar para aprovação', valor: v / 100 } });
       });
       return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };
@@ -1328,6 +1358,7 @@ export function rotasContratos(banco: Banco) {
         const m = await medicaoPara(c, empresaId, req.params.id);
         if (m.status !== 'aguardando_aprovacao') throw new ErroHttp(409, 'Esta medição não está aguardando aprovação.');
         if (!podeAprovar(u, Number(m.valor_centavos), await lerRegras(c, empresaId))) throw new ErroHttp(403, 'Você não tem alçada para aprovar este valor.');
+        if (ehAutorDoDocumento(u, m)) throw new ErroHttp(403, MSG_AUTOR_NAO_APROVA);
         await c.query("UPDATE medicoes SET status = 'aprovada', aprovado_em = now(), aprovado_por_id = $2, aprovacao_automatica = false WHERE id = $1", [m.id, u.id]);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'confirmar', entidade: 'medicoes', entidadeId: m.id, depois: { acao: 'aprovar', valor: Number(m.valor_centavos) / 100 } });
       });
@@ -1444,6 +1475,7 @@ export function rotasContratos(banco: Banco) {
         const a = await autorizacaoPara(c, empresaId, req.params.id);
         if (a.status !== 'aguardando_aprovacao') throw new ErroHttp(409, 'Esta autorização não está aguardando aprovação.');
         if (!podeAprovar(u, Number(a.bruto_centavos), await lerRegras(c, empresaId))) throw new ErroHttp(403, 'Você não tem alçada para aprovar este valor.');
+        if (ehAutorDoDocumento(u, a)) throw new ErroHttp(403, MSG_AUTOR_NAO_APROVA);
         await c.query("UPDATE autorizacoes_pagamento SET status = 'aprovada', aprovado_em = now(), aprovado_por_id = $2, aprovacao_automatica = false, atualizado_em = now() WHERE id = $1", [a.id, u.id]);
         await auditar(c, { empresaId, usuarioId: u.id, acao: 'confirmar', entidade: 'autorizacoes_pagamento', entidadeId: a.id, depois: { acao: 'aprovar', liquido: Number(a.liquido_centavos) / 100 } });
       });

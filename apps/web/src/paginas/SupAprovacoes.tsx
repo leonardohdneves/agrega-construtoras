@@ -145,7 +145,7 @@ export function SupAprovacoes() {
       <form className="card form" onSubmit={salvarRegras}>
         <h2>Regras de aprovação</h2>
         <span className="small muted">
-          Padrão: o dono aprova tudo. Você pode deixar administradores aprovarem até um valor e dispensar a aprovação de valores pequenos. Todo pedido, contrato, medição e autorização enviado entra nesta fila, mesmo quando quem envia é o aprovador. As vendas do Comercial são aprovadas pelo dono ou pelo gestor, sem limite de valor.
+          Padrão: o dono aprova tudo. Você pode deixar administradores aprovarem até um valor e dispensar a aprovação de valores pequenos. Todo pedido, contrato, medição e autorização enviado entra nesta fila, mesmo quando quem envia é o aprovador. Quem lançou ou enviou um item não o aprova: só o dono aprova o que ele mesmo lançou. O que um comprador aprova como administrador entra no teto mensal dele. As vendas do Comercial são aprovadas pelo dono ou pelo gestor, sem limite de valor.
           {!dono && ' Só o dono muda estas regras.'}
         </span>
         {erroRegras && <div className="alerta alerta-erro" role="alert">{erroRegras}</div>}

@@ -39,9 +39,23 @@ export function podeAcumular(principal: Perfil, secundario: Perfil): boolean {
 export function podeGerenciarPerfil(quem: Perfil, alvo: Perfil): boolean {
   if (alvo === 'admin_sistema') return false;
   if (quem === 'dono') return true;
-  // Os demais administradores cuidam de todos, menos dos donos.
-  return alvo !== 'dono';
+  // Os demais administradores cuidam de todos, menos dos donos e dos gestores: só o dono cria, promove ou altera um gestor.
+  return alvo !== 'dono' && alvo !== 'gestor';
 }
+
+/**
+ * Um administrador pode alterar este usuário (dados, acessos, senha, convite)? Além do perfil, o administrador que não é
+ * dono não mexe em outro administrador. A própria conta é sempre dele (as travas de mudar o próprio acesso ficam na rota).
+ */
+export function podeGerenciarUsuario(quem: { id: string; perfil: Perfil }, alvo: { id: string; perfil: Perfil; administrador: boolean }): boolean {
+  if (alvo.perfil === 'admin_sistema') return false;
+  if (quem.perfil === 'dono' || alvo.id === quem.id) return true;
+  return podeGerenciarPerfil(quem.perfil, alvo.perfil) && !alvo.administrador;
+}
+
+export const MSG_SO_DONO_GESTOR = 'Só o dono cria ou promove um gestor e altera os dados dele.';
+export const MSG_SO_DONO_ADMINISTRADOR = 'Só o dono dá ou tira a marca de administrador.';
+export const MSG_OUTRO_ADMINISTRADOR = 'Só o dono altera os dados, os acessos ou a senha do dono, de um gestor ou de outro administrador.';
 
 /** Pode alterar os dados cadastrais e fiscais da empresa? */
 export function podeEditarEmpresa(perfil: Perfil): boolean {

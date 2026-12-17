@@ -206,6 +206,7 @@ export function AutorizacaoDetalhe() {
         </form>
       ) : (
         <div className="acoes nao-imprimir">
+          {a.status === 'aguardando_aprovacao' && a.autorNaoAprova && <span className="small muted">Você lançou esta autorização: outro aprovador decide (o dono pode aprovar o que lançou).</span>}
           {a.status === 'aguardando_aprovacao' && a.podeAprovar && (
             <>
               <button className="btn btn-primario" type="button" disabled={ocupado} onClick={() => executar('aprovar', 'Autorização aprovada. O financeiro recebe a medição com a nota fiscal e então nasce a conta a pagar.')}>Aprovar autorização</button>

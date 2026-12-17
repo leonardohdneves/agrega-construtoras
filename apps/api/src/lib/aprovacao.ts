@@ -23,6 +23,24 @@ export function podeAprovar(u: { perfil: string; administrador: boolean }, valor
   return u.administrador && regras.adminAte !== null && valorCentavos <= regras.adminAte;
 }
 
+/** Quem criou ou enviou o documento para aprovação (o dono é a exceção: ele pode aprovar o que lançou). */
+export function ehAutorDoDocumento(u: { id: string; perfil: string }, doc: { criado_por_id?: unknown; enviado_aprovacao_por_id?: unknown }): boolean {
+  if (u.perfil === 'dono') return false;
+  return doc.criado_por_id === u.id || doc.enviado_aprovacao_por_id === u.id;
+}
+
+export const MSG_AUTOR_NAO_APROVA = 'Quem lançou ou enviou o documento para aprovação não pode aprová-lo. Peça a outro aprovador (o dono pode aprovar).';
+
+/** Pode aprovar este documento: tem alçada para o valor e não é quem o lançou ou enviou. */
+export function podeAprovarDocumento(
+  u: { id: string; perfil: string; administrador: boolean },
+  valorCentavos: number,
+  regras: RegrasAprovacao,
+  doc: { criado_por_id?: unknown; enviado_aprovacao_por_id?: unknown },
+): boolean {
+  return podeAprovar(u, valorCentavos, regras) && !ehAutorDoDocumento(u, doc);
+}
+
 /** Documento aprovado ao enviar, sem passar por aprovador. */
 export function dispensaAprovacao(valorCentavos: number, regras: RegrasAprovacao): boolean {
   return regras.dispensaAte !== null && valorCentavos <= regras.dispensaAte;
@@ -35,9 +53,10 @@ export function textoRegras(r: RegrasAprovacao): string {
   return partes.join('; ') + '.';
 }
 
-/** Soma, no mês corrente (Brasília), do que o comprador aprovou pelo próprio limite e continua valendo. */
+/** Soma, no mês corrente (Brasília), do que o comprador aprovou (pelo próprio limite ou como administrador) e continua valendo. */
 export const SQL_USADO_NO_MES = (usuario: string) => `(SELECT coalesce(sum(pc.total_centavos), 0) FROM pedidos_compra pc
-  WHERE pc.limite_comprador_id = ${usuario} AND pc.status IN ('aprovado', 'enviado', 'parcial', 'recebido', 'encerrado')
+  WHERE (pc.limite_comprador_id = ${usuario} OR (pc.aprovado_por_id = ${usuario} AND NOT pc.aprovacao_automatica))
+    AND pc.status IN ('aprovado', 'enviado', 'parcial', 'recebido', 'encerrado')
     AND date_trunc('month', pc.aprovado_em AT TIME ZONE 'America/Sao_Paulo') = date_trunc('month', now() AT TIME ZONE 'America/Sao_Paulo'))`;
 
 /** O comprador (principal ou segundo perfil) pode aprovar este pedido pelo limite dele? */
@@ -49,6 +68,20 @@ export async function cabeNoLimiteDoComprador(c: Cliente, usuarioId: string, val
   if (u.teto_mensal_centavos === null) return true;
   const usado = Number((await c.query(`SELECT ${SQL_USADO_NO_MES('$1')} AS n`, [usuarioId])).rows[0].n);
   return usado + valorCentavos <= Number(u.teto_mensal_centavos);
+}
+
+/**
+ * Comprador (principal ou segundo perfil) que aprova um pedido como administrador: o valor entra no teto mensal dele.
+ * Devolve a mensagem de recusa quando o pedido passa do teto; null quando cabe ou quando não há teto.
+ */
+export async function passaDoTetoComoAdministrador(c: Cliente, usuarioId: string, valorCentavos: number): Promise<string | null> {
+  const u = (await c.query('SELECT perfil, perfil_secundario, teto_mensal_centavos FROM usuarios WHERE id = $1 FOR UPDATE', [usuarioId])).rows[0];
+  if (!u || (u.perfil !== 'comprador' && u.perfil_secundario !== 'comprador') || u.teto_mensal_centavos === null) return null;
+  const usado = Number((await c.query(`SELECT ${SQL_USADO_NO_MES('$1')} AS n`, [usuarioId])).rows[0].n);
+  const teto = Number(u.teto_mensal_centavos);
+  if (usado + valorCentavos <= teto) return null;
+  const brl = (v: number) => (v / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  return `Este pedido passa do seu teto mensal de compras (${brl(usado)} já aprovados de ${brl(teto)} no mês). Peça ao dono ou ao gestor para aprovar.`;
 }
 
 /** Próximo número sequencial da empresa numa tabela com coluna `numero` (dentro da transação). */

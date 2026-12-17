@@ -186,7 +186,7 @@ export type Pedido = {
   centroCusto: string | null; observacao: string | null; criadoPor: string | null; enviadoAprovacaoEm: string | null; aprovadoPor: string | null; aprovadoEm: string | null;
   aprovacaoAutomatica: boolean; motivoReprovacao: string | null; enviadoFornecedorEm: string | null; encerradoMotivo: string | null; itens: ItemPedido[];
   notas: { id: string; numero: string | null; serie: string | null; modelo: string; dataEmissao: string; total: number; status: string; lancada: boolean; itensLigados: number }[];
-  divergencias: number; podeAprovar: boolean; regrasAprovacao: string;
+  divergencias: number; podeAprovar: boolean; autorNaoAprova?: boolean; regrasAprovacao: string;
 };
 export type PedidoResumo = {
   id: string; numero: number; data: string; status: StatusPedido; previsaoEntrega: string | null; atrasado: boolean; diasAtraso: number; total: number; fornecedor: string;
@@ -280,7 +280,7 @@ export type FornecedorDoc = { nome: string; razaoSocial: string; documento: stri
 
 export type Contrato = {
   id: string; numero: number; status: StatusContrato; enviadoAprovacaoEm: string | null; aprovadoPor: string | null; aprovadoEm: string | null; aprovacaoAutomatica: boolean;
-  motivoReprovacao: string | null; podeAprovar: boolean; regrasAprovacao: string; fornecedorId: string; fornecedor: FornecedorDoc; objeto: string; tipo: 'itens' | 'global';
+  motivoReprovacao: string | null; podeAprovar: boolean; autorNaoAprova?: boolean; regrasAprovacao: string; fornecedorId: string; fornecedor: FornecedorDoc; objeto: string; tipo: 'itens' | 'global';
   /** Escopo e modalidade vindos da solicitação de serviço: definem as cláusulas da minuta. */
   escopo?: EscopoServico | null; modalidade?: ModalidadeEmpreitada | null;
   dataAssinatura: string | null; inicio: string; fim: string | null; vencido: boolean; valorGlobal: number | null; planoContaId: string; planoConta: string; lancamentosOutraCategoria?: number; autorizacoesSemPagamento?: { numero: number; bruto: number; descontos: number; liquidoAtual: number }[]; autorizacoesRetencaoDesatualizada?: { numero: number; liquidoAtual: number; liquidoNovo: number }[];
@@ -314,7 +314,7 @@ export type Medicao = {
   autorizacao: { id: string; numero: number; status: StatusAutorizacao } | null;
   /** Medição registrada por uma nota de fornecimento: já está paga por ela. */
   notaId?: string | null;
-  podeAprovar: boolean; regrasAprovacao: string;
+  podeAprovar: boolean; autorNaoAprova?: boolean; regrasAprovacao: string;
 };
 export type MedicaoResumo = {
   id: string; numero: number; sequencia: number | null; periodoInicio: string; periodoFim: string; data: string; valor: number; status: StatusMedicao; contratoNumero: number;
@@ -329,7 +329,7 @@ export type Autorizacao = {
   descontos: number;
   documento: string | null; formaPagamento: string | null; observacao: string | null; status: StatusAutorizacao; criadoPor: string | null; enviadoAprovacaoEm: string;
   aprovadoPor: string | null; aprovadoEm: string | null; aprovacaoAutomatica: boolean; motivoReprovacao: string | null; lancamentoId: string | null;
-  lancamentoImpostosId: string | null; parcelas: ParcelaAut[]; parcelasImpostos: ParcelaAut[]; pago: boolean; podeAprovar: boolean; regrasAprovacao: string;
+  lancamentoImpostosId: string | null; parcelas: ParcelaAut[]; parcelasImpostos: ParcelaAut[]; pago: boolean; podeAprovar: boolean; autorNaoAprova?: boolean; regrasAprovacao: string;
 };
 export type AutorizacaoResumo = {
   id: string; numero: number; tipo: 'medicao' | 'caucao'; data: string; vencimento: string; bruto: number; liquido: number; status: StatusAutorizacao; contratoNumero: number;

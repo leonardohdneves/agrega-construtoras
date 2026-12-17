@@ -511,7 +511,7 @@ export const ferramentasSuprimentos = colecao(
   ferramenta({
     name: 'aprovar_pedido_compra',
     description:
-      'Aprova um pedido de compra que está "aguardando_aprovacao". Só quem tem alçada aprova (o dono e o gestor sempre; administradores até o limite configurado): sem alçada a API responde 403. O campo `podeAprovar` de `buscar_pedido_compra` e de `listar_aprovacoes_pendentes` diz se o usuário pode. Devolve o pedido aprovado.',
+      'Aprova um pedido de compra que está "aguardando_aprovacao". Só quem tem alçada aprova (o dono e o gestor sempre; administradores até o limite configurado): sem alçada a API responde 403. Quem lançou ou enviou o pedido não o aprova, exceto o dono (403). O comprador que aprova como administrador soma o pedido ao teto mensal dele, se tiver teto (403 se passar). O campo `podeAprovar` de `buscar_pedido_compra` e de `listar_aprovacoes_pendentes` diz se o usuário pode. Devolve o pedido aprovado.',
     inputSchema: z.object({ id: uuid('Id do pedido (de `listar_aprovacoes_pendentes` ou `listar_pedidos_compra`).') }),
     handler: async (args, api) => ({ success: true, data: await api.post(`/sup/pedidos/${args.id}/aprovar`) }),
   }),
@@ -630,7 +630,7 @@ ferramenta({
   ferramenta({
     name: 'atualizar_contrato_fornecedor',
     description:
-      'Altera um contrato em rascunho, reprovado (volta a rascunho) ou vigente (aditivo). Substitui o contrato inteiro: envie todos os campos e a lista completa de itens; o que for omitido é apagado ou volta ao padrão. Para manter um item existente, reenvie com o `id` dele (de `buscar_contrato_fornecedor`); item sem `id` é criado e os que ficarem fora da lista são removidos. Com medição lançada, prestador e tipo não mudam, item medido não sai nem fica abaixo do medido, e o valor global não fica abaixo do medido. Contrato aguardando aprovação, encerrado ou cancelado dá erro.',
+      'Altera um contrato em rascunho, reprovado (volta a rascunho) ou vigente (aditivo). Substitui o contrato inteiro: envie todos os campos e a lista completa de itens; o que for omitido é apagado ou volta ao padrão. Para manter um item existente, reenvie com o `id` dele (de `buscar_contrato_fornecedor`); item sem `id` é criado e os que ficarem fora da lista são removidos. Com medição lançada, prestador e tipo não mudam, item medido não sai nem fica abaixo do medido, e o valor global não fica abaixo do medido. Contrato vigente (aprovado) não troca de prestador (409); se o aditivo aumentar o valor, o contrato volta para "aguardando_aprovacao" e precisa de nova aprovação com a alçada do novo valor (redução ou mudança sem efeito no valor segue vigente). Contrato aguardando aprovação, encerrado ou cancelado dá erro.',
     inputSchema: z.object({
       id: uuid('Id do contrato (de `listar_contratos_fornecedor`).'),
       ...camposContrato,
@@ -649,7 +649,7 @@ ferramenta({
   ferramenta({
     name: 'aprovar_contrato_fornecedor',
     description:
-      'Aprova um contrato que está "aguardando_aprovacao"; ele passa a "vigente" e pode receber medições. Só quem tem alçada para o valor aprova (403 caso contrário); veja `podeAprovar` em `buscar_contrato_fornecedor` ou `listar_aprovacoes_pendentes`. Devolve o contrato.',
+      'Aprova um contrato que está "aguardando_aprovacao"; ele passa a "vigente" e pode receber medições. Só quem tem alçada para o valor aprova, e quem lançou ou enviou o contrato não o aprova, exceto o dono (403 nos dois casos); veja `podeAprovar` em `buscar_contrato_fornecedor` ou `listar_aprovacoes_pendentes`. Devolve o contrato.',
     inputSchema: z.object({ id: uuid('Id do contrato (de `listar_aprovacoes_pendentes` ou `listar_contratos_fornecedor`).') }),
     handler: async (args, api) => ({ success: true, data: await api.post(`/sup/contratos/${args.id}/aprovar`) }),
   }),
@@ -748,7 +748,7 @@ ferramenta({
   ferramenta({
     name: 'aprovar_medicao_contrato',
     description:
-      'Aprova uma medição que está "aguardando_aprovacao". Só quem tem alçada para o valor aprova (403 caso contrário); veja `podeAprovar` em `buscar_medicao_contrato` ou `listar_aprovacoes_pendentes`. Aprovada, a medição pode receber autorização de pagamento (`criar_autorizacao_pagamento`). Devolve a medição.',
+      'Aprova uma medição que está "aguardando_aprovacao". Só quem tem alçada para o valor aprova, e quem lançou ou enviou a medição não a aprova, exceto o dono (403 nos dois casos); veja `podeAprovar` em `buscar_medicao_contrato` ou `listar_aprovacoes_pendentes`. Aprovada, a medição pode receber autorização de pagamento (`criar_autorizacao_pagamento`). Devolve a medição.',
     inputSchema: z.object({ id: uuid('Id da medição (de `listar_aprovacoes_pendentes` ou `listar_medicoes_contrato`).') }),
     handler: async (args, api) => ({ success: true, data: await api.post(`/sup/medicoes/${args.id}/aprovar`) }),
   }),
@@ -818,7 +818,7 @@ ferramenta({
   ferramenta({
     name: 'aprovar_autorizacao_pagamento',
     description:
-      'Aprova uma autorização de pagamento que está "aguardando_aprovacao" e gera no Financeiro a conta a pagar do prestador (valor líquido, no vencimento da autorização) e, se houver, a dos impostos retidos. Só quem tem alçada para o valor bruto aprova (403 caso contrário); veja `podeAprovar` em `buscar_autorizacao_pagamento` ou `listar_aprovacoes_pendentes`. Devolve a autorização.',
+      'Aprova uma autorização de pagamento que está "aguardando_aprovacao". A aprovação só autoriza o valor: a conta a pagar do prestador (valor líquido) e, se houver, a dos impostos retidos nascem quando o Financeiro recebe a medição (com a nota fiscal confirmada ou "receber sem nota"). Só quem tem alçada para o valor bruto aprova, e quem lançou a autorização não a aprova, exceto o dono (403 nos dois casos); veja `podeAprovar` em `buscar_autorizacao_pagamento` ou `listar_aprovacoes_pendentes`. Devolve a autorização.',
     inputSchema: z.object({ id: uuid('Id da autorização (de `listar_aprovacoes_pendentes` ou `listar_autorizacoes_pagamento`).') }),
     handler: async (args, api) => ({ success: true, data: await api.post(`/sup/autorizacoes/${args.id}/aprovar`) }),
   }),
@@ -855,7 +855,7 @@ ferramenta({
   ferramenta({
     name: 'listar_aprovacoes_pendentes',
     description:
-      'Fila única do que aguarda aprovação na empresa, do mais antigo para o mais novo: `itens` com tipo (pedido, contrato, medicao, autorizacao ou venda), id, número, título, pessoa (fornecedor ou cliente), resumo, valor em reais, quando foi enviado, quem criou e `podeAprovar` (se o usuário tem alçada). Devolve também `regras` (limites de alçada e de dispensa, em reais, e o texto da regra). Para decidir, use `aprovar_pedido_compra`, `aprovar_contrato_fornecedor`, `aprovar_medicao_contrato` ou `aprovar_autorizacao_pagamento` com o `id` do item; itens do tipo venda são do módulo Comercial.',
+      'Fila única do que aguarda aprovação na empresa, do mais antigo para o mais novo: `itens` com tipo (pedido, contrato, medicao, autorizacao ou venda), id, número, título, pessoa (fornecedor ou cliente), resumo, valor em reais, quando foi enviado, quem criou e `podeAprovar` (se o usuário tem alçada e não lançou nem enviou o item; só o dono aprova o que ele mesmo lançou). Devolve também `regras` (limites de alçada e de dispensa, em reais, e o texto da regra). Para decidir, use `aprovar_pedido_compra`, `aprovar_contrato_fornecedor`, `aprovar_medicao_contrato` ou `aprovar_autorizacao_pagamento` com o `id` do item; itens do tipo venda são do módulo Comercial.',
     inputSchema: z.object({}),
     handler: async (_args, api) => ({ success: true, data: await api.get('/ger/aprovacoes') }),
   }),
