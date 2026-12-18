@@ -27,7 +27,7 @@ import { LIMITE_IA } from '../lib/limites.ts';
 import { analisarCanteiro } from '../lib/analise-canteiro.ts';
 import { analisarFluxoIa, sugerirDestinosIa } from '../lib/ia-canteiro.ts';
 import { compararVersoes, criarSnapshot, relatorioDaVersao, type SnapshotVersao } from '../lib/versoes.ts';
-import { GRANULARIDADES, montarCalendario, montarCompras, montarEquipes, montarGantt, type Granularidade } from '../lib/planejamento-relatorios.ts';
+import { GRANULARIDADES, classeSinapi, montarCalendario, montarCompras, montarEquipes, montarGantt, type Granularidade } from '../lib/planejamento-relatorios.ts';
 import { producaoDoMes } from '../lib/equipes-servicos.ts';
 import { conciliarLinha, type LinhaPlanilha, type RefComposicao } from '../lib/conciliacao-orcamento.ts';
 import { dadosDoAcompanhamento } from '../lib/acompanhamento-dados.ts';
@@ -3213,13 +3213,13 @@ export function rotasEngenharia(banco: Banco) {
           fim: a.fim,
           resumo: a.resumo,
           recursos: a.insumos
-            .filter((i) => i.grupo === 'Mao_obra' && (i.unidade === 'h' || i.unidade === 'H'))
+            .filter((i) => classeSinapi(i.grupo) === 'Mao_obra' && (i.unidade === 'h' || i.unidade === 'H'))
             .map((i) => ({ codigo: i.codigo, descricao: i.descricao, horas: i.quantidade })),
         })),
         horasDia,
         granularidadeDe(req.query.granularidade),
       );
-      for (const a of atividades) for (const i of a.insumos) if (i.grupo === 'Mao_obra' && !/^h$/i.test(i.unidade)) mensalistas.set(i.codigo, i.descricao);
+      for (const a of atividades) for (const i of a.insumos) if (classeSinapi(i.grupo) === 'Mao_obra' && !/^h$/i.test(i.unidade)) mensalistas.set(i.codigo, i.descricao);
       return {
         granularidade: granularidadeDe(req.query.granularidade),
         horasDia,

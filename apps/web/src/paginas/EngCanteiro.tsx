@@ -3,7 +3,7 @@
 // (previsto pelo planejamento x realizado pelas medições físicas). O mestre de obra acompanha em consulta.
 import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, ErroApi, formatarData } from '../api';
+import { api, ErroApi, formatarData, formatarDataHora } from '../api';
 import { SelectUnidade } from '../componentes/SelectUnidade';
 import { useSessao } from '../sessao';
 import { CabecalhoDocumento } from '../componentes/Documento';
@@ -347,7 +347,7 @@ export function EngCanteiroCentral() {
                   <tr key={b.id}>
                     <td>{b.numero}</td>
                     <td>{periodo(b)}</td>
-                    <td>{formatarData(b.criadoEm)}</td>
+                    <td>{formatarDataHora(b.criadoEm)}</td>
                     <td>
                       <div className="acoes" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
                         <button className="btn" onClick={() => abrirBoletim(b.id).catch((e) => setErro((e as Error).message))}>Ver</button>
@@ -440,7 +440,7 @@ export function EngCanteiroBoletimImprimir() {
         folhaTitulo={`Boletim de produção · ${b.nome}`}
         descricao={`Obra ${obra.codigo} · ${obra.nome}`}
         periodo={periodo(b)}
-        filtros={[`Gerado em ${formatarData(b.criadoEm)}${b.criadoPor ? ` por ${b.criadoPor}` : ''}`]}
+        filtros={[`Gerado em ${formatarDataHora(b.criadoEm)}${b.criadoPor ? ` por ${b.criadoPor}` : ''}`]}
       />
       <div className="card">
         <TabelaBoletim itens={itens} />

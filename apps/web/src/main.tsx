@@ -8,7 +8,7 @@ import { AceiteTermos } from './componentes/AceiteTermos';
 import './estilos.css';
 import type { Perfil } from './api';
 import { ProvedorSessao, useSessao } from './sessao';
-import { podeAcessar } from './acesso';
+import { inicioDe, podeAcessar } from './acesso';
 import { Layout } from './componentes/Layout';
 import { Entrar } from './paginas/Entrar';
 import { EsqueciSenha } from './paginas/EsqueciSenha';
@@ -106,8 +106,22 @@ function Protegido({ children, perfis }: { children: ReactNode; perfis?: Perfil[
   if (!usuario) return <Navigate to="/entrar" replace state={{ de: local.pathname }} />;
   // Primeiro acesso: antes de qualquer outra tela, a pessoa troca a senha inicial.
   if (usuario.senhaProvisoria && local.pathname !== '/conta') return <Navigate to="/conta" replace />;
-  if (!podeAcessar(usuario, perfis, local.pathname)) return <Navigate to="/" replace />;
+  if (!podeAcessar(usuario, perfis, local.pathname)) {
+    // Volta para a tela inicial do perfil. Se nem ela abre, mostra o aviso em vez de redirecionar sem fim (tela em branco).
+    const inicio = inicioDe(usuario);
+    if (local.pathname === inicio) return <SemAcesso />;
+    return <Navigate to={inicio} replace />;
+  }
   return <>{children}</>;
+}
+
+function SemAcesso() {
+  return (
+    <div className="card" style={{ margin: 24 }}>
+      <h1 style={{ fontSize: 24 }}>Sem acesso a esta tela</h1>
+      <p className="muted">Peça ao dono ou a um administrador para liberar o módulo no seu usuário.</p>
+    </div>
+  );
 }
 
 function NaoEncontrado() {
@@ -123,6 +137,7 @@ function NaoEncontrado() {
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
     <ProvedorSessao>
+      <AvisoCobranca />
       <PortaEntrada>
       <BrowserRouter>
         <Routes>
@@ -273,7 +288,6 @@ createRoot(document.getElementById('raiz')!).render(
       </BrowserRouter>
       </PortaEntrada>
       <AvisoVersao />
-      <AvisoCobranca />
       <AceiteTermos />
     </ProvedorSessao>
   </StrictMode>,

@@ -3,7 +3,7 @@ import { imprimirNaTela } from '../componentes/Documento';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, formatarData, formatarMoeda, lerNumero } from '../api';
-import { LeitorCodigo } from '../componentes/LeitorCodigo';
+import { LeitorEtiqueta } from '../componentes/LeitorEtiqueta';
 import { useSessao } from '../sessao';
 import { QrEtiqueta } from './EstoqueEtiquetas';
 
@@ -129,7 +129,7 @@ export function SupPatrimonio() {
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {aviso && <div className="alerta alerta-ok" role="status">{aviso}</div>}
 
-      {leitor && <LeitorCodigo aoLer={(texto) => lerQr(texto)} aoFechar={() => setLeitor(false)} />}
+      {leitor && <LeitorEtiqueta titulo="Ler a etiqueta do bem" aoLer={(texto) => lerQr(texto)} aoFechar={() => setLeitor(false)} />}
 
       {novo && cadastro && (
         <form className="card form" onSubmit={salvarNovo}>

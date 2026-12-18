@@ -237,8 +237,8 @@ export function PainelObraBI({ obras }: { obras: ObraLista[] }) {
             <Tile rotulo="Executado (medições)" valor={formatarMoeda(t.executado)} detalhe={`previsto até ${formatarData(pr!.dataRef)}: ${formatarMoeda(t.previstoAte)}`} />
             <Tile rotulo="Realizado (despesas)" valor={formatarMoeda(t.realizado)} detalhe="lançamentos no centro de custo" tom={t.realizado > t.custoPrevisto ? 'perigo' : undefined} />
             <Tile rotulo="Saldo a executar" valor={formatarMoeda(t.saldo)} detalhe="orçado − executado" tom={t.saldo < 0 ? 'perigo' : undefined} />
-            <Tile rotulo="SPI (prazo/avanço)" valor={indice(t.spi)} tom={tomIndice(t.spi)} detalhe="executado ÷ previsto até a data" />
-            <Tile rotulo="CPI (custo)" valor={indice(t.cpi)} tom={tomIndice(t.cpi)} detalhe="executado ÷ realizado" />
+            <Tile rotulo="IDP · prazo (SPI)" valor={indice(t.spi)} tom={tomIndice(t.spi)} detalhe="executado ÷ previsto até a data" />
+            <Tile rotulo="IDC · custo (CPI)" valor={indice(t.cpi)} tom={tomIndice(t.cpi)} detalhe="executado ÷ realizado" />
           </div>
 
           <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 360px), 1fr))' }}>
@@ -266,7 +266,7 @@ export function PainelObraBI({ obras }: { obras: ObraLista[] }) {
                     <th className="n">Executado</th>
                     <th className="n">% exec.</th>
                     <th className="n">Saldo</th>
-                    <th className="n">SPI</th>
+                    <th className="n">IDP</th>
                   </tr>
                 </thead>
                 <tbody>
