@@ -300,7 +300,7 @@ Total: 516 rotas, 20 públicas, 4 do legado da concreteira.
 | `POST /api/sup/pedidos/{id}/reprovar` |  | Dono, Gestor, Comprador, Administrativo |  | `motivo`* |
 | `POST /api/sup/pedidos/{id}/enviado` |  | Dono, Gestor, Comprador, Administrativo |  |  |
 | `POST /api/sup/pedidos/{id}/cancelar` |  | Dono, Gestor, Comprador, Administrativo |  | `motivo` |
-| `POST /api/sup/pedidos/{id}/reabrir` | Reabre um pedido cancelado: volta para rascunho. Só vale se nenhuma nota estiver ligada a ele e se a compra não tiver sido refeita em outra cotação. | Dono, Gestor, Comprador, Administrativo |  |  |
+| `POST /api/sup/pedidos/{id}/reabrir` | Reabre um pedido cancelado: volta para rascunho. Só vale se nenhuma nota estiver ligada a ele e se os mesmos itens não tiverem sido comprados em outro pedido ativo. | Dono, Gestor, Comprador, Administrativo |  |  |
 | `POST /api/sup/pedidos/{id}/encerrar` |  | Dono, Gestor, Comprador, Administrativo |  | `motivo`* |
 | `GET /api/sup/pedidos/{id}/notas-candidatas` |  | Dono, Gestor, Comprador, Administrativo |  |  |
 | `PUT /api/sup/pedidos/{id}/recebimento` |  | Dono, Gestor, Comprador, Administrativo |  | `notaId`*, `itens`* |

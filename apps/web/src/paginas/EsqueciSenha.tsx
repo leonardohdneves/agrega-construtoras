@@ -21,7 +21,7 @@ export function EsqueciSenha() {
     setAviso('');
     setEnviando(true);
     try {
-      await api('/api/auth/esqueci', { metodo: 'POST', corpo: { email: email.trim().toLowerCase() } });
+      await api('/auth/esqueci', { metodo: 'POST', corpo: { email: email.trim().toLowerCase() } });
       setPasso(2);
       setAviso('Se o e-mail estiver cadastrado, enviamos um código de 6 números. Ele vale por 15 minutos.');
     } catch (err) {
@@ -37,7 +37,7 @@ export function EsqueciSenha() {
     if (senha !== repita) return setErro('As senhas não são iguais.');
     setEnviando(true);
     try {
-      await api('/api/auth/redefinir', { metodo: 'POST', corpo: { email: email.trim().toLowerCase(), codigo, novaSenha: senha } });
+      await api('/auth/redefinir', { metodo: 'POST', corpo: { email: email.trim().toLowerCase(), codigo, novaSenha: senha } });
       navegar('/entrar', { replace: true });
     } catch (err) {
       setErro((err as Error).message);

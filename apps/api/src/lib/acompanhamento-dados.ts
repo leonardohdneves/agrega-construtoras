@@ -53,7 +53,7 @@ export async function dadosDoAcompanhamento(c: Cliente, obra: Record<string, any
   const despesas = (await c.query(
     `SELECT l.competencia AS data, sum(a.valor_centavos)::float AS valor
        FROM apropriacoes a JOIN lancamentos l ON l.id = a.lancamento_id
-      WHERE a.centro_custo_id = $1 AND l.status = 'confirmado' AND l.empresa_id = $2
+      WHERE a.centro_custo_id = $1 AND l.tipo = 'despesa' AND l.status = 'confirmado' AND l.empresa_id = $2 AND l.excluido_em IS NULL
       GROUP BY l.competencia ORDER BY l.competencia`,
     [obra.centro_custo_id, obra.empresa_id],
   )).rows.map((d) => ({ data: dataIso(d.data), valor: Number(d.valor) }));

@@ -84,7 +84,7 @@ type Calculo = z.infer<typeof esquemaCalculo>;
 /** Preço de um serviço do orçamento da obra com o BDI da obra (o servidor calcula; o cliente não manda o preço). */
 const SQL_SERVICOS = `
   SELECT oi.id, oi.codigo, oi.descricao, oi.unidade,
-         round(custo_obra_item(oi.id) * (1 + o.bdi_percentual / 100), 2) AS preco
+         round(custo_obra_item(oi.id) / 100 * (1 + o.bdi_percentual / 100), 2) AS preco
     FROM obra_itens oi JOIN obras o ON o.id = oi.obra_id
    WHERE oi.obra_id = $1 AND oi.tipo = 'composicao'
    ORDER BY oi.codigo`;
@@ -100,7 +100,7 @@ async function contextoObra(c: Cliente, empresaId: string, obraId: string) {
     )
   ).rows[0];
   if (!r) throw naoEncontrado('Obra');
-  const custo = Number(r.custo);
+  const custo = Number(r.custo) / 100;
   return { custoDireto: custo, valorObra: custo * (1 + Number(r.bdi_percentual) / 100) };
 }
 
@@ -237,8 +237,8 @@ export function rotasPropostasObra(banco: Banco) {
           codigo: o.codigo,
           nome: o.nome,
           bdi: Number(o.bdi_percentual),
-          custoDireto: Math.round(Number(o.custo) * 100) / 100,
-          valorObra: Math.round(Number(o.custo) * (1 + Number(o.bdi_percentual) / 100) * 100) / 100,
+          custoDireto: Math.round(Number(o.custo)) / 100,
+          valorObra: Math.round(Number(o.custo) * (1 + Number(o.bdi_percentual) / 100)) / 100,
         })),
         tipos: TIPOS_PROPOSTA.map((t) => ({ id: t, nome: NOMES_TIPO[t] })),
       };

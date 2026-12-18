@@ -8,7 +8,7 @@ import { emTransacao } from '../db.ts';
 import { auditar } from '../auditoria.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
 import { conferirPeriodo, diaQuery, idQuery, lerQuery, opcaoQuery } from '../lib/consulta.ts';
-import { categoriaDoExtrato, ErroOfx, lerOfx } from '../lib/ofx.ts';
+import { categoriaDoExtrato, ErroOfx, lerOfx, type ContaSugerivel } from '../lib/ofx.ts';
 import { empresaDo, exigir } from '../sessao.ts';
 import { baixarParcela } from './financeiro.ts';
 
@@ -168,7 +168,7 @@ async function conciliarTransferencia(c: pg.PoolClient, empresaId: string, usuar
   await marcar(c, l.id, usuarioId, { acao: 'transferencia', transferenciaId: t.id });
 }
 
-function linhaPublica(r: Record<string, any>) {
+function linhaPublica(r: Record<string, any>, plano?: ContaSugerivel[]) {
   return {
     id: r.id,
     extratoId: r.extrato_id,
@@ -199,7 +199,7 @@ function linhaPublica(r: Record<string, any>) {
     transferencia: r.t_id
       ? { id: r.t_id, data: r.t_data, valor: reais(r.t_valor), origem: r.t_origem, destino: r.t_destino, descricao: r.t_descricao, sugestao: !r.transferencia_id }
       : null,
-    categoriaSugerida: r.status === 'pendente' && !r.p_id && !r.t_id ? categoriaDoExtrato(r.descricao, Number(r.valor_centavos)) : null,
+    categoriaSugerida: r.status === 'pendente' && !r.p_id && !r.t_id ? categoriaDoExtrato(r.descricao, Number(r.valor_centavos), plano) : null,
   };
 }
 
@@ -332,7 +332,11 @@ export function rotasConciliacao(banco: Banco) {
           ORDER BY el.data DESC, el.valor_centavos LIMIT 1000`,
         [empresaId, q.contaId ?? null, status, de, ate],
       );
-      return { linhas: r.rows.map(linhaPublica) };
+      // As sugestões de categoria usam o plano de contas da própria empresa (contas ativas que aceitam lançamento).
+      const plano = (
+        await banco.query('SELECT codigo, nome, tipo FROM plano_contas WHERE empresa_id = $1 AND ativo AND aceita_lancamento ORDER BY codigo', [empresaId])
+      ).rows as ContaSugerivel[];
+      return { linhas: r.rows.map((x) => linhaPublica(x, plano)) };
     });
 
     // Parcelas e transferências que podem corresponder à linha.

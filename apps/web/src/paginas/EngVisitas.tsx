@@ -164,10 +164,12 @@ export function EngVisitaDetalhe() {
 
   const urlFoto = (fotoId: string) => `/api${apiBase(obraId!, visitaId!)}/fotos/${fotoId}`;
 
-  function carregar() {
+  // soFotos: depois de enviar foto ou legenda, recarrega só as fotos e assinaturas, sem apagar o que foi digitado e ainda não salvo.
+  function carregar(soFotos = false) {
     return api<VisitaCompleta>(`${apiBase(obraId!, visitaId!)}`)
       .then((r) => {
         setDados(r);
+        if (soFotos) return;
         setData(r.visita.data);
         setResponsavel(r.visita.responsavel ?? '');
         setResponsavelSalvo(r.visita.responsavel ?? '');
@@ -245,7 +247,7 @@ export function EngVisitaDetalhe() {
     } finally {
       setEnviandoFotos(false);
       entrada.value = '';
-      await carregar();
+      await carregar(true);
     }
   }
 
@@ -254,7 +256,7 @@ export function EngVisitaDetalhe() {
     if (legenda.trim() === atual) return;
     try {
       await api(`${apiBase(obraId!, visitaId!)}/fotos/${fotoId}`, { metodo: 'PUT', corpo: { legenda: legenda.trim() || null } });
-      await carregar();
+      await carregar(true);
     } catch (err) {
       setErro((err as Error).message);
     }
@@ -264,7 +266,7 @@ export function EngVisitaDetalhe() {
     if (!window.confirm('Excluir esta foto?')) return;
     try {
       await api(`${apiBase(obraId!, visitaId!)}/fotos/${fotoId}`, { metodo: 'DELETE' });
-      await carregar();
+      await carregar(true);
     } catch (err) {
       setErro((err as Error).message);
     }

@@ -6,7 +6,7 @@
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"></noscript>
 <style>
-@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.17"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
+@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.18"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
 :root { --ink:#1f2328; --muted:#4a4f57; --cinza:#6b7078; --line:#dedbd5; --accent:#1f5fad; --accent-escuro:#174a8a; --soft:#e7eff9; --warn:#78350f; --warnbg:#fdf0d5; --capa:#1f2328; }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; }
@@ -64,7 +64,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <p class="sub">Engenharia, suprimentos, estoque e patrimônio, medições, financeiro e gerencial para construtoras e incorporadoras.</p>
   </div>
   <div class="rod">
-    <p>Versão 1.17 · dezembro de 2026</p>
+    <p>Versão 1.18 · dezembro de 2026</p>
     <p>Para dono, gestor, engenharia, orçamento, compras, almoxarife, financeiro, administrativo e vendas.</p>
   </div>
 </section>
@@ -144,6 +144,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <h3>Somente leitura por pessoa <span class="novo">novo</span></h3>
   <p>Marque <b>Somente leitura</b> no cadastro da pessoa para que ela navegue pelas telas dos módulos liberados sem alterar nada. O dono não pode ficar somente leitura, e quem fica somente leitura perde a marca de administrador.</p>
   <div class="nota"><b>Módulos por pessoa</b>Em Configurações › Usuários e acessos é possível marcar os módulos que cada pessoa vê. O menu mostra só os módulos liberados.</div>
+  <div class="nota"><b>Tela inicial do almoxarife</b>No computador, o almoxarife entra direto no Estoque. No celular, no modo campo, entra na tela de campo.</div>
   <div class="nota"><b>Obras atribuídas</b>Engenheiros de obra e almoxarifes só veem as obras que o dono ou o gestor marcou como responsabilidade deles, no cadastro da obra (Engenharia › Obras).</div>
   <div class="nota"><b>Dados restritos</b>Saldos bancários e fluxo de caixa só aparecem para quem tem acesso a eles. Peça ao dono para ajustar, se precisar.</div>
 </section>
@@ -204,6 +205,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <li><b>Planejamento.</b> Clique em Atualizar pela EAP para criar uma atividade para cada tarefa nova da EAP, com 1 dia. Ajuste início, duração e predecessora. Etapas e subetapas não recebem atividade: as datas delas são as das tarefas abaixo.</li>
     <li><b>Gantt.</b> Uma barra por tarefa. A barra vazada de uma etapa vai do início ao fim das tarefas abaixo dela.</li>
     <li><b>Equipes necessárias.</b> Trabalhadores por dia de cada tipo de mão de obra, no período escolhido.</li>
+    <li><b>Classe dos insumos.</b> As abas Equipes, Materiais e Equipamentos usam a classe do insumo. Os nomes de grupo usados na empresa também valem: Mão de obra, Materiais, Equipamentos e Terceirizados, com ou sem acento.</li>
     <li><b>Materiais necessários.</b> Só os insumos da classe Material, com a quantidade total e a data em que devem estar na obra.</li>
     <li><b>Equipamentos.</b> Só os insumos da classe Equipamento, com a quantidade total e a data em que devem estar na obra.</li>
   </ul>
@@ -232,10 +234,11 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <li><b>Excluir um grupo</b> não apaga nada: os insumos ou serviços dele voltam para Sem grupo.</li>
   </ul>
   <h2>Painel da obra <span class="novo">novo</span></h2>
-  <p>O dono vê, na aba Obras do Painel, um resumo de cada obra: orçado, previsto até a data, executado (medições), realizado (despesas), saldo a executar, SPI e CPI. Também mostra a Curva S, o executado por etapa e a tabela de etapas.</p>
+  <p>O dono vê, na aba Obras do Painel, um resumo de cada obra: orçado, previsto até a data, executado (medições), realizado (despesas), saldo a executar, IDP e IDC. Também mostra a Curva S, o executado por etapa e a tabela de etapas.</p>
   <ul>
     <li><b>Orçado.</b> É o custo direto da planilha. Logo abaixo aparecem o BDI da obra e o total com BDI, que é o valor da planilha.</li>
-    <li><b>SPI</b> = executado ÷ previsto até a data (abaixo de 1 indica atraso). <b>CPI</b> = executado ÷ realizado (abaixo de 1 indica custo acima do executado).</li>
+    <li><b>IDP</b> (índice de desempenho de prazo, em inglês SPI) = executado ÷ previsto até a data (abaixo de 1 indica atraso). <b>IDC</b> (índice de desempenho de custo, em inglês CPI) = executado ÷ realizado (abaixo de 1 indica custo acima do executado). O painel e o Gerencial usam os mesmos nomes.</li>
+    <li><b>Realizado.</b> Soma só as despesas confirmadas da obra. Receitas e lançamentos excluídos não entram.</li>
     <li><b>Adotar datas do planejamento.</b> Põe o início da obra na data da primeira atividade e a previsão de término na data da última atividade.</li>
   </ul>
   <h2>Diagrama de rede <span class="novo">novo</span></h2>
@@ -259,8 +262,8 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <h2>Indicadores</h2>
   <table>
     <tr><th>Indicador</th><th>Como é calculado</th><th>Leitura</th></tr>
-    <tr><td><b>SPI</b></td><td>Executado ÷ previsto</td><td>Abaixo de 1, a obra está atrasada em relação ao planejado.</td></tr>
-    <tr><td><b>CPI</b></td><td>Executado ÷ realizado (despesas confirmadas)</td><td>Abaixo de 1, a obra gasta mais do que o executado.</td></tr>
+    <tr><td><b>IDP</b> (SPI)</td><td>Executado ÷ previsto</td><td>Abaixo de 1, a obra está atrasada em relação ao planejado.</td></tr>
+    <tr><td><b>IDC</b> (CPI)</td><td>Executado ÷ realizado (despesas confirmadas)</td><td>Abaixo de 1, a obra gasta mais do que o executado.</td></tr>
   </table>
   <p><b>Curva S.</b> Mostra previsto, executado e realizado mês a mês. A curva vai até o mês de hoje, ou até o fim do planejamento se ele for depois. Executado e realizado só aparecem até hoje.</p>
   <h2>Tabelas de referência e relatórios</h2>
@@ -281,7 +284,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <li><b>Anotações.</b> Escreva o que foi observado: andamento, pendências e orientações.</li>
   </ul>
   <h2>Fotos da visita</h2>
-  <p>Tire fotos pela câmera do celular ou escolha arquivos. Cada foto aceita uma legenda. Cada visita aceita até 40 fotos, de até 2 MB cada. As fotos são reduzidas automaticamente antes de enviar.</p>
+  <p>Tire fotos pela câmera do celular ou escolha arquivos. Cada foto aceita uma legenda. Cada visita aceita até 40 fotos, de até 2 MB cada. As fotos são reduzidas automaticamente antes de enviar. Enviar, legendar ou excluir uma foto não apaga o que já foi digitado na visita e ainda não foi salvo.</p>
   <h2>Atalhos no Modo campo</h2>
   <p>No Modo campo, o atalho <b>Visitas de acompanhamento</b> abre a lista de obras, e o atalho <b>Relatório de visita</b> leva direto ao relatório. Os dois aparecem para o dono, o gestor e o engenheiro de obra. O Modo campo também está no menu do sistema.</p>
   <h2>Relatório da visita</h2>
@@ -338,7 +341,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   </ul>
   <div class="alerta"><b>Corrija antes de confirmar</b>A mensagem indica o item, o valor da nota e o valor do pedido. Ajuste a ligação ou a nota, e só depois confirme. A nota com divergência não entra no financeiro nem no estoque.</div>
   <h2>Cancelar e reabrir pedido <span class="novo">novo</span></h2>
-  <p>Um pedido cancelado libera a necessidade da obra, que volta a ficar pendente, desde que nenhum outro pedido a use. Se o pedido foi cancelado por engano e não tem nota ligada, clique em Reabrir pedido: ele volta a rascunho e a solicitação volta a ficar atendida. A reabertura é recusada se a solicitação já estiver em outra cotação ou em outro pedido ativo.</p>
+  <p>Um pedido cancelado libera a necessidade da obra, que volta a ficar pendente, desde que nenhum outro pedido a use. Se o pedido foi cancelado por engano e não tem nota ligada, clique em Reabrir pedido: ele volta a rascunho e a solicitação volta a ficar atendida. A reabertura é recusada se outro pedido ativo da mesma solicitação já comprar os mesmos itens. Numa cotação dividida entre fornecedores, cada pedido compra itens diferentes, então um pedido cancelado pode ser reaberto mesmo com o outro pedido ativo.</p>
   <h2>Conferência de unidades <span class="novo">novo</span></h2>
   <p>Em Suprimentos › Conferência de unidades aparecem as linhas das notas cuja unidade do insumo é diferente da unidade do pedido. Informe quantas unidades do insumo cabem em uma unidade de compra (por exemplo, 1 barra = 12 metros). O fator fica gravado na linha da nota.</p>
   <h2>Vincular e dividir itens da nota <span class="novo">novo</span></h2>
@@ -400,14 +403,14 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <li><span><b>Abra a saída.</b> Em Suprimentos › Estoque, escolha a obra e vá até Saída de material.</span></li>
     <li><span><b>Colaborador.</b> Escolha quem pegou o material. A lista traz os colaboradores cadastrados em Administrativo.</span></li>
     <li><span><b>Etapa e dados.</b> Escolha a etapa da EAP, a data e, se precisar, uma observação.</span></li>
-    <li><span><b>Leia a etiqueta.</b> Use a câmera (Ler QR com a câmera) ou digite o código. O sistema mostra o insumo e o saldo. Não aceita etiqueta de outra obra, sem saldo ou de outra etapa.</span></li>
+    <li><span><b>Leia a etiqueta.</b> Clique em <b>Ler QR</b>: a câmera abre e lê o QR da etiqueta. Também dá para escolher uma foto da etiqueta, usar um leitor USB ou digitar o código. O sistema mostra o insumo e o saldo. Não aceita etiqueta de outra obra, sem saldo ou de outra etapa.</span></li>
     <li><span><b>Quantidade e registro.</b> Informe quanto sai de cada insumo e registre. A saída recebe um número (SAI-0001…) e o saldo da etiqueta diminui. Quem registra, o almoxarife, fica gravado como quem entregou.</span></li>
   </ol>
   <h2>Colaboradores</h2>
   <p>Quem retira material é um colaborador do cadastro do Administrativo; não há cadastro separado no estoque. Quem deixa a empresa deve ser desativado no cadastro de colaboradores: some da lista de saída, mas o histórico fica.</p>
   <h2>Transferir entre estoques</h2>
-  <p>Para mover material de um estoque para outro, use Transferir entre estoques: insumo, etapa, origem, destino, quantidade e data. A transferência não gera etiqueta nova, e a etiqueta continua ligada ao estoque de origem.</p>
-  <div class="nota"><b>Prefira receber no estoque certo</b>Como a etiqueta não muda na transferência, o ideal é escolher o estoque certo ao receber a nota, e não transferir depois.</div>
+  <p>Para mover material de um estoque para outro, use Transferir entre estoques: insumo, etapa, origem, destino, quantidade e data. A saída na origem baixa as etiquetas desse insumo e etapa, das entradas mais antigas para as mais novas. O destino ganha uma etiqueta nova, com a quantidade transferida, para imprimir e colar no material.</p>
+  <div class="nota"><b>Imprima a etiqueta nova</b>Depois de transferir, imprima as etiquetas do estoque de destino. A etiqueta antiga continua valendo só para o saldo que ficou na origem.</div>
 </section>
 
 <!-- 6 FERRAMENTAS E EQUIPAMENTOS -->
@@ -435,7 +438,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <h2>Retirada e devolução</h2>
   <p>O almoxarife, o engenheiro de obra e o dono registram a retirada e a devolução. Quem não é dono só registra para as obras atribuídas a ele.</p>
   <ol class="passos">
-    <li><span><b>Retirar.</b> Abra o bem (ou leia a etiqueta com o botão <b>Ler QR</b>), escolha a obra, informe quem está retirando e registre. O bem passa a estar em uso naquela obra.</span></li>
+    <li><span><b>Retirar.</b> Abra o bem (ou leia a etiqueta com o botão <b>Ler QR</b>, pela câmera, por uma foto ou por um leitor USB), escolha a obra, informe quem está retirando e registre. O bem passa a estar em uso naquela obra.</span></li>
     <li><span><b>Devolver.</b> Abra o bem em uso, escolha o estado (Bom, disponível, ou Precisa de manutenção) e registre. O bem volta para o estoque de ferramentas ou vai para manutenção.</span></li>
   </ol>
   <h2>Situação do bem</h2>
@@ -556,9 +559,10 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   </ul>
   <p>Nada é salvo na leitura: confira e salve. Se a pessoa não estiver cadastrada, o sistema avisa. Com várias parcelas, ajuste o parcelamento. A categoria você escolhe.</p>
   <h2>Permuta como forma de pagamento <span class="novo">novo</span></h2>
-  <p>Permuta é uma forma de pagamento disponível em parcelas, vendas, autorizações de pagamento, notas, contratos e propostas, junto com PIX, boleto, transferência, cartão, dinheiro, cheque e débito automático. Escolha Permuta quando o pagamento for feito com um bem ou direito, e não com dinheiro.</p>
+  <p>Permuta é uma forma de pagamento disponível em parcelas, vendas, autorizações de pagamento, notas, contratos e propostas, junto com PIX, boleto, transferência, cartão, dinheiro, cheque e débito automático. Escolha Permuta quando o pagamento for feito com um bem ou direito, e não com dinheiro. O romaneio da permuta sai com a razão social da sua empresa na linha de assinatura da construtora.</p>
   <h2>Bancos, caixa e conciliação (OFX)</h2>
   <p>Cadastre cada conta e o caixa; os saldos têm acesso restrito. Para conciliar, baixe o extrato OFX no internet banking, importe em Financeiro › Conciliação OFX, escolha a conta e concilie cada linha, ou marque como ignorada (tarifas, por exemplo). Faça isso pelo menos uma vez por semana.</p>
+  <p>Ao lançar uma linha do extrato, o sistema sugere a categoria pelo histórico: tarifa bancária, juros, impostos, pedágio, energia ou rendimento de aplicação. A sugestão usa as contas do plano de contas da sua empresa. Se nenhuma conta do plano combinar, a categoria fica em branco para você escolher.</p>
 </section>
 
 <!-- 10 GERENCIAL -->
@@ -568,16 +572,16 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <table>
     <tr><th>Submenu</th><th>Telas em abas</th></tr>
     <tr><td>Gerencial Financeiro</td><td>DRE gerencial e Fluxo de caixa</td></tr>
-    <tr><td>Gerencial Obras</td><td>Acompanhamento de obra (Curva S, SPI e CPI) e Produção por equipe</td></tr>
+    <tr><td>Gerencial Obras</td><td>Acompanhamento de obra (Curva S, IDP e IDC) e Produção por equipe</td></tr>
     <tr><td>Gerencial Administrativo</td><td>Indicadores</td></tr>
   </table>
   <p>Fora dos submenus ficam Relatórios gerais, Autorizações de pagamento e Aprovações.</p>
   <h2>DRE e fluxo de caixa</h2>
   <p>O DRE mostra receitas, custos e despesas por período, com as linhas do plano de contas. O custo das obras aparece como (−) Custo de produção de obras. O fluxo de caixa mostra entradas e saídas, e tem acesso restrito.</p>
   <h2>Acompanhamento de obra e Curva S</h2>
-  <p>Mostra, por obra, o previsto, o executado e o realizado mês a mês, com SPI e CPI. Use na reunião mensal de obra para ver se cronograma e custo estão no caminho.</p>
+  <p>Mostra, por obra, o previsto, o executado e o realizado mês a mês, com IDP e IDC. Use na reunião mensal de obra para ver se cronograma e custo estão no caminho.</p>
   <h2>Indicadores</h2>
-  <p>Resumo da empresa: obras em andamento, medições pendentes, contratos e autorizações aguardando aprovação.</p>
+  <p>Resumo da empresa: obras em andamento, medições pendentes, contratos e autorizações aguardando aprovação. Os indicadores são os de uma construtora, como margem bruta, que é quanto sobra de cada R$ 100 vendidos depois de pagar o custo das obras.</p>
   <h2>Aprovações</h2>
   <p>A fila reúne o que está esperando aprovação, como pedidos, contratos, medições e autorizações de pagamento.</p>
   <table>
@@ -660,7 +664,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <tr><td>Todo mês</td><td>Faça as medições de cada contrato e gere as autorizações de pagamento. Confira a Curva S e o DRE. Confira a depreciação dos bens. Faça um backup da empresa.</td><td>Engenharia, administrativo, dono</td></tr>
     <tr><td>Ao encerrar contrato</td><td>Confirme as medições e a liberação da caução.</td><td>Engenharia, dono</td></tr>
   </table>
-  <div class="nota"><b>Reunião de obra</b>Uma vez por semana, abra o acompanhamento de cada obra: o SPI mostra o atraso do cronograma e o CPI mostra se o gasto está dentro do executado.</div>
+  <div class="nota"><b>Reunião de obra</b>Uma vez por semana, abra o acompanhamento de cada obra: o IDP mostra o atraso do cronograma e o IDC mostra se o gasto está dentro do executado.</div>
 </section>
 
 <!-- 14 DÚVIDAS E GLOSSÁRIO -->
@@ -699,7 +703,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <tr><td>Categoria</td><td>Grupo do plano de contas (por exemplo, 3.7 Serviços terceirizados).</td></tr>
     <tr><td>Centro de custo</td><td>Onde a despesa é apropriada, normalmente a obra.</td></tr>
     <tr><td>Cotação</td><td>Pedido de preços enviado a fornecedores, com o mapa para comparar as respostas.</td></tr>
-    <tr><td>CPI</td><td>Executado dividido pelo realizado. Abaixo de 1, o gasto está acima do executado.</td></tr>
+    <tr><td>CPI</td><td>Nome em inglês do IDC.</td></tr>
     <tr><td>Curva S</td><td>Gráfico mensal de previsto, executado e realizado da obra.</td></tr>
     <tr><td>Depreciação linear</td><td>Redução do valor de um bem por igual a cada mês, durante a vida útil.</td></tr>
     <tr><td>Descontos</td><td>Valores deduzidos do pagamento ao terceiro (adiantamento, alimentação, EPI).</td></tr>
@@ -707,13 +711,15 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <tr><td>EAP</td><td>Estrutura analítica da obra: etapas, subetapas e tarefas onde o orçamento é lançado.</td></tr>
     <tr><td>Etiqueta QR</td><td>Etiqueta com código de barras em QR, fixa para cada entrada de estoque e para cada bem do patrimônio.</td></tr>
     <tr><td>Frete CIF</td><td>Frete incluso no preço do fornecedor; não aparece separado no pedido.</td></tr>
+    <tr><td>IDC</td><td>Índice de desempenho de custo: executado dividido pelo realizado. Abaixo de 1, o gasto está acima do executado.</td></tr>
+    <tr><td>IDP</td><td>Índice de desempenho de prazo: executado dividido pelo previsto. Abaixo de 1, a obra está atrasada.</td></tr>
     <tr><td>Medição</td><td>Registro do que foi executado num período, por quantitativos, percentual ou valor.</td></tr>
     <tr><td>Orçado</td><td>Quantidade ou custo previsto no orçamento da obra.</td></tr>
     <tr><td>Patrimônio</td><td>Ferramentas e equipamentos próprios da construtora, cadastrados com valor e vida útil.</td></tr>
     <tr><td>Pedido de compra</td><td>Compra aprovada com um fornecedor, gerada a partir da cotação. Vale para o recebimento e a despesa.</td></tr>
     <tr><td>Retenções</td><td>Percentuais descontados de cada pagamento: caução, ISS, INSS, IR e PIS/COFINS/CSLL.</td></tr>
     <tr><td>Saldo a contratar</td><td>Orçado menos o já contratado e o já medido de um serviço na obra.</td></tr>
-    <tr><td>SPI</td><td>Executado dividido pelo previsto. Abaixo de 1, a obra está atrasada.</td></tr>
+    <tr><td>SPI</td><td>Nome em inglês do IDP.</td></tr>
     <tr><td>Valor contábil</td><td>O que ainda resta de um bem depois da depreciação acumulada.</td></tr>
   </table>
 </section>

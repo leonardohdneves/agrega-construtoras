@@ -177,6 +177,20 @@ export function montarEquipes(atividades: AtividadeEquipe[], horasDia: number, g
 /** Classes SINAPI que não são compradas como material: mão de obra, equipamento (locado) e serviço terceirizado. */
 const CLASSES_NAO_COMPRADAS = new Set(['Mao_obra', 'Equipamento', 'Terceirizados']);
 
+/**
+ * Classe SINAPI de um grupo de insumo, aceitando a grafia da empresa (ex.: "Mão de obra", "Materiais", "Equipamentos").
+ * Sem correspondência, devolve o grupo como está.
+ */
+export function classeSinapi(grupo: string | null): string | null {
+  if (!grupo) return null;
+  const g = grupo.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (g.includes('mao')) return 'Mao_obra';
+  if (g.includes('equip')) return 'Equipamento';
+  if (g.includes('terceir')) return 'Terceirizados';
+  if (g.includes('materia')) return 'Material';
+  return grupo;
+}
+
 export type InsumoAtividade = { codigo: string; descricao: string; unidade: string; grupo: string | null; quantidade: number };
 export type AtividadeCompra = { id: string; descricao: string; inicio: string; insumos: InsumoAtividade[] };
 
@@ -188,7 +202,8 @@ export function montarCompras(atividades: AtividadeCompra[], classe?: string) {
   const porInsumo = new Map<string, { codigo: string; descricao: string; unidade: string; grupo: string | null; total: number; primeira: string; usos: { atividade: string; inicio: string; quantidade: number }[] }>();
   for (const a of atividades) {
     for (const i of a.insumos) {
-      if (classe ? i.grupo !== classe : i.grupo && CLASSES_NAO_COMPRADAS.has(i.grupo)) continue;
+      const c = classeSinapi(i.grupo);
+      if (classe ? c !== classe : c && CLASSES_NAO_COMPRADAS.has(c)) continue;
       let e = porInsumo.get(i.codigo);
       if (!e) porInsumo.set(i.codigo, (e = { codigo: i.codigo, descricao: i.descricao, unidade: i.unidade, grupo: i.grupo, total: 0, primeira: a.inicio, usos: [] }));
       e.total += i.quantidade;

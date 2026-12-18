@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { api, lerNumero } from '../api';
 import { opcoesEap } from '../componentes/eapOpcoes';
-import { LeitorCodigo } from '../componentes/LeitorCodigo';
+import { LeitorEtiqueta } from '../componentes/LeitorEtiqueta';
 import { qrSvg } from '../qr';
 
 type Apropriacao = { obraId: string; obraCodigo: string; estoqueId: string | null; estoqueNome: string | null; eapNoId: string; eapCodigo: string; eapDescricao: string; quantidade: number };
@@ -480,7 +480,7 @@ export function SupEstoque() {
 
           <form className="card form" onSubmit={registrarTransferencia}>
             <h2>Transferir entre estoques</h2>
-            <p className="muted small">Sai do estoque de origem e entra no de destino, na mesma etapa e data. A etiqueta continua com o estoque de origem.</p>
+            <p className="muted small">Sai do estoque de origem e entra no de destino, na mesma etapa e data. A saída baixa as etiquetas da origem e o destino ganha uma etiqueta nova para imprimir.</p>
             <div className="campos">
               <label className="campo">
                 <span>Insumo da obra</span>
@@ -531,7 +531,7 @@ export function SupEstoque() {
         </>
       )}
 
-      {leitor && <LeitorCodigo aoLer={(chave) => lerEtiqueta(chave)} aoFechar={() => setLeitor(false)} ocupado={ocupado} />}
+      {leitor && <LeitorEtiqueta titulo="Ler a etiqueta do insumo" aoLer={(texto) => { setLeitor(false); lerEtiqueta(texto); }} aoFechar={() => setLeitor(false)} ocupado={ocupado} />}
     </div>
   );
 }

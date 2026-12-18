@@ -41,8 +41,22 @@ test('valores e erros', () => {
 });
 
 test('sugere categoria para tarifas e rendimentos', () => {
-  assert.equal(categoriaDoExtrato('TARIFA PACOTE SERVICOS', -8990), '8.2');
-  assert.equal(categoriaDoExtrato('IOF', -120), '8.1');
-  assert.equal(categoriaDoExtrato('REND PAGO APLIC AUT', 4500), '8.4');
+  // Plano padrão da construtora.
+  assert.equal(categoriaDoExtrato('TARIFA PACOTE SERVICOS', -8990), '10.3');
+  assert.equal(categoriaDoExtrato('IOF', -120), '10.2');
+  assert.equal(categoriaDoExtrato('REND PAGO APLIC AUT', 4500), '10.4');
+  assert.equal(categoriaDoExtrato('PAGTO DAS SIMPLES NACIONAL', -50000), '2.1');
+  assert.equal(categoriaDoExtrato('SEM PARAR PEDAGIO', -3200), '5.6');
+  assert.equal(categoriaDoExtrato('ENERGISA CONTA ENERGIA', -42000), '8.2');
   assert.equal(categoriaDoExtrato('PIX RECEBIDO', 4500), null);
+  // Outro plano (concreteira): a conta é achada pelo nome, com o código desse plano.
+  const concreteira = [
+    { codigo: '8.1', nome: 'Juros e multas pagos', tipo: 'despesa' },
+    { codigo: '8.2', nome: 'Tarifas bancárias', tipo: 'despesa' },
+    { codigo: '8.4', nome: 'Rendimentos de aplicações', tipo: 'receita' },
+  ];
+  assert.equal(categoriaDoExtrato('TARIFA PACOTE SERVICOS', -8990, concreteira), '8.2');
+  assert.equal(categoriaDoExtrato('REND PAGO APLIC AUT', 4500, concreteira), '8.4');
+  // Sem conta com esse nome no plano, não sugere.
+  assert.equal(categoriaDoExtrato('SEM PARAR PEDAGIO', -3200, concreteira), null);
 });

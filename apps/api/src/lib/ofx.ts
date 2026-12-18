@@ -110,17 +110,51 @@ export function lerOfx(texto: string): ExtratoOfx {
   };
 }
 
-/** Sugestão de categoria para lançamentos que só aparecem no extrato (tarifas, rendimentos…). */
-export function categoriaDoExtrato(descricao: string, valor: number): string | null {
-  const d = descricao.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+/** Conta do plano usada como sugestão: código e nome, como estão no plano de contas da empresa. */
+export type ContaSugerivel = { codigo: string; nome: string; tipo?: string };
+
+// Contas do plano padrão da construtora, para quando o plano da empresa não é informado.
+const PLANO_BASE: ContaSugerivel[] = [
+  { codigo: '2.1', nome: 'Impostos sobre faturamento (RET, Simples, ISS, PIS, COFINS)', tipo: 'despesa' },
+  { codigo: '5.6', nome: 'Pedágios e estadias', tipo: 'despesa' },
+  { codigo: '8.2', nome: 'Energia, água, internet e telefone', tipo: 'despesa' },
+  { codigo: '10.2', nome: 'Juros e multas pagos', tipo: 'despesa' },
+  { codigo: '10.3', nome: 'Tarifas bancárias', tipo: 'despesa' },
+  { codigo: '10.4', nome: 'Rendimentos de aplicações', tipo: 'receita' },
+];
+
+// Cada tipo de linha do extrato procura a conta pelo nome, e não pelo código: o código muda de um plano para outro
+// (construtora e concreteira) e a empresa pode ter renumerado o seu.
+const NOMES: Record<string, RegExp> = {
+  tarifa: /TARIFAS? BANCARIA/,
+  juros: /JUROS E MULTAS PAGOS/,
+  imposto: /SIMPLES|IMPOSTOS SOBRE (O )?FATURAMENTO/,
+  pedagio: /PEDAGIO/,
+  utilidades: /ENERGIA/,
+  rendimento: /RENDIMENTOS? DE APLICAC/,
+};
+
+const semAcento = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+
+function tipoDaLinha(d: string, valor: number): keyof typeof NOMES | null {
   if (valor < 0) {
-    if (/\bTAR(IFA)?\b|\bTAR\.|PACOTE (DE )?SERV|CESTA|MANUT(ENCAO)? CONTA|ANUIDADE/.test(d)) return '8.2';
-    if (/\bIOF\b|\bJUROS\b|\bENCARGO|\bMULTA\b|CHEQUE ESPECIAL|\bMORA\b/.test(d)) return '8.1';
-    if (/\bDAS\b|SIMPLES NAC|\bDARF\b|\bGPS\b|\bINSS\b|\bFGTS\b/.test(d)) return /\bDAS\b|SIMPLES/.test(d) ? '2.1' : null;
-    if (/PEDAGIO|SEM PARAR|CONECTCAR|VELOE/.test(d)) return '4.7';
-    if (/\bENERGIA\b|\bENERGISA\b|\bCELPE\b|\bCEMIG\b|\bTELEFON|\bINTERNET\b|\bAGUA\b|SANEAMENTO/.test(d)) return '6.2';
-  } else {
-    if (/RENDIMENTO|REND\.? ?PAGO|APLIC|\bCDB\b|RESGATE/.test(d) && /REND/.test(d)) return '8.4';
-  }
+    if (/\bTAR(IFA)?\b|\bTAR\.|PACOTE (DE )?SERV|CESTA|MANUT(ENCAO)? CONTA|ANUIDADE/.test(d)) return 'tarifa';
+    if (/\bIOF\b|\bJUROS\b|\bENCARGO|\bMULTA\b|CHEQUE ESPECIAL|\bMORA\b/.test(d)) return 'juros';
+    if (/\bDAS\b|SIMPLES NAC/.test(d)) return 'imposto';
+    if (/PEDAGIO|SEM PARAR|CONECTCAR|VELOE/.test(d)) return 'pedagio';
+    if (/\bENERGIA\b|\bENERGISA\b|\bCELPE\b|\bCEMIG\b|\bTELEFON|\bINTERNET\b|\bAGUA\b|SANEAMENTO/.test(d)) return 'utilidades';
+  } else if (/RENDIMENTO|REND\.? ?PAGO|APLIC|\bCDB\b|RESGATE/.test(d) && /REND/.test(d)) return 'rendimento';
   return null;
+}
+
+/**
+ * Sugestão de categoria para lançamentos que só aparecem no extrato (tarifas, rendimentos…): o código da conta
+ * do plano da empresa cujo nome corresponde ao tipo da linha. Sem conta correspondente, não sugere nada.
+ */
+export function categoriaDoExtrato(descricao: string, valor: number, plano: ContaSugerivel[] = PLANO_BASE): string | null {
+  const tipo = tipoDaLinha(semAcento(descricao), valor);
+  if (!tipo) return null;
+  const natureza = valor < 0 ? 'despesa' : 'receita';
+  const conta = plano.find((c) => (!c.tipo || c.tipo === natureza) && NOMES[tipo].test(semAcento(c.nome)));
+  return conta?.codigo ?? null;
 }

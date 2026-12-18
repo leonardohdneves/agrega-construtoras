@@ -6,6 +6,7 @@ import { api, formatarData, formatarMoeda, hojeLocal, lerNumero } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
 import { Assinatura, Selo, useCadastrosCompra, nomeFornecedor } from '../componentes/Suprimentos';
 import { SelectUnidade } from '../componentes/SelectUnidade';
+import { useSessao } from '../sessao';
 
 type Status = 'aberta' | 'compensada' | 'cancelada';
 const SELO_PERMUTA: Record<Status, { texto: string; classe: string }> = {
@@ -331,6 +332,7 @@ function Totais({ p }: { p: Permuta }) {
 
 export function PermutaRomaneio() {
   const { id } = useParams();
+  const { empresa } = useSessao();
   const [p, setP] = useState<Permuta | null>(null);
   const [erro, setErro] = useState('');
   useEffect(() => {
@@ -376,7 +378,7 @@ export function PermutaRomaneio() {
         <p>{t.tornaTipo === 'nenhuma' ? 'Sem torna.' : t.tornaTipo === 'pagar' ? <>Torna a pagar pela construtora: <strong>{formatarMoeda(t.torna)}</strong></> : <>Torna a receber do fornecedor: <strong>{formatarMoeda(t.torna)}</strong></>}</p>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 32, marginTop: 40 }}>
-        <Assinatura nome="Agrega ERP" papel="Pela construtora" />
+        <Assinatura nome={empresa?.razaoSocial || empresa?.nomeFantasia || ''} papel="Pela construtora" />
         <Assinatura nome={p.fornecedor.razaoSocial} papel="Pelo fornecedor" />
       </div>
       <p className="small muted" style={{ marginTop: 16 }}>Emissão da nota fiscal pendente, a cargo do contador. Documento de controle da permuta, sem valor fiscal.</p>

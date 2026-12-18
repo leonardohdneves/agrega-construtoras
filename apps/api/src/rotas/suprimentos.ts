@@ -1212,11 +1212,38 @@ export function rotasSuprimentos(banco: Banco) {
         if (qtd > saldo + 0.0005) throw new ErroHttp(400, `Saldo insuficiente no estoque de origem nesta etapa: ${saldo.toLocaleString('pt-BR')} disponível.`);
         const referencia = (await c.query('SELECT gen_random_uuid() AS id')).rows[0].id as string;
         const obs = d.observacao ?? 'Transferência entre estoques';
-        await c.query(
-          `INSERT INTO estoque_movimentos (empresa_id, obra_id, obra_estoque_id, obra_item_id, eap_no_id, data, tipo, quantidade, observacao, criado_por_id, transferencia_ref)
-           VALUES ($1,$2,$3,$4,$5,$6,'saida',$7,$8,$9,$10)`,
-          [empresaId, d.obraId, origem, d.obraItemId, d.eapNoId, d.data, qtd, obs, u.id, referencia],
-        );
+        // A saída baixa as etiquetas do estoque de origem, das mais antigas para as mais novas, para que a soma das
+        // etiquetas continue igual ao saldo. A entrada no destino gera a etiqueta nova. O que não tiver etiqueta
+        // (estoque lançado antes das etiquetas) sai sem etiqueta.
+        const etiquetasOrigem = (
+          await c.query(
+            `SELECT m.id, (m.quantidade - coalesce((SELECT sum(s.quantidade) FROM estoque_movimentos s WHERE s.etiqueta_id = m.id), 0))::float AS saldo
+               FROM estoque_movimentos m
+              WHERE m.empresa_id = $1 AND m.obra_id = $2 AND m.obra_estoque_id = $3 AND m.obra_item_id = $4 AND m.eap_no_id = $5
+                AND m.tipo = 'entrada'
+              ORDER BY m.data, m.criado_em, m.id
+              FOR UPDATE OF m`,
+            [empresaId, d.obraId, origem, d.obraItemId, d.eapNoId],
+          )
+        ).rows as { id: string; saldo: number }[];
+        let falta = qtd;
+        for (const et of etiquetasOrigem) {
+          if (falta <= 0.0005) break;
+          const parte = Math.round(Math.min(falta, Number(et.saldo)) * 1000) / 1000;
+          if (parte <= 0) continue;
+          await c.query(
+            `INSERT INTO estoque_movimentos (empresa_id, obra_id, obra_estoque_id, obra_item_id, eap_no_id, data, tipo, quantidade, observacao, criado_por_id, transferencia_ref, etiqueta_id)
+             VALUES ($1,$2,$3,$4,$5,$6,'saida',$7,$8,$9,$10,$11)`,
+            [empresaId, d.obraId, origem, d.obraItemId, d.eapNoId, d.data, parte, obs, u.id, referencia, et.id],
+          );
+          falta = Math.round((falta - parte) * 1000) / 1000;
+        }
+        if (falta > 0.0005)
+          await c.query(
+            `INSERT INTO estoque_movimentos (empresa_id, obra_id, obra_estoque_id, obra_item_id, eap_no_id, data, tipo, quantidade, observacao, criado_por_id, transferencia_ref)
+             VALUES ($1,$2,$3,$4,$5,$6,'saida',$7,$8,$9,$10)`,
+            [empresaId, d.obraId, origem, d.obraItemId, d.eapNoId, d.data, falta, obs, u.id, referencia],
+          );
         await c.query(
           `INSERT INTO estoque_movimentos (empresa_id, obra_id, obra_estoque_id, obra_item_id, eap_no_id, data, tipo, quantidade, observacao, criado_por_id, transferencia_ref)
            VALUES ($1,$2,$3,$4,$5,$6,'entrada',$7,$8,$9,$10)`,
@@ -2442,7 +2469,7 @@ export function rotasSuprimentos(banco: Banco) {
     });
 
     // Reabre um pedido cancelado: volta para rascunho. Só vale se nenhuma nota estiver ligada a ele
-    // e se a compra não tiver sido refeita em outra cotação.
+    // e se os mesmos itens não tiverem sido comprados em outro pedido ativo.
     app.post<{ Params: { id: string } }>('/pedidos/:id/reabrir', async (req) => {
       const empresaId = empresaDo(req);
       const u = usuarioDe(req);
@@ -2456,8 +2483,20 @@ export function rotasSuprimentos(banco: Banco) {
           const sol = (await c.query('SELECT status FROM solicitacoes_compra WHERE id = $1 FOR UPDATE', [origem.solicitacao_id])).rows[0];
           if (sol && !['finalizada', 'atendida'].includes(sol.status))
             throw new ErroHttp(409, 'A solicitação deste pedido está sendo cotada de novo. Cancele a cotação em andamento antes de reabrir o pedido.');
-          const outraCompra = (await c.query("SELECT 1 FROM pedidos_compra WHERE solicitacao_id = $1 AND id <> $2 AND status NOT IN ('cancelado')", [origem.solicitacao_id, p.id])).rowCount;
-          if (outraCompra) throw new ErroHttp(409, 'Esta solicitação já tem outro pedido ativo. Não dá para reabrir este.');
+          // Só bloqueia quando outro pedido ativo da solicitação compra os mesmos itens (a compra foi refeita).
+          // Numa cotação dividida entre fornecedores, os outros pedidos cobrem itens diferentes e não impedem a reabertura.
+          const outraCompra = (
+            await c.query(
+              `SELECT 1 FROM pedidos_compra op
+                 JOIN pedidos_itens oi ON oi.pedido_id = op.id
+                WHERE op.solicitacao_id = $1 AND op.id <> $2 AND op.status <> 'cancelado'
+                  AND EXISTS (SELECT 1 FROM pedidos_itens pi WHERE pi.pedido_id = $2
+                               AND COALESCE(pi.insumo_id::text, lower(pi.descricao)) = COALESCE(oi.insumo_id::text, lower(oi.descricao)))
+                LIMIT 1`,
+              [origem.solicitacao_id, p.id],
+            )
+          ).rowCount;
+          if (outraCompra) throw new ErroHttp(409, 'Outro pedido ativo desta solicitação já compra os mesmos itens. Não dá para reabrir este.');
           if (sol?.status === 'finalizada') await c.query("UPDATE solicitacoes_compra SET status = 'atendida', atualizado_em = now() WHERE id = $1", [origem.solicitacao_id]);
         }
         // As necessidades que o pedido cobria voltam a comprada, se ainda estiverem pendentes.
