@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { api, type Empresa, type Usuario } from './api';
-import { entrarComChaveDeAcesso } from './componentes/chaveAcesso';
+import { entrarComChaveDeAcesso, marcarEntrouComSenha } from './componentes/chaveAcesso';
 import { esquecerNovidadesVistas } from './novidades';
 
 export type Cobranca = {
@@ -59,6 +59,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const entrar = useCallback(
     async (email: string, senha: string) => {
       await api('/auth/entrar', { corpo: { email, senha } });
+      marcarEntrouComSenha();
       esquecerNovidadesVistas();
       await recarregar();
     },

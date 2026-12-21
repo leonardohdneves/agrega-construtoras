@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, formatarData, NOMES_PERFIL } from '../api';
-import { cadastrarChaveDeAcesso, chaveDeAcessoDisponivel } from '../componentes/chaveAcesso';
+import { cadastrarChaveDeAcesso, chaveDeAcessoDisponivel, marcarBiometriaCadastrada, prepararCadastro } from '../componentes/chaveAcesso';
 import { useSessao } from '../sessao';
 
 type ChaveAcesso = { id: string; nome: string; criadoEm: string; ultimoUso: string | null };
@@ -14,9 +14,18 @@ function ChavesDeAcesso() {
   const [ok, setOk] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const carregar = useCallback(() => {
-    api<{ chaves: ChaveAcesso[] }>('/auth/passkeys').then((r) => setChaves(r.chaves)).catch((e) => setErro((e as Error).message));
+    api<{ chaves: ChaveAcesso[] }>('/auth/passkeys')
+      .then((r) => {
+        setChaves(r.chaves);
+        if (r.chaves.length === 0) marcarBiometriaCadastrada(false); // sem aparelho na conta, a marca deste aparelho não vale mais
+      })
+      .catch((e) => setErro((e as Error).message));
   }, []);
   useEffect(carregar, [carregar]);
+  // Busca as opções antes do toque (iPhone): o cadastro abre o rosto ou a digital direto no botão.
+  useEffect(() => {
+    if (chaveDeAcessoDisponivel()) prepararCadastro().catch(() => {});
+  }, []);
 
   async function cadastrar() {
     setErro('');
