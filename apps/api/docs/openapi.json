@@ -20181,7 +20181,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:196"
+        "x-fonte": "src/rotas/comercial.ts:197"
       }
     },
     "/api/com/clientes": {
@@ -20287,7 +20287,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:221"
+        "x-fonte": "src/rotas/comercial.ts:222"
       }
     },
     "/api/com/vendas": {
@@ -20326,7 +20326,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:246",
+        "x-fonte": "src/rotas/comercial.ts:247",
         "parameters": [
           {
             "name": "vendedorId",
@@ -20583,7 +20583,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:311"
+        "x-fonte": "src/rotas/comercial.ts:312"
       }
     },
     "/api/com/vendas/{id}": {
@@ -20632,7 +20632,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:274"
+        "x-fonte": "src/rotas/comercial.ts:275"
       },
       "put": {
         "requestBody": {
@@ -20865,7 +20865,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:335"
+        "x-fonte": "src/rotas/comercial.ts:336"
       }
     },
     "/api/com/vendas/{id}/enviar": {
@@ -20914,7 +20914,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:356"
+        "x-fonte": "src/rotas/comercial.ts:357"
       }
     },
     "/api/com/vendas/{id}/aprovar": {
@@ -20961,7 +20961,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:367"
+        "x-fonte": "src/rotas/comercial.ts:368"
       }
     },
     "/api/com/vendas/{id}/reprovar": {
@@ -21029,7 +21029,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:380"
+        "x-fonte": "src/rotas/comercial.ts:381"
       }
     },
     "/api/com/vendas/{id}/cancelar": {
@@ -21099,7 +21099,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:394"
+        "x-fonte": "src/rotas/comercial.ts:395"
       }
     },
     "/api/com/vendas/{id}/finalizar-entrega": {
@@ -21231,7 +21231,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:428"
+        "x-fonte": "src/rotas/comercial.ts:429"
       }
     },
     "/api/com/relatorios": {
@@ -21271,7 +21271,7 @@
             "vendedor"
           ]
         },
-        "x-fonte": "src/rotas/comercial.ts:482"
+        "x-fonte": "src/rotas/comercial.ts:483"
       }
     },
     "/api/com/propostas": {

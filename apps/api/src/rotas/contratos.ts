@@ -131,7 +131,7 @@ async function lancamentosComOutraCategoria(c: Cliente, empresaId: string, contr
   return r.rows.map((x) => x.id as string);
 }
 
-async function detalharContrato(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean }) {
+async function detalharContrato(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean; somenteLeitura?: boolean }) {
   const k = (
     await c.query(
       `SELECT k.*, f.razao_social, f.nome_fantasia, f.cnpj_cpf, f.telefone, f.email, f.cidade, f.uf, f.chave_pix, f.endereco AS fornecedor_endereco, eg.endereco AS obra_endereco,
@@ -427,7 +427,7 @@ async function gravarItensContrato(c: Cliente, empresaId: string, contratoId: st
 
 // ---------------------------------------------------------------- medição
 
-async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean }) {
+async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean; somenteLeitura?: boolean }) {
   if (!UUID.test(id)) throw naoEncontrado('Medição');
   const m = (
     await c.query(
@@ -710,7 +710,7 @@ export async function registrarMedicaoDaNota(c: Cliente, empresaId: string, n: R
 
 // ---------------------------------------------------------------- autorização de pagamento
 
-async function detalharAutorizacao(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean }) {
+async function detalharAutorizacao(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean; somenteLeitura?: boolean }) {
   if (!UUID.test(id)) throw naoEncontrado('Autorização');
   const a = (
     await c.query(

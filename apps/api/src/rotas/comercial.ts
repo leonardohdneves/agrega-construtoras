@@ -8,6 +8,7 @@ import { cnpjValido } from '../lib/cnpj.ts';
 import { cpfValido, hojeBrasil } from '../lib/frota.ts';
 import { ErroHttp, naoEncontrado } from '../lib/erros.ts';
 import { empresaDo, exigir } from '../sessao.ts';
+import { semAcoesParaLeitor } from '../lib/aprovacao.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -298,13 +299,13 @@ export function rotasComercial(banco: Banco) {
         })),
         adicionais,
         faturamento: { ...fat, parcelas: lanc },
-        pode: {
+        pode: semAcoesParaLeitor(u, {
           finalizar: !r.lancamento_id && !r.entrega_finalizada_em && r.status === 'concluida' && (dono || gestaoComercial(req)),
           editar: ['rascunho', 'reprovada'].includes(r.status) && (dono || gestaoComercial(req)),
           enviar: ['rascunho', 'reprovada'].includes(r.status) && (dono || gestaoComercial(req)),
           aprovar: r.status === 'aguardando_aprovacao' && gestaoComercial(req),
           cancelar: ['rascunho', 'aguardando_aprovacao', 'reprovada'].includes(r.status) ? dono || gestaoComercial(req) : r.status === 'aprovada' && gestaoComercial(req),
-        },
+        }),
       };
     });
 
