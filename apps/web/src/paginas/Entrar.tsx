@@ -1,9 +1,9 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { useSessao } from '../sessao';
 import { Logo } from '../componentes/Logo';
-import { chaveDeAcessoDisponivel } from '../componentes/chaveAcesso';
+import { biometriaCadastradaAqui, chaveDeAcessoDisponivel, prepararEntrada } from '../componentes/chaveAcesso';
 
 export function Entrar() {
   const { usuario, entrar, entrarComChave } = useSessao();
@@ -14,6 +14,13 @@ export function Entrar() {
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [comChave, setComChave] = useState(false);
+  const comBiometria = chaveDeAcessoDisponivel();
+  const cadastradaAqui = comBiometria && biometriaCadastradaAqui();
+
+  // Busca as opções antes do toque: no iPhone, o rosto ou a digital só abre se o pedido sair direto do toque.
+  useEffect(() => {
+    if (cadastradaAqui) prepararEntrada().catch(() => {});
+  }, [cadastradaAqui]);
 
   if (usuario) return <Navigate to="/" replace />;
 
@@ -72,12 +79,16 @@ export function Entrar() {
           <button className="btn btn-primario btn-bloco" type="submit" disabled={enviando || !email || !senha}>
             {enviando ? 'Entrando…' : 'Entrar'}
           </button>
-          {chaveDeAcessoDisponivel() && (
+          {comBiometria && (
             <>
               <button className="btn btn-secundario btn-bloco" type="button" onClick={aoEntrarComChave} disabled={enviando || comChave}>
                 {comChave ? 'Aguardando o aparelho…' : 'Entrar com biometria'}
               </button>
-              <span className="small muted">Use a digital ou o rosto do celular. Cadastre em Minha conta, depois de entrar com a senha.</span>
+              <span className="small muted">
+                {cadastradaAqui
+                  ? 'Use a digital ou o rosto do celular.'
+                  : 'Ainda não ativada neste aparelho. Entre com e-mail e senha uma vez e toque em Ativar biometria.'}
+              </span>
             </>
           )}
           <Link className="small" to="/esqueci">Esqueci minha senha</Link>
