@@ -6,7 +6,7 @@
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"></noscript>
 <style>
-@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.19"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
+@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.20"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
 :root { --ink:#1f2328; --muted:#4a4f57; --cinza:#6b7078; --line:#dedbd5; --accent:#1f5fad; --accent-escuro:#174a8a; --soft:#e7eff9; --warn:#78350f; --warnbg:#fdf0d5; --capa:#1f2328; }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; }
@@ -64,7 +64,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <p class="sub">Engenharia, suprimentos, estoque e patrimônio, medições, financeiro e gerencial para construtoras e incorporadoras.</p>
   </div>
   <div class="rod">
-    <p>Versão 1.19 · dezembro de 2026</p>
+    <p>Versão 1.20 · dezembro de 2026</p>
     <p>Para dono, gestor, engenharia, orçamento, compras, almoxarife, financeiro, administrativo e vendas.</p>
   </div>
 </section>
@@ -260,13 +260,14 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <h2>Medições físicas</h2>
   <p>Registre as medições físicas por data, em percentual ou em quantidade executada, por linha folha da EAP. O valor executado é o percentual da linha multiplicado pelo custo da linha.</p>
   <p>Para conferir o que foi medido, abra Engenharia › Relatórios (em Campo) › aba <b>Medições físicas</b>. Escolha a obra e filtre por período, medição ou etapa. Cada medição mostra data, descrição, responsável, % anterior, % da medição, % acumulado, quantidade, custo direto e o avanço físico da obra. Use <b>Imprimir</b> (ou Salvar como PDF) e <b>Baixar planilha (CSV)</b>, que abre no Excel.</p>
+  <p>As abas <b>Ordens de serviço</b> e <b>Análise das OS (IA)</b> aparecem quando o contrato da empresa inclui o recurso Centrais de produção. Sem esse recurso, a página abre direto na aba Medições físicas.</p>
   <h2>Indicadores</h2>
   <table>
     <tr><th>Indicador</th><th>Como é calculado</th><th>Leitura</th></tr>
     <tr><td><b>IDP</b> (SPI)</td><td>Executado ÷ previsto</td><td>Abaixo de 1, a obra está atrasada em relação ao planejado.</td></tr>
     <tr><td><b>IDC</b> (CPI)</td><td>Executado ÷ realizado (despesas confirmadas)</td><td>Abaixo de 1, a obra gasta mais do que o executado.</td></tr>
   </table>
-  <p><b>Curva S.</b> Mostra previsto, executado e realizado mês a mês. A curva vai até o mês de hoje, ou até o fim do planejamento se ele for depois. Executado e realizado só aparecem até hoje.</p>
+  <p><b>Curva S.</b> Mostra previsto, executado e realizado mês a mês. A curva vai até o mês de hoje, ou até o fim do planejamento se ele for depois. Executado e realizado só aparecem até hoje. No Gerencial, o eixo mostra os valores em forma curta, como R$ 750 mil ou R$ 1,5 mi; passe o cursor sobre o gráfico para ver o valor completo de cada mês.</p>
   <h2>Tabelas de referência e relatórios</h2>
   <p>As tabelas de referência trazem insumos e composições de preços. Copie para a obra só o que for usar e ajuste os preços sem alterar a tabela original. Os relatórios da obra ficam em Engenharia › Relatórios.</p>
   <p>O <b>Calendário de produção</b> mostra a programação em formato de planner, por dia, semana, quinzena ou mês. Em cada dia, a atividade marca o início (▶), a continuação (faixa colorida) e o término (■). Uma atividade de um dia só recebe ◆.</p>
@@ -580,7 +581,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <h2>DRE e fluxo de caixa</h2>
   <p>O DRE mostra receitas, custos e despesas por período, com as linhas do plano de contas. O custo das obras aparece como (−) Custo de produção de obras. O fluxo de caixa mostra entradas e saídas, e tem acesso restrito.</p>
   <h2>Acompanhamento de obra e Curva S</h2>
-  <p>Mostra, por obra, o previsto, o executado e o realizado mês a mês, com IDP e IDC. Use na reunião mensal de obra para ver se cronograma e custo estão no caminho.</p>
+  <p>Mostra, por obra, o previsto, o executado e o realizado mês a mês, com IDP e IDC. O eixo do gráfico usa valores curtos (R$ 1,5 mi), e a dica do cursor mostra o valor completo. Use na reunião mensal de obra para ver se cronograma e custo estão no caminho.</p>
   <h2>Indicadores</h2>
   <p>Resumo da empresa: obras em andamento, medições pendentes, contratos e autorizações aguardando aprovação. Os indicadores são os de uma construtora, como margem bruta, que é quanto sobra de cada R$ 100 vendidos depois de pagar o custo das obras.</p>
   <h2>Aprovações</h2>

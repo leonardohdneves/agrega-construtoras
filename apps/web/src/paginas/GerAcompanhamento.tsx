@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { api, formatarMoeda } from '../api';
 import { SecaoObra } from './EngSecoes';
 import { BarrasComparativasBI, GraficoLinhasBI } from '../componentes/GraficoBI';
+import { formatarMoedaEixo } from '../componentes/eixoGrafico';
 
 type PontoCurva = { data: string; previsto: number; executado: number | null; realizado: number | null };
 type Curva = { pontos: PontoCurva[]; hoje: string; custoTotal: number; dataUltimaMedicao: string | null; vazio?: string; indices: { cpi: number | null; spi: number | null } };
@@ -68,6 +69,7 @@ function CurvaS({ obraId, setErro }: { obraId: string; setErro: (m: string) => v
             { id: "realizado", nome: "Realizado", cor: "#8b8a85", tracejada: true },
           ]}
           formatar={(v) => formatarMoeda(v)}
+          formatarEixo={formatarMoedaEixo}
         />
         <p className="small muted">
           Previsto: custo das atividades do planejamento no tempo. Executado: valor das medições. Realizado: despesas confirmadas apropriadas ao centro de custo da obra.

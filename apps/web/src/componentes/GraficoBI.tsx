@@ -1,13 +1,17 @@
 // Gráficos do painel gerencial no padrão de BI: linhas com cursor (crosshair) e dica com todas as séries no mesmo ponto,
 // e barras com dica por barra. Os textos vêm como dados e são exibidos com React (sem innerHTML).
 import { useMemo, useRef, useState, type PointerEvent } from 'react';
+import { ancoraRotuloX, margemEsquerdaEixo } from './eixoGrafico';
 
 export type SerieBI = { id: string; nome: string; cor: string; tracejada?: boolean };
 export type PontoBI = { rotulo: string; valores: Record<string, number | null> };
 
-/** Gráfico de linhas com cursor: a dica mostra o valor de cada série no ponto mais próximo do cursor. */
-export function GraficoLinhasBI({ pontos, series, formatar, titulo }: { pontos: PontoBI[]; series: SerieBI[]; formatar: (v: number) => string; titulo: string }) {
-  const L = 800, A = 320, M = { t: 16, r: 18, b: 34, l: 74 };
+/**
+ * Gráfico de linhas com cursor: a dica mostra o valor de cada série no ponto mais próximo do cursor.
+ * formatarEixo (opcional) dá um rótulo curto ao eixo; sem ele, o eixo usa formatar. A margem esquerda cresce com o rótulo.
+ */
+export function GraficoLinhasBI({ pontos, series, formatar, formatarEixo, titulo }: { pontos: PontoBI[]; series: SerieBI[]; formatar: (v: number) => string; formatarEixo?: (v: number) => string; titulo: string }) {
+  const L = 800, A = 320;
   const [ativo, setAtivo] = useState<number | null>(null);
   const area = useRef<SVGSVGElement>(null);
   const n = pontos.length;
@@ -18,9 +22,12 @@ export function GraficoLinhasBI({ pontos, series, formatar, titulo }: { pontos: 
     return Math.ceil(m / potencia) * potencia;
   }, [pontos, series]);
 
+  const rotulosY = [0, 0.25, 0.5, 0.75, 1].map((f) => f * maximo);
+  const textoEixo = formatarEixo ?? formatar;
+  const M = { t: 16, r: 18, b: 34, l: margemEsquerdaEixo(rotulosY.map(textoEixo)) };
+
   const x = (i: number) => M.l + (n <= 1 ? (L - M.l - M.r) / 2 : (i / (n - 1)) * (L - M.l - M.r));
   const y = (v: number) => A - M.b - (v / maximo) * (A - M.t - M.b);
-  const rotulosY = [0, 0.25, 0.5, 0.75, 1].map((f) => f * maximo);
   const passo = Math.max(1, Math.ceil(n / 8));
 
   function aoMover(e: PointerEvent<SVGSVGElement>) {
@@ -59,11 +66,11 @@ export function GraficoLinhasBI({ pontos, series, formatar, titulo }: { pontos: 
           {rotulosY.map((v) => (
             <g key={v}>
               <line x1={M.l} x2={L - M.r} y1={y(v)} y2={y(v)} stroke="var(--borda, #e4e4e7)" strokeWidth="1" />
-              <text x={M.l - 10} y={y(v) + 4} textAnchor="end" fontSize="12" fill="var(--ink-muted, #6b7280)">{formatar(v)}</text>
+              <text x={M.l - 10} y={y(v) + 4} textAnchor="end" fontSize="12" fill="var(--ink-muted, #6b7280)">{textoEixo(v)}</text>
             </g>
           ))}
           {pontos.map((p, i) => (i % passo === 0 ? (
-            <text key={i} x={x(i)} y={A - 10} textAnchor="middle" fontSize="12" fill="var(--ink-muted, #6b7280)">{p.rotulo}</text>
+            <text key={i} x={x(i)} y={A - 10} textAnchor={ancoraRotuloX(i, n)} fontSize="12" fill="var(--ink-muted, #6b7280)">{p.rotulo}</text>
           ) : null))}
           {series.map((s) => (
             <path key={s.id} d={caminho(s.id)} fill="none" stroke={s.cor} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={s.tracejada ? '6 5' : undefined} />
