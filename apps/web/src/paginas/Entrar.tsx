@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useSessao } from '../sessao';
 import { Logo } from '../componentes/Logo';
 import { biometriaCadastradaAqui, chaveDeAcessoDisponivel, prepararEntrada } from '../componentes/chaveAcesso';
+import { acaoDoBotaoBiometria, PASSOS_ATIVAR } from '../componentes/biometriaRegras';
 
 export function Entrar() {
   const { usuario, entrar, entrarComChave } = useSessao();
@@ -14,6 +15,7 @@ export function Entrar() {
   const [erro, setErro] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [comChave, setComChave] = useState(false);
+  const [verPassos, setVerPassos] = useState(false);
   const comBiometria = chaveDeAcessoDisponivel();
   const cadastradaAqui = comBiometria && biometriaCadastradaAqui();
 
@@ -37,6 +39,15 @@ export function Entrar() {
     } finally {
       setEnviando(false);
     }
+  }
+
+  // Sem biometria ativada neste aparelho, o botão mostra os passos: abrir a janela do iPhone só diria que não há chave-senha.
+  function aoTocarBiometria() {
+    if (acaoDoBotaoBiometria({ cadastradaAqui }) === 'entrar') return void aoEntrarComChave();
+    setErro('');
+    const abrir = !verPassos;
+    setVerPassos(abrir);
+    if (abrir) prepararEntrada().catch(() => {});
   }
 
   async function aoEntrarComChave() {
@@ -81,14 +92,24 @@ export function Entrar() {
           </button>
           {comBiometria && (
             <>
-              <button className="btn btn-secundario btn-bloco" type="button" onClick={aoEntrarComChave} disabled={enviando || comChave}>
+              <button className="btn btn-secundario btn-bloco" type="button" onClick={aoTocarBiometria} disabled={enviando || comChave} aria-expanded={cadastradaAqui ? undefined : verPassos}>
                 {comChave ? 'Aguardando o aparelho…' : 'Entrar com biometria'}
               </button>
-              <span className="small muted">
-                {cadastradaAqui
-                  ? 'Use a digital ou o rosto do celular.'
-                  : 'Ainda não ativada neste aparelho. Entre com e-mail e senha uma vez e toque em Ativar biometria.'}
-              </span>
+              {cadastradaAqui ? (
+                <span className="small muted">Use a digital ou o rosto do celular.</span>
+              ) : verPassos ? (
+                <div className="alerta alerta-info passos-biometria" role="region" aria-label="Ative a biometria neste aparelho">
+                  <b>Ative a biometria neste aparelho</b>
+                  <ol>
+                    {PASSOS_ATIVAR.map((p) => <li key={p}>{p}</li>)}
+                  </ol>
+                  <button type="button" className="btn btn-link small" onClick={aoEntrarComChave} disabled={comChave}>
+                    Já ativei neste aparelho
+                  </button>
+                </div>
+              ) : (
+                <span className="small muted">Ainda não ativada neste aparelho.</span>
+              )}
             </>
           )}
           <Link className="small" to="/esqueci">Esqueci minha senha</Link>

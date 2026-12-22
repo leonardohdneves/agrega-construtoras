@@ -38,3 +38,11 @@ test('cancelar a entrada num aparelho sem biometria explica como ativar', () => 
   assert.match(mensagemDoErro('InvalidStateError', 'cadastrar', false), /já tem a biometria/);
   assert.equal(mensagemDoErro('OutroErro', 'entrar', false), null);
 });
+
+test('sem biometria ativada neste aparelho, o botão explica os passos em vez de abrir a janela do aparelho', () => {
+  assert.equal(regras.acaoDoBotaoBiometria({ cadastradaAqui: false }), 'explicar');
+  assert.equal(regras.acaoDoBotaoBiometria({ cadastradaAqui: true }), 'entrar');
+  assert.equal(regras.PASSOS_ATIVAR.length, 3);
+  assert.match(regras.PASSOS_ATIVAR[1], /Ativar biometria/);
+  assert.match(regras.PASSOS_ATIVAR[2], /Cadastrar este aparelho/);
+});

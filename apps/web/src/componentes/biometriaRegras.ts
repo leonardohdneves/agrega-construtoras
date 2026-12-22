@@ -34,3 +34,15 @@ export function mensagemDoErro(nome: string | undefined, acao: 'entrar' | 'cadas
   if (nome === 'NotSupportedError' || nome === 'SecurityError') return 'Este aparelho ou navegador não aceita biometria aqui. Use e-mail e senha.';
   return null;
 }
+
+/** O que o botão "Entrar com biometria" faz: sem biometria ativada aqui, explica os passos em vez de abrir a janela do aparelho. */
+export function acaoDoBotaoBiometria(p: { cadastradaAqui: boolean }): 'entrar' | 'explicar' {
+  return p.cadastradaAqui ? 'entrar' : 'explicar';
+}
+
+/** Passos mostrados no quadro "Ative a biometria neste aparelho". */
+export const PASSOS_ATIVAR = [
+  'Entre com e-mail e senha.',
+  'Na pergunta "Entrar com o rosto ou a digital?", toque em Ativar biometria.',
+  'Se a pergunta não aparecer, abra Minha conta e, em Entrar com biometria, toque em Cadastrar este aparelho.',
+] as const;

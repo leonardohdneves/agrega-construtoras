@@ -1239,3 +1239,8 @@ a.kpi:hover { border-color: var(--cement); color: var(--ink); }
 .janela .envio-dest { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--divider); }
 .janela .envio-dest input { margin-top: 3px; width: auto; }
 .btn-ia { background: #efe8fb; border-color: #efe8fb; color: #5b2a9e; }
+
+/* Quadro "Ative a biometria neste aparelho" na tela de entrada */
+.passos-biometria { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+.passos-biometria ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.passos-biometria .btn-link { align-self: flex-start; padding-left: 0; }
