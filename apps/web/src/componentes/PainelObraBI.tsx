@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, formatarData, formatarMoeda, formatarNumero } from '../api';
+import { useSessao } from '../sessao';
 
 // ---------- Tipos das respostas da API (engenharia) ----------
 type ObraInfo = {
@@ -142,6 +143,8 @@ function EtapasBarras({ linhas }: { linhas: PrevReal['linhas'] }) {
 }
 
 export function PainelObraBI({ obras }: { obras: ObraLista[] }) {
+  const { usuario } = useSessao();
+  const somenteLeitura = !!usuario?.somenteLeitura;
   const [obraId, setObraId] = useState<string>('');
   const [info, setInfo] = useState<ObraInfo | null>(null);
   const [pr, setPr] = useState<PrevReal | null>(null);
@@ -210,9 +213,11 @@ export function PainelObraBI({ obras }: { obras: ObraLista[] }) {
             ))}
           </select>
         </label>
-        <button className="btn btn-secundario" type="button" disabled={!obraId || ocupado} onClick={adotarDatas}>
-          Adotar datas do planejamento
-        </button>
+        {!somenteLeitura && (
+          <button className="btn btn-secundario" type="button" disabled={!obraId || ocupado} onClick={adotarDatas}>
+            Adotar datas do planejamento
+          </button>
+        )}
         {info && (
           <div className="small muted" style={{ flex: '2 1 360px', minWidth: 0, overflowWrap: 'anywhere' }}>
             <b>{ROTULO_STATUS[info.status] ?? info.status}</b>

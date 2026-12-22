@@ -17,8 +17,9 @@ export async function lerRegras(c: Cliente, empresaId: string): Promise<RegrasAp
   return lerRegrasDe(r.rows[0]?.aprovacao);
 }
 
-/** Quem pode aprovar um documento deste valor. */
-export function podeAprovar(u: { perfil: string; administrador: boolean }, valorCentavos: number, regras: RegrasAprovacao): boolean {
+/** Quem pode aprovar um documento deste valor. Acesso somente leitura nunca aprova. */
+export function podeAprovar(u: { perfil: string; administrador: boolean; somenteLeitura?: boolean }, valorCentavos: number, regras: RegrasAprovacao): boolean {
+  if (u.somenteLeitura) return false;
   if (u.perfil === 'dono' || u.perfil === 'gestor') return true;
   return u.administrador && regras.adminAte !== null && valorCentavos <= regras.adminAte;
 }
@@ -33,7 +34,7 @@ export const MSG_AUTOR_NAO_APROVA = 'Quem lançou ou enviou o documento para apr
 
 /** Pode aprovar este documento: tem alçada para o valor e não é quem o lançou ou enviou. */
 export function podeAprovarDocumento(
-  u: { id: string; perfil: string; administrador: boolean },
+  u: { id: string; perfil: string; administrador: boolean; somenteLeitura?: boolean },
   valorCentavos: number,
   regras: RegrasAprovacao,
   doc: { criado_por_id?: unknown; enviado_aprovacao_por_id?: unknown },
@@ -89,4 +90,10 @@ export async function proximoNumero(c: Cliente, tabela: 'solicitacoes_compra' | 
   await c.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${tabela}:${empresaId}`]);
   const r = await c.query(`SELECT coalesce(max(numero), 0) + 1 AS n FROM ${tabela} WHERE empresa_id = $1`, [empresaId]);
   return Number(r.rows[0].n);
+}
+
+/** Acesso somente leitura consulta, mas não recebe nenhuma ação: todas as permissões da tela vão para falso. */
+export function semAcoesParaLeitor<T extends Record<string, boolean>>(u: { somenteLeitura?: boolean }, pode: T): T {
+  if (!u.somenteLeitura) return pode;
+  return Object.fromEntries(Object.keys(pode).map((k) => [k, false])) as T;
 }

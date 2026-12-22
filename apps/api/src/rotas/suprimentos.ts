@@ -763,7 +763,7 @@ async function recebidosDoPedido(c: Cliente, pedidoId: string) {
   return new Map(r.rows.map((x) => [x.pedido_item_id as string, { quantidade: Number(x.quantidade ?? 0), valorCentavos: Number(x.valor ?? 0) }]));
 }
 
-async function detalharPedido(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean }) {
+async function detalharPedido(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean; somenteLeitura?: boolean }) {
   if (!UUID.test(id)) throw naoEncontrado('Pedido');
   const p = (
     await c.query(
@@ -2845,7 +2845,7 @@ export function rotasAprovacoes(banco: Banco) {
         itens.push({
           tipo: 'venda', id: v.id, numero: v.numero, titulo: `Venda nº ${String(v.numero).padStart(4, '0')}`, pessoa: v.cliente,
           resumo: `${Number(v.volume_m3).toLocaleString('pt-BR')} m³ de ${v.traco} para ${dia}${v.bombeamento ? ' · com bombeamento' : ''}${v.condicao_pagamento ? ` · ${v.condicao_pagamento}` : ''} · vendedor ${v.vendedor}`,
-          valor: reais(valor)!, enviadoEm: v.enviado_aprovacao_em, criadoPor: v.vendedor, link: `/com/vendas/${v.id}`, podeAprovar: u.perfil === 'dono' || u.perfil === 'gestor',
+          valor: reais(valor)!, enviadoEm: v.enviado_aprovacao_em, criadoPor: v.vendedor, link: `/com/vendas/${v.id}`, podeAprovar: !u.somenteLeitura && (u.perfil === 'dono' || u.perfil === 'gestor'),
         });
       }
       itens.sort((x, y) => new Date(x.enviadoEm).getTime() - new Date(y.enviadoEm).getTime());
