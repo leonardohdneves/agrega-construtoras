@@ -1,10 +1,11 @@
 import { LeituraIa, type DadosLidos } from '../componentes/LeituraIa';
 import { CabecalhoImpresso } from '../componentes/FolhaImpressa';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSessao } from '../sessao';
 import { api, ErroApi, formatarData, formatarDataHora, formatarDocumento, formatarMoeda, hojeLocal, lerNumero, moedaCampo, NOMES_FORMA, somarDias, type FormaPagamento, type PlanoConta } from '../api';
 import { CabecalhoDocumento } from '../componentes/Documento';
+import { BotoesFoto, FotosAEnviar, RegistroFotografico, enviarFotosMedicao, type FotoNova } from '../componentes/FotosMedicao';
 import {
   Assinatura,
   campoNumero,
@@ -147,7 +148,7 @@ export function SupMedicoes() {
 }
 
 // ---------- Formulário ----------
-function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Contrato; inicial?: Medicao; aoSalvar: (m: Medicao) => void; aoCancelar?: () => void }) {
+function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Contrato; inicial?: Medicao; aoSalvar: (m: Medicao, erroFotos?: string) => void; aoCancelar?: () => void }) {
   const ultima = [...contrato.medicoes].filter((m) => m.status !== 'cancelada' && m.id !== inicial?.id).sort((a, b) => (b.sequencia ?? 0) - (a.sequencia ?? 0))[0];
   const [f, setF] = useState({
     periodoInicio: inicial?.periodoInicio ?? (ultima ? somarDias(ultima.periodoFim, 1) : contrato.inicio),
@@ -155,6 +156,7 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
     data: inicial?.data ?? hojeLocal(),
     observacao: inicial?.observacao ?? '',
   });
+  const [fotos, setFotos] = useState<FotoNova[]>([]);
   const [qs, setQs] = useState<Record<string, string>>(() => Object.fromEntries((inicial?.itens ?? []).map((i) => [i.contratoItemId, i.atual ? campoNumero(i.atual) : ''])));
   // Global com planilha mede por quantitativos, valor ou %; sem planilha, só valor ou %.
   const temPlanilha = contrato.itens.length > 0;
@@ -272,7 +274,9 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
       const r = inicial
         ? await api<{ medicao: Medicao }>(`/sup/medicoes/${inicial.id}`, { metodo: 'PUT', corpo })
         : await api<{ medicao: Medicao }>('/sup/medicoes', { corpo });
-      aoSalvar(r.medicao);
+      // As fotos vão depois da medição salva: se alguma falhar, a medição continua lançada e a tela avisa.
+      const envio = fotos.length ? await enviarFotosMedicao(r.medicao.id, fotos) : null;
+      aoSalvar(envio?.medicao ?? r.medicao, envio?.erro);
     } catch (err) {
       setErro((err as Error).message);
       if (err instanceof ErroApi && err.dados?.codigo === 'sem_afericao' && liberaSemAfericao && semAfericao === null) setSemAfericao('');
@@ -425,10 +429,16 @@ function FormMedicao({ contrato, inicial, aoSalvar, aoCancelar }: { contrato: Co
       </div>
       <div className="campo">
         <label htmlFor="md-obs">Observação</label>
-        <textarea id="md-obs" rows={2} maxLength={1000} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} placeholder="Frentes de serviço, ocorrências, fotos arquivadas…" />
+        <textarea id="md-obs" rows={2} maxLength={1000} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} placeholder="Frentes de serviço, ocorrências…" />
+      </div>
+      <div className="campo">
+        <span className="rotulo">Fotos da medição</span>
+        <span className="small muted">{inicial?.fotos.length ? `Esta medição já tem ${inicial.fotos.length} ${inicial.fotos.length === 1 ? 'foto' : 'fotos'}. As novas entram junto.` : 'Tire a foto na hora ou escolha as que já estão no aparelho. O gestor vê as fotos ao conferir, e elas saem no boletim.'}</span>
+        <BotoesFoto ocupado={ocupado} aoEscolher={(novas) => setFotos((x) => [...x, ...novas])} />
+        <FotosAEnviar fotos={fotos} aoMudar={setFotos} />
       </div>
       <div className="acoes">
-        <button className="btn btn-primario" type="submit" disabled={ocupado}>{ocupado ? 'Salvando…' : inicial ? 'Salvar e enviar ao gestor' : 'Lançar e enviar ao gestor'}</button>
+        <button className="btn btn-primario" type="submit" disabled={ocupado}>{ocupado ? (fotos.length ? 'Salvando e enviando fotos…' : 'Salvando…') : inicial ? 'Salvar e enviar ao gestor' : 'Lançar e enviar ao gestor'}</button>
         {aoCancelar && <button className="btn btn-secundario" type="button" onClick={aoCancelar}>Cancelar</button>}
       </div>
     </form>
@@ -468,7 +478,7 @@ export function NovaMedicao() {
         </div>
       </div>
       {contrato && contrato.status !== 'vigente' && <div className="alerta alerta-erro">Este contrato não está vigente.</div>}
-      {contrato && contrato.status === 'vigente' && <FormMedicao contrato={contrato} aoSalvar={(m) => navegar(`/sup/medicoes/${m.id}`, { replace: true })} />}
+      {contrato && contrato.status === 'vigente' && <FormMedicao contrato={contrato} aoSalvar={(m, erroFotos) => navegar(`/sup/medicoes/${m.id}`, { replace: true, state: erroFotos ? { erroFotos } : null })} />}
     </>
   );
 }
@@ -591,7 +601,9 @@ export function MedicaoDetalhe() {
   const navegar = useNavigate();
   const [m, setM] = useState<Medicao | null>(null);
   const [contrato, setContrato] = useState<Contrato | null>(null);
-  const [erro, setErro] = useState('');
+  // Vindo da medição nova, quando alguma foto não foi enviada.
+  const { state } = useLocation() as { state: { erroFotos?: string } | null };
+  const [erro, setErro] = useState(state?.erroFotos ?? '');
   const [aviso, setAviso] = useState('');
   const [modo, setModo] = useState<'editar' | 'reprovar' | 'autorizar' | null>(null);
   const [motivo, setMotivo] = useState('');
@@ -658,7 +670,7 @@ export function MedicaoDetalhe() {
       {m.status === 'aguardando_aprovacao' && <div className="alerta alerta-info nao-imprimir">Aguardando aprovação desde {formatarDataHora(m.enviadoAprovacaoEm)}. {m.regrasAprovacao}</div>}
 
       {modo === 'editar' ? (
-        contrato ? <FormMedicao contrato={contrato} inicial={m} aoSalvar={(n) => { setM(n); setModo(null); setAviso(n.status === 'aprovada' ? 'Medição alterada e aprovada automaticamente.' : 'Medição alterada e enviada de novo ao gestor para aprovação.'); }} aoCancelar={() => setModo(null)} /> : <p className="muted">Carregando…</p>
+        contrato ? <FormMedicao contrato={contrato} inicial={m} aoSalvar={(n, erroFotos) => { setM(n); setModo(null); setErro(erroFotos ?? ''); setAviso(n.status === 'aprovada' ? 'Medição alterada e aprovada automaticamente.' : 'Medição alterada e enviada de novo ao gestor para aprovação.'); }} aoCancelar={() => setModo(null)} /> : <p className="muted">Carregando…</p>
       ) : (
         <>
           <div className="card doc-partes">
@@ -736,6 +748,8 @@ export function MedicaoDetalhe() {
             )}
             {m.observacao && <p className="small"><b>Observação:</b> {m.observacao}</p>}
           </div>
+
+          <RegistroFotografico medicao={m} aoMudar={setM} />
 
           {m.autorizacao && (
             <div className="alerta alerta-info nao-imprimir">

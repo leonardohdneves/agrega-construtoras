@@ -696,7 +696,7 @@ ferramenta({
   ferramenta({
     name: 'buscar_medicao_contrato',
     description:
-      'Detalha uma medição: contrato (número, objeto, fornecedor, retenções), período, valor em reais, base (quantidades, percentual ou valor), `itens` do contrato com quantidade anterior, atual, acumulada e saldo, `descontos`, `totais` (contrato, anterior, atual, acumulado, saldo), `retencoesPrevistas` com o líquido a pagar, a autorização de pagamento ligada e `podeAprovar`. O id vem de `listar_medicoes_contrato` ou de `buscar_contrato_fornecedor`.',
+      'Detalha uma medição: contrato (número, objeto, fornecedor, retenções), período, valor em reais, base (quantidades, percentual ou valor), `itens` do contrato com quantidade anterior, atual, acumulada e saldo, `descontos`, `totais` (contrato, anterior, atual, acumulado, saldo), `retencoesPrevistas` com o líquido a pagar, as `fotos` anexadas (legenda, quem enviou e quando), a autorização de pagamento ligada e `podeAprovar`. O id vem de `listar_medicoes_contrato` ou de `buscar_contrato_fornecedor`.',
     inputSchema: z.object({ id: uuid('Id da medição (de `listar_medicoes_contrato`).') }),
     handler: async (args, api) => ({ success: true, data: await api.get(`/sup/medicoes/${args.id}`) }),
   }),

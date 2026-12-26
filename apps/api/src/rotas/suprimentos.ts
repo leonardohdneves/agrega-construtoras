@@ -2780,7 +2780,7 @@ export function rotasAprovacoes(banco: Banco) {
       );
       const meds = await banco.query(
         `SELECT m.id, m.numero, m.sequencia, m.valor_centavos, m.enviado_aprovacao_em, k.numero AS contrato, k.objeto, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor, uc.nome AS criado_por,
-                m.criado_por_id, m.enviado_aprovacao_por_id
+                m.criado_por_id, m.enviado_aprovacao_por_id, (SELECT count(*)::int FROM medicoes_fotos mf WHERE mf.medicao_id = m.id) AS fotos
            FROM medicoes m JOIN contratos k ON k.id = m.contrato_id JOIN fornecedores f ON f.id = k.fornecedor_id LEFT JOIN usuarios uc ON uc.id = m.criado_por_id
           WHERE m.empresa_id = $1 AND m.status = 'aguardando_aprovacao' ORDER BY m.enviado_aprovacao_em`,
         [empresaId],
@@ -2793,7 +2793,7 @@ export function rotasAprovacoes(banco: Banco) {
           WHERE a.empresa_id = $1 AND a.status = 'aguardando_aprovacao' ORDER BY a.enviado_aprovacao_em`,
         [empresaId],
       );
-      const itens: { tipo: 'pedido' | 'contrato' | 'medicao' | 'autorizacao' | 'venda'; id: string; numero: number; titulo: string; pessoa: string; resumo: string | null; valor: number; enviadoEm: string; criadoPor: string | null; link: string; podeAprovar: boolean }[] = r.rows.map((p) => ({
+      const itens: { tipo: 'pedido' | 'contrato' | 'medicao' | 'autorizacao' | 'venda'; id: string; numero: number; titulo: string; pessoa: string; resumo: string | null; valor: number; enviadoEm: string; criadoPor: string | null; link: string; podeAprovar: boolean; fotos?: number }[] = r.rows.map((p) => ({
         tipo: 'pedido' as const,
         id: p.id as string,
         numero: p.numero as number,
@@ -2809,7 +2809,7 @@ export function rotasAprovacoes(banco: Banco) {
       for (const m of meds.rows)
         itens.push({
           tipo: 'medicao', id: m.id, numero: m.numero, titulo: `Medição ${m.sequencia} · contrato nº ${String(m.contrato).padStart(4, '0')}`, pessoa: m.fornecedor, resumo: m.objeto,
-          valor: reais(m.valor_centavos)!, enviadoEm: m.enviado_aprovacao_em, criadoPor: m.criado_por, link: `/sup/medicoes/${m.id}`, podeAprovar: podeAprovarDocumento(u, Number(m.valor_centavos), regras, m),
+          valor: reais(m.valor_centavos)!, enviadoEm: m.enviado_aprovacao_em, criadoPor: m.criado_por, link: `/sup/medicoes/${m.id}`, podeAprovar: podeAprovarDocumento(u, Number(m.valor_centavos), regras, m), fotos: m.fotos,
         });
       for (const a of auts.rows)
         itens.push({
