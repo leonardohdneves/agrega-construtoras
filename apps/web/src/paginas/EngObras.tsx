@@ -12,8 +12,10 @@ import { SeletorContrato } from '../componentes/SeletorContrato';
 
 import type { Nivel, No } from './arvorePlanejamento';
 export type { Nivel, No };
+export type FormaExecucao = 'contratada' | 'direta';
+export const ROTULO_FORMA: Record<FormaExecucao, string> = { contratada: 'Contratada', direta: 'Administração direta' };
 export type Obra = {
-  id: string; tipo?: 'execucao' | 'acompanhamento'; tipoCanteiro?: 'horizontal' | 'vertical'; codigo: string; nome: string; endereco: string | null; cidade: string | null; uf: string | null; responsavel: string | null; contatoObraNome?: string | null; contatoObraTelefone?: string | null; referenciaEntrega?: string | null;
+  id: string; tipo?: 'execucao' | 'acompanhamento'; tipoCanteiro?: 'horizontal' | 'vertical'; formaExecucao?: FormaExecucao | null; codigo: string; nome: string; endereco: string | null; cidade: string | null; uf: string | null; responsavel: string | null; contatoObraNome?: string | null; contatoObraTelefone?: string | null; referenciaEntrega?: string | null;
   status: string; dataInicio: string | null; dataPrevisao: string | null; nivelApropriacao: Nivel; bdiPercentual: number; horasDia?: number;
   bdiModo: 'calculado' | 'informado'; bdiParametros: Partial<Record<CampoBdi, number>> | null;
   centroCustoId: string; centroCustoNome: string | null; itens?: number; linhasOrcamento?: number; total?: number;
@@ -41,6 +43,7 @@ export function EngObras() {
   const [obras, setObras] = useState<Obra[] | null>(null);
   const [erro, setErro] = useState('');
   const [nova, setNova] = useState(false);
+  const [forma, setForma] = useState<FormaExecucao | ''>('');
   const navegar = useNavigate();
   const { usuario } = useSessao();
   const engenheiro = usuario?.perfil === 'engenheiro_obra';
@@ -48,6 +51,10 @@ export function EngObras() {
   useEffect(() => {
     carregar();
   }, []);
+
+  // A coluna e o filtro só aparecem para quem informa a forma de execução em alguma obra.
+  const usaForma = !!obras?.some((o) => o.formaExecucao);
+  const lista = (obras ?? []).filter((o) => !usaForma || !forma || o.formaExecucao === forma);
 
   return (
     <>
@@ -70,6 +77,15 @@ export function EngObras() {
           <p className="muted" style={{ margin: 0 }}>{engenheiro ? 'Nenhuma obra atribuída a você ainda. Peça ao dono ou ao gestor para marcar você como responsável na obra.' : 'Nenhuma obra cadastrada.'}</p>
         </div>
       )}
+      {usaForma && (
+        <div className="campo" style={{ maxWidth: 280, marginBottom: 12 }}>
+          <label htmlFor="obras-forma">Forma de execução</label>
+          <select id="obras-forma" value={forma} onChange={(e) => setForma(e.target.value as FormaExecucao | '')}>
+            <option value="">Todas</option>
+            {Object.entries(ROTULO_FORMA).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
+          </select>
+        </div>
+      )}
       {obras && obras.length > 0 && (
         <div className="card" style={{ padding: 0, overflowX: 'auto' }}>
           <table className="tabela">
@@ -77,6 +93,7 @@ export function EngObras() {
               <tr>
                 <th>Código</th>
                 <th>Obra</th>
+                {usaForma && <th>Execução</th>}
                 <th>Nível de apropriação</th>
                 <th>Centro de custo</th>
                 <th>Status</th>
@@ -85,10 +102,11 @@ export function EngObras() {
               </tr>
             </thead>
             <tbody>
-              {obras.map((o) => (
+              {lista.map((o) => (
                 <tr key={o.id}>
                   <td>{o.codigo}</td>
                   <td><Link to={`/eng/obras/${o.id}`}>{o.nome}</Link></td>
+                  {usaForma && <td>{o.formaExecucao ? ROTULO_FORMA[o.formaExecucao] : '—'}</td>}
                   <td>{ROTULO_NIVEL[o.nivelApropriacao]}</td>
                   <td>{o.centroCustoNome ?? '—'}</td>
                   <td>{ROTULO_STATUS[o.status] ?? o.status}</td>
@@ -139,13 +157,14 @@ export function bdiCalculadoPrevia(p: Partial<Record<CampoBdi, number>>): number
 
 const paraTexto = (n: number | undefined) => String(n ?? 0).replace('.', ',');
 
-type DadosForm = { tipo: 'execucao' | 'acompanhamento'; tipoCanteiro: 'horizontal' | 'vertical'; eapPadrao: boolean; codigo: string; nome: string; endereco: string; cidade: string; uf: string; responsavel: string; contatoObraNome: string; contatoObraTelefone: string; referenciaEntrega: string; empresaGrupoId: string; status: string; dataInicio: string; dataPrevisao: string; nivelApropriacao: Nivel; horasDia: string; exigeMaterialInicio: boolean; materialMinimoPct: string; exigeAfericao: boolean; medeSoAferido: boolean; bdiModo: 'calculado' | 'informado'; bdi: string; params: Record<CampoBdi, string> };
+type DadosForm = { tipo: 'execucao' | 'acompanhamento'; tipoCanteiro: 'horizontal' | 'vertical'; formaExecucao: FormaExecucao | ''; eapPadrao: boolean; codigo: string; nome: string; endereco: string; cidade: string; uf: string; responsavel: string; contatoObraNome: string; contatoObraTelefone: string; referenciaEntrega: string; empresaGrupoId: string; status: string; dataInicio: string; dataPrevisao: string; nivelApropriacao: Nivel; horasDia: string; exigeMaterialInicio: boolean; materialMinimoPct: string; exigeAfericao: boolean; medeSoAferido: boolean; bdiModo: 'calculado' | 'informado'; bdi: string; params: Record<CampoBdi, string> };
 
 function FormObra({ inicial, aoSalvar, aoCancelar }: { inicial?: Obra; aoSalvar: (o: Obra) => void; aoCancelar?: () => void }) {
   const editando = !!inicial;
   const [d, setD] = useState<DadosForm>({
     tipo: inicial?.tipo ?? 'execucao',
     tipoCanteiro: inicial?.tipoCanteiro ?? 'horizontal',
+    formaExecucao: inicial?.formaExecucao ?? '',
     eapPadrao: false,
     codigo: inicial?.codigo ?? '',
     nome: inicial?.nome ?? '',
@@ -198,6 +217,7 @@ function FormObra({ inicial, aoSalvar, aoCancelar }: { inicial?: Obra; aoSalvar:
       ...(editando ? {} : { codigo: d.codigo.trim() || undefined, tipo: d.tipo, eapPadrao: d.tipo === 'execucao' && d.eapPadrao, contratoId: contratoId || undefined }),
       nome: d.nome.trim(),
       tipoCanteiro: d.tipoCanteiro,
+      formaExecucao: d.formaExecucao || null,
       endereco: d.endereco.trim() || null,
       cidade: d.cidade.trim() || null,
       uf: d.uf.trim().toUpperCase() || null,
@@ -253,6 +273,16 @@ function FormObra({ inicial, aoSalvar, aoCancelar }: { inicial?: Obra; aoSalvar:
             <select id="ob-canteiro" value={d.tipoCanteiro} onChange={(e) => setD({ ...d, tipoCanteiro: e.target.value as DadosForm['tipoCanteiro'] })}>
               <option value="horizontal">Horizontal (casas e condomínios)</option>
               <option value="vertical">Vertical (torres: guincho, grua, ciclo de laje e concreto por andar)</option>
+            </select>
+          </div>
+        )}
+        {d.tipo === 'execucao' && (
+          <div className="campo" style={{ gridColumn: 'span 2' }}>
+            <label htmlFor="ob-forma">Forma de execução</label>
+            <select id="ob-forma" value={d.formaExecucao} onChange={(e) => setD({ ...d, formaExecucao: e.target.value as DadosForm['formaExecucao'] })}>
+              <option value="">Não informar</option>
+              <option value="contratada">Contratada (uma empresa executa e é medida)</option>
+              <option value="direta">Administração direta (compra de material e equipe própria)</option>
             </select>
           </div>
         )}
@@ -456,7 +486,7 @@ export function EngObraDetalhe() {
         <div className="titulo">
           <h1>{obra.codigo} · {obra.nome}</h1>
           <span className="muted">
-            Nível {ROTULO_NIVEL[obra.nivelApropriacao]} · BDI {String(obra.bdiPercentual).replace('.', ',')}% · Empresa: {obra.empresaGrupoNome ?? 'empresa logada'} · Centro de custo: {obra.centroCustoNome ?? '—'}
+            {obra.formaExecucao ? `${ROTULO_FORMA[obra.formaExecucao]} · ` : ''}Nível {ROTULO_NIVEL[obra.nivelApropriacao]} · BDI {String(obra.bdiPercentual).replace('.', ',')}% · Empresa: {obra.empresaGrupoNome ?? 'empresa logada'} · Centro de custo: {obra.centroCustoNome ?? '—'}
             {obra.responsaveis?.length ? ` · Engenheiros: ${obra.responsaveis.map((r) => r.nome).join(', ')}` : ''}
           </span>
         </div>

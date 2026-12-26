@@ -192,6 +192,8 @@ const esquemaObra = z.object({
   tipo: z.enum(['execucao', 'acompanhamento']).optional(),
   // Canteiro horizontal (casas, condomínios) ou vertical (torres, com guincho, grua e concreto por andar).
   tipoCanteiro: z.enum(['horizontal', 'vertical']).optional(),
+  // Forma de execução: contratada ou administração direta. Nulo: não informada. Só identifica a obra, não muda regra nenhuma.
+  formaExecucao: z.enum(['contratada', 'direta']).nullable().optional(),
   // Controle de execução (só gestor ou dono muda).
   exigeMaterialInicio: z.boolean().optional(),
   materialMinimoPct: z.number().int().min(1, 'O mínimo vai de 1 a 100%.').max(100, 'O mínimo vai de 1 a 100%.').optional(),
@@ -1360,6 +1362,7 @@ export function rotasEngenharia(banco: Banco) {
         if (contratoDaObra) await c.query('UPDATE contratos_cliente SET obra_id = $2 WHERE id = $1', [contratoDaObra, o.id]);
         if (d.tipo === 'acompanhamento') await c.query(`UPDATE obras SET tipo = 'acompanhamento' WHERE id = $1`, [o.id]);
         if (d.tipoCanteiro === 'vertical') await c.query(`UPDATE obras SET tipo_canteiro = 'vertical' WHERE id = $1`, [o.id]);
+        if (d.formaExecucao) await c.query('UPDATE obras SET forma_execucao = $2 WHERE id = $1', [o.id, d.formaExecucao]);
         if (d.responsaveis?.length) await gravarResponsaveis(c, empresaId, o.id, d.responsaveis);
         // Obra de acompanhamento não tem estoque próprio: o almoxarifado de recebimento só existe nas de execução.
         if (d.tipo !== 'acompanhamento') await estoqueRecebimento(c, empresaId, o.id);
@@ -1421,6 +1424,7 @@ export function rotasEngenharia(banco: Banco) {
         await c.query('UPDATE centros_custo SET nome = $2 WHERE id = $1', [atual.centro_custo_id, `Obra ${atual.codigo} - ${nome}`.slice(0, 120)]);
         if (d.responsaveis !== undefined) await gravarResponsaveis(c, empresaId, atual.id, d.responsaveis);
         if (d.tipoCanteiro) await c.query('UPDATE obras SET tipo_canteiro = $2 WHERE id = $1', [atual.id, d.tipoCanteiro]);
+        if (d.formaExecucao !== undefined) await c.query('UPDATE obras SET forma_execucao = $2 WHERE id = $1', [atual.id, d.formaExecucao]);
         const controle = [d.exigeMaterialInicio, d.materialMinimoPct, d.exigeAfericao, d.medeSoAferido];
         const antigo = [atual.exige_material_inicio, atual.material_minimo_pct, atual.exige_afericao, atual.mede_so_aferido];
         if (controle.some((v, i) => v !== undefined && v !== antigo[i])) {
@@ -4812,6 +4816,7 @@ function obraPublica(o: Record<string, any>) {
     id: o.id as string,
     tipo: (o.tipo as string | undefined) ?? 'execucao',
     tipoCanteiro: (o.tipo_canteiro as string | undefined) ?? 'horizontal',
+    formaExecucao: (o.forma_execucao as 'contratada' | 'direta' | null | undefined) ?? null,
     exigeMaterialInicio: !!o.exige_material_inicio,
     materialMinimoPct: Number(o.material_minimo_pct ?? 30),
     exigeAfericao: !!o.exige_afericao,
