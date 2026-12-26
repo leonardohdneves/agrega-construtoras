@@ -1,7 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, type Empresa, type Usuario } from './api';
+import { api, ErroApi, type Empresa, type Usuario } from './api';
 import { entrarComChaveDeAcesso, marcarEntrouComSenha } from './componentes/chaveAcesso';
 import { esquecerNovidadesVistas } from './novidades';
+import { acompanharUso } from './atividade';
+
+/** Motivos que a tela de entrada explica. Sair e entrar de novo no mesmo navegador não precisam de aviso. */
+const MOTIVOS_COM_AVISO = ['sem_uso', 'administrador', 'senha_nova'];
 
 export type Cobranca = {
   situacao: string;
@@ -18,6 +22,8 @@ type Sessao = {
   empresa: Empresa | null;
   cobranca: Cobranca | null;
   termosPendente: boolean;
+  /** Por que o acesso foi encerrado, para a tela de entrada mostrar. */
+  avisoEncerrado: string;
   entrar: (email: string, senha: string) => Promise<void>;
   entrarComChave: () => Promise<void>;
   sair: () => Promise<void>;
@@ -32,6 +38,7 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const [empresa, setEmpresa] = useState<Empresa | null>(null);
   const [cobranca, setCobranca] = useState<Cobranca | null>(null);
   const [termosPendente, setTermosPendente] = useState(false);
+  const [avisoEncerrado, setAvisoEncerrado] = useState('');
 
   const recarregar = useCallback(async () => {
     try {
@@ -40,7 +47,9 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
       setEmpresa(r.empresa);
       setCobranca(r.cobranca ?? null);
       setTermosPendente(!!r.termosPendente);
-    } catch {
+      setAvisoEncerrado('');
+    } catch (e) {
+      if (e instanceof ErroApi && e.dados.codigo === 'acesso_encerrado') setAvisoEncerrado(MOTIVOS_COM_AVISO.includes(e.dados.motivo) ? e.message : '');
       // Sem sessão (saiu ou expirou): o próximo acesso volta a mostrar as novidades.
       esquecerNovidadesVistas();
       setUsuario(null);
@@ -55,6 +64,15 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   useEffect(() => {
     recarregar();
   }, [recarregar]);
+
+  // O servidor encerrou este acesso: confere a sessão, que ou já é outra (novo login neste navegador) ou volta para a entrada.
+  useEffect(() => {
+    window.addEventListener('agrega:acesso-encerrado', recarregar);
+    return () => window.removeEventListener('agrega:acesso-encerrado', recarregar);
+  }, [recarregar]);
+
+  const logado = !!usuario;
+  useEffect(() => (logado ? acompanharUso() : undefined), [logado]);
 
   const entrar = useCallback(
     async (email: string, senha: string) => {
@@ -75,11 +93,12 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   const sair = useCallback(async () => {
     await api('/auth/sair', { metodo: 'POST' }).catch(() => {});
     esquecerNovidadesVistas();
+    setAvisoEncerrado('');
     setUsuario(null);
     setEmpresa(null);
   }, []);
 
-  return <Contexto.Provider value={{ carregando, usuario, empresa, cobranca, termosPendente, entrar, entrarComChave, sair, recarregar }}>{children}</Contexto.Provider>;
+  return <Contexto.Provider value={{ carregando, usuario, empresa, cobranca, termosPendente, avisoEncerrado, entrar, entrarComChave, sair, recarregar }}>{children}</Contexto.Provider>;
 }
 
 export function useSessao(): Sessao {

@@ -2,6 +2,7 @@
 // a empresa de demonstração (Concreteira Modelo) com um usuário de cada perfil.
 import type { Banco } from './db.ts';
 import { emTransacao } from './db.ts';
+import { encerrarAcesso } from './lib/acessos.ts';
 import { conferirSenha, gerarHashSenha } from './lib/senha.ts';
 import { CNPJ_DEMO, USUARIOS_DEMO } from './lib/demo.ts';
 
@@ -22,6 +23,7 @@ export async function garantirAdmin(banco: Banco, email: string, senha: string, 
     }
     if (!redefinir || (await conferirSenha(senha, existe.senha_hash))) return;
     await banco.query('UPDATE usuarios SET senha_hash = $2, sessao_versao = sessao_versao + 1 WHERE id = $1', [existe.id, await gerarHashSenha(senha)]);
+    await encerrarAcesso(banco, existe.id, 'senha_nova');
     log('Senha do administrador do sistema redefinida pelo ambiente (ADMIN_REDEFINIR=1). Tire a variável para a senha da tela valer.');
     return;
   }

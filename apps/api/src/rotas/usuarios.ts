@@ -9,6 +9,7 @@ import { MODULOS_PADRAO } from '../lib/modulos.ts';
 import { limitesVigentes, SQL_EM_TESTE } from '../lib/teste.ts';
 import { MSG_OUTRO_ADMINISTRADOR, MSG_SO_DONO_ADMINISTRADOR, MSG_SO_DONO_GESTOR, PERFIS_EMPRESA, podeGerenciarPerfil, podeGerenciarUsuario, podeAcumular } from '../lib/perfis.ts';
 import { gerarHashSenha } from '../lib/senha.ts';
+import { encerrarAcesso, MINUTOS_SEM_USO } from '../lib/acessos.ts';
 import { SENHA_PENDENTE, VALIDADE_CONVITE_DIAS, cancelarConvites, criarConvite, emailConvite } from '../lib/convite-usuario.ts';
 import { NOMES_PERFIL } from '../lib/perfis.ts';
 import type { Perfil } from '../lib/token.ts';
@@ -103,10 +104,22 @@ export function rotasUsuarios(banco: Banco) {
           [empresaDo(req), SENHA_PENDENTE],
         )
       ).rows) convites.set(c.usuario_id, { expiraEm: c.expira_em, vencido: c.vencido });
+      // Quem está com acesso aberto agora: só para quem administra os usuários.
+      const abertos = new Map<string, { aparelho: string | null; abertoEm: Date; ultimoUso: Date; emUso: boolean }>();
+      if (req.usuario!.administrador) {
+        for (const a of (
+          await banco.query(
+            `SELECT usuario_id, aparelho, aberto_em, ultimo_uso, ultimo_uso > now() - make_interval(mins => $2) AS em_uso
+               FROM acessos WHERE empresa_id = $1 AND tipo = 'pessoal' AND encerrado_em IS NULL`,
+            [empresaDo(req), MINUTOS_SEM_USO],
+          )
+        ).rows) abertos.set(a.usuario_id, { aparelho: a.aparelho, abertoEm: a.aberto_em, ultimoUso: a.ultimo_uso, emUso: a.em_uso });
+      }
       return {
         usuarios: r.rows.map((u) => ({
           ...usuarioPublico(u, contratados),
           convitePendente: u.senha_hash === SENHA_PENDENTE,
+          acessoAberto: abertos.get(u.id) ?? null,
           conviteExpiraEm: convites.get(u.id)?.expiraEm ?? null,
           conviteVencido: u.senha_hash === SENHA_PENDENTE && (convites.get(u.id)?.vencido ?? true),
         })),
@@ -180,6 +193,21 @@ export function rotasUsuarios(banco: Banco) {
       return { ok: true, conviteEnviado: await enviarConvite(banco, u, token, req.usuario!.id, empresaId) };
     });
 
+    /** Encerra o acesso aberto da pessoa (esqueceu de sair, aparelho perdido). Ela pode entrar de novo em seguida, com a senha dela. */
+    app.post<{ Params: { id: string } }>('/:id/encerrar-acesso', { preHandler: exigir(banco, ...PERFIS_EMPRESA) }, async (req) => {
+      exigirAdministrador(req);
+      const empresaId = empresaDo(req);
+      await emTransacao(banco, async (c) => {
+        const x = (await c.query('SELECT * FROM usuarios WHERE id = $1 AND empresa_id = $2 AND excluido_em IS NULL AND NOT suporte_agrega FOR UPDATE', [req.params.id, empresaId])).rows[0];
+        if (!x) throw naoEncontrado('Usuário');
+        if (x.id === req.usuario!.id) throw new ErroHttp(400, 'Para encerrar o seu próprio acesso, use Sair.');
+        if (!podeGerenciarUsuario(req.usuario!, x)) throw new ErroHttp(403, 'Só o dono encerra o acesso do dono, de um gestor ou de outro administrador.');
+        if (!(await encerrarAcesso(c, x.id, 'administrador', req.usuario!.id))) throw new ErroHttp(400, 'Esta pessoa não está com acesso aberto.');
+        await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'encerrar', entidade: 'acessos', entidadeId: x.id, depois: { usuario: x.nome } });
+      });
+      return { ok: true };
+    });
+
     /** Cancela o convite: quem nunca entrou sai da lista (e do limite do contrato); o link deixa de valer. */
     app.delete<{ Params: { id: string } }>('/:id/convite', { preHandler: exigir(banco, ...PERFIS_EMPRESA) }, async (req) => {
       exigirAdministrador(req);
@@ -191,6 +219,7 @@ export function rotasUsuarios(banco: Banco) {
         if (!podeGerenciarUsuario(req.usuario!, x)) throw new ErroHttp(403, MSG_OUTRO_ADMINISTRADOR);
         await cancelarConvites(c, x.id);
         await c.query('UPDATE usuarios SET ativo = false, excluido_em = now(), atualizado_em = now() WHERE id = $1', [x.id]);
+        await encerrarAcesso(c, x.id, 'desativado', req.usuario!.id);
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'excluir', entidade: 'usuarios', entidadeId: x.id, antes: { ...x, senha_hash: undefined } });
       });
       return { ok: true };
@@ -264,11 +293,14 @@ export function rotasUsuarios(banco: Banco) {
         // Senha redefinida: os tokens de sessão do usuário deixam de valer (sessao_versao) e as conexões de assistentes são encerradas (P20).
         if (hash) await revogarConexoes(c, antes.id);
         if (hash) await cancelarConvites(c, antes.id);
+        // Acesso aberto: cai com a senha redefinida (menos o de quem trocou a própria senha neste navegador) e com o usuário desativado.
+        if (antes.ativo && !depois.ativo) await encerrarAcesso(c, antes.id, 'desativado', eu.id);
+        else if (hash && !(antes.id === eu.id && req.sessaoPorCookie)) await encerrarAcesso(c, antes.id, 'senha_nova', eu.id);
         await auditar(c, { empresaId, usuarioId: eu.id, acao: 'alterar', entidade: 'usuarios', entidadeId: antes.id, antes, depois });
         return depois;
       });
       // Quem redefiniu a própria senha por aqui continua logado neste navegador.
-      if (d.senha && atualizado.id === eu.id && req.sessaoPorCookie) gravarSessao(reply, { id: eu.id, empresaId, perfil: atualizado.perfil, sessaoVersao: atualizado.sessao_versao });
+      if (d.senha && atualizado.id === eu.id && req.sessaoPorCookie) gravarSessao(reply, { id: eu.id, empresaId, perfil: atualizado.perfil, sessaoVersao: atualizado.sessao_versao, sid: req.sessao!.sid! });
       return { usuario: usuarioPublico(atualizado, await modulosDaEmpresa(banco, empresaId)) };
     });
   };

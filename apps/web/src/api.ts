@@ -36,6 +36,8 @@ export async function api<T = any>(caminho: string, opcoes: { metodo?: string; c
   }
   conferirVersao(resp);
   const dados = await resp.json().catch(() => ({}));
+  // Acesso encerrado no servidor (acesso único por login): a sessão confere de novo e a tela de entrada explica o motivo.
+  if (resp.status === 401 && dados?.codigo === 'acesso_encerrado' && caminho !== '/auth/eu') window.dispatchEvent(new CustomEvent('agrega:acesso-encerrado'));
   if (!resp.ok) throw new ErroApi(resp.status, dados?.erro ?? 'Não foi possível concluir. Tente de novo.', dados ?? {});
   return dados as T;
 }
@@ -71,6 +73,8 @@ export type Usuario = {
   convitePendente?: boolean;
   conviteExpiraEm?: string | null;
   conviteVencido?: boolean;
+  /** Acesso aberto agora (só na lista de usuários, para administradores). `emUso` = usado nos últimos minutos. */
+  acessoAberto?: { aparelho: string | null; abertoEm: string; ultimoUso: string; emUso: boolean } | null;
   empresaId: string | null;
   telefoneWhatsapp: string | null;
   ativo: boolean;

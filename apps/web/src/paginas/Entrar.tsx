@@ -7,7 +7,7 @@ import { biometriaCadastradaAqui, chaveDeAcessoDisponivel, prepararEntrada } fro
 import { acaoDoBotaoBiometria, PASSOS_ATIVAR } from '../componentes/biometriaRegras';
 
 export function Entrar() {
-  const { usuario, entrar, entrarComChave } = useSessao();
+  const { usuario, avisoEncerrado, entrar, entrarComChave } = useSessao();
   const navegar = useNavigate();
   const local = useLocation();
   const [email, setEmail] = useState('');
@@ -79,6 +79,7 @@ export function Entrar() {
               {erro}
             </div>
           )}
+          {!erro && avisoEncerrado && <div className="alerta alerta-info" role="status">{avisoEncerrado}</div>}
           <div className="campo">
             <label htmlFor="entrar-email">E-mail</label>
             <input id="entrar-email" type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />

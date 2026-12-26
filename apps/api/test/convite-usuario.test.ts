@@ -61,6 +61,9 @@ test('aceitar: a pessoa cria a senha, entra e o convite não vale mais', { skip:
   const ok = await post(`/api/auth/convite/${token}/aceitar`, { senha: 'MinhaSenha#2026' });
   assert.equal(ok.statusCode, 200, ok.body);
   assert.ok(ok.headers['set-cookie']);
+  // Aceitar já abre o acesso: de outro navegador, só depois de sair (acesso único por login).
+  assert.equal((await post('/api/auth/entrar', { email: 'aceita@a.teste', senha: 'MinhaSenha#2026' })).statusCode, 409);
+  await ctx.app.inject({ method: 'POST', url: '/api/auth/sair', headers: { cookie: String(ok.headers['set-cookie']).split(';')[0] } });
   assert.equal((await post('/api/auth/entrar', { email: 'aceita@a.teste', senha: 'MinhaSenha#2026' })).statusCode, 200);
   // Reusar o link não funciona.
   assert.equal((await post(`/api/auth/convite/${token}/aceitar`, { senha: 'OutraSenha#2026' })).statusCode, 404);

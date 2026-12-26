@@ -1,7 +1,7 @@
 // Sessão com o app de verdade e banco (rode com `npm run test:banco -w apps/api`).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { prepararAppTeste, semBanco, type ContextoTeste } from './apoio/app-teste.ts';
+import { liberarLogin, prepararAppTeste, semBanco, type ContextoTeste } from './apoio/app-teste.ts';
 import { config } from '../src/config.ts';
 import { gerarHashSenha } from '../src/lib/senha.ts';
 import { criarToken, lerToken } from '../src/lib/token.ts';
@@ -34,6 +34,8 @@ async function chamar(url: string, o: Chamada = {}) {
   return { status: r.statusCode, corpo: r.json(), novoCookie };
 }
 const EU = '/api/auth/eu';
+/** Código do acesso aberto do usuário de teste: sem ele, o cookie não vale. */
+const sidDe = (token: string) => lerToken(token, config.jwtSecret)!.sid;
 
 test('P20: trocar a própria senha derruba os tokens antigos (cookie e Bearer) e mantém quem trocou', { skip: semBanco }, async () => {
   const antigo = ctx.usuarios.a.gestor.token;
@@ -75,7 +77,7 @@ test('P20: trocar a senha derruba também o token de sessão entregue ao servido
 
 test('P20: a sessão do navegador se renova com o uso; a do Bearer não', { skip: semBanco }, async () => {
   const u = ctx.usuarios.a.orcamentista;
-  const dados = { sub: u.id, emp: ctx.empresas.a, per: 'orcamentista' as const };
+  const dados = { sub: u.id, emp: ctx.empresas.a, per: 'orcamentista' as const, sid: sidDe(u.token) };
   const quaseVencido = criarToken(dados, config.jwtSecret, HORA);
   const novo = criarToken(dados, config.jwtSecret, 12 * HORA);
   // Cookie na metade final da validade: a resposta já traz outro, com as 12 horas de novo.
@@ -93,7 +95,7 @@ test('P20: a sessão do navegador se renova com o uso; a do Bearer não', { skip
 test('P20: a renovação tem teto: sessão aberta há mais de 30 dias pede o login de novo', { skip: semBanco }, async () => {
   const u = ctx.usuarios.a.administrativo;
   const agora = Math.floor(Date.now() / 1000);
-  const dados = { sub: u.id, emp: ctx.empresas.a, per: 'administrativo' as const };
+  const dados = { sub: u.id, emp: ctx.empresas.a, per: 'administrativo' as const, sid: sidDe(u.token) };
   const recente = criarToken({ ...dados, ini: agora - 29 * DIA }, config.jwtSecret, HORA);
   const antiga = criarToken({ ...dados, ini: agora - 31 * DIA }, config.jwtSecret, HORA);
   const r = await chamar(EU, { cookie: recente });
@@ -106,6 +108,7 @@ test('P20: a renovação tem teto: sessão aberta há mais de 30 dias pede o log
 
 test('revisão: depois da troca de senha, o login e a troca do OAuth emitem token na versão nova', { skip: semBanco }, async () => {
   // O financeiro trocou a senha num teste acima (versão 1): um login novo precisa sair válido.
+  await liberarLogin(ctx.banco, ctx.usuarios.a.financeiro.id);
   const entrar = await chamar('/api/auth/entrar', { metodo: 'POST', corpo: { email: 'financeiro@a.teste', senha: 'Outra-senha-456' } });
   assert.equal(entrar.status, 200, JSON.stringify(entrar.corpo));
   assert.equal(lerToken(entrar.novoCookie, config.jwtSecret)!.ver, 1);
@@ -121,7 +124,7 @@ test('revisão: depois da troca de senha, o login e a troca do OAuth emitem toke
 test('revisão: trocar a senha com o cookie na metade final grava um único cookie, já na versão nova', { skip: semBanco }, async () => {
   const u = ctx.usuarios.a.almoxarife;
   await ctx.banco.query('UPDATE usuarios SET senha_hash = $1 WHERE id = $2', [await gerarHashSenha(SENHA), u.id]);
-  const quaseVencido = criarToken({ sub: u.id, emp: ctx.empresas.a, per: 'almoxarife' as const }, config.jwtSecret, HORA);
+  const quaseVencido = criarToken({ sub: u.id, emp: ctx.empresas.a, per: 'almoxarife' as const, sid: sidDe(u.token) }, config.jwtSecret, HORA);
   const r = await ctx.app.inject({ method: 'PUT', url: '/api/auth/senha', headers: { cookie: `${COOKIE_SESSAO}=${quaseVencido}` }, payload: { senhaAtual: SENHA, novaSenha: 'Outra-senha-456' } });
   assert.equal(r.statusCode, 200, r.body);
   const cookies = r.cookies.filter((c) => c.name === COOKIE_SESSAO);

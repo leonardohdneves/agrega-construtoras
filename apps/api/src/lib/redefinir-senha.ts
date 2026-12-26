@@ -3,6 +3,7 @@ import { createHash, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Banco } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { ErroHttp } from './erros.ts';
+import { encerrarAcesso } from './acessos.ts';
 import { configEmail, enviarEmSegundoPlano, montarHtml, montarTexto, type ConfigEmail, type Conteudo } from './email.ts';
 import { gerarHashSenha } from './senha.ts';
 
@@ -50,7 +51,7 @@ export async function pedirCodigo(banco: Banco, email: string, cfg: ConfigEmail 
   enviarEmSegundoPlano({ para: u.email, assunto: m.assunto, texto: m.texto, html: m.html }, cfg);
 }
 
-/** Confere o código e troca a senha. Encerra as sessões antigas (sessao_versao + 1) e as conexões de assistentes. */
+/** Confere o código e troca a senha. Encerra o acesso aberto, as sessões antigas (sessao_versao + 1) e as conexões de assistentes. */
 export async function redefinirSenha(
   banco: Banco,
   email: string,
@@ -83,6 +84,7 @@ export async function redefinirSenha(
     );
     await c.query(`UPDATE redefinicoes_senha SET usado_em = now() WHERE usuario_id = $1 AND usado_em IS NULL`, [u.id]);
     await c.query(`UPDATE convites_usuario SET cancelado_em = now() WHERE usuario_id = $1 AND aceito_em IS NULL AND cancelado_em IS NULL`, [u.id]);
+    await encerrarAcesso(c, u.id, 'senha_nova', u.id);
     await aoTrocar(c, u.id);
   });
 }

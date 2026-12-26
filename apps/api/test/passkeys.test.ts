@@ -3,7 +3,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { prepararAppTeste, semBanco, type ContextoTeste } from './apoio/app-teste.ts';
+import { liberarLogin, prepararAppTeste, semBanco, type ContextoTeste } from './apoio/app-teste.ts';
 
 let ctx: ContextoTeste;
 before(async () => {
@@ -80,7 +80,14 @@ test('cadastra a chave, entra sem senha e o desafio vale uma vez só', { skip: s
   assert.deepEqual(lista.map((c) => c.nome), ['Celular do gestor']);
   assert.equal(((await ctx.pedir('dono', 'GET', '/api/auth/passkeys')).corpo.chaves as unknown[]).length, 0, 'a chave é de quem cadastrou');
 
-  // Entrada sem sessão, só com o aparelho.
+  // Com o login em uso em outro aparelho, a biometria também é barrada, e a tentativa fica registrada.
+  const b = await ctx.pedir(null, 'POST', '/api/auth/passkey/entrar/opcoes');
+  const barrada = await ctx.pedir(null, 'POST', '/api/auth/passkey/entrar', { corpo: { desafioId: b.corpo.desafioId, resposta: celular.entrar(b.corpo.opcoes.challenge) } });
+  assert.deepEqual([barrada.status, barrada.corpo.codigo], [409, 'login_em_uso']);
+  assert.equal((await ctx.banco.query(`SELECT como_entrou FROM acessos_barrados WHERE usuario_id = $1`, [ctx.usuarios.a.gestor.id])).rows[0].como_entrou, 'biometria');
+
+  // Entrada sem sessão, só com o aparelho (o acesso aberto antes já saiu).
+  await liberarLogin(ctx.banco, ctx.usuarios.a.gestor.id);
   const e = await ctx.pedir(null, 'POST', '/api/auth/passkey/entrar/opcoes');
   const ok = await ctx.pedir(null, 'POST', '/api/auth/passkey/entrar', { corpo: { desafioId: e.corpo.desafioId, resposta: celular.entrar(e.corpo.opcoes.challenge) } });
   assert.equal(ok.status, 200, JSON.stringify(ok.corpo));
@@ -104,6 +111,7 @@ test('entrada recusa assinatura de outro aparelho, site diferente e usuário ina
   const falsa = (d: string) => ({ ...impostor.entrar(d), id: celular.id, rawId: celular.id });
   assert.equal((await tentar(falsa)).status, 401, 'assinatura de outra chave');
   assert.equal((await tentar((d) => celular.entrar(d, 'https://site-falso.example'))).status, 401, 'site diferente');
+  await liberarLogin(ctx.banco, ctx.usuarios.a.financeiro.id);
   assert.equal((await tentar((d) => celular.entrar(d))).status, 200, 'o aparelho certo entra');
   await ctx.banco.query('UPDATE usuarios SET ativo = false WHERE id = $1', [ctx.usuarios.a.financeiro.id]);
   assert.equal((await tentar((d) => celular.entrar(d))).status, 401, 'usuário inativo não entra');

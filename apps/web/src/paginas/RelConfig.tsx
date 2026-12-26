@@ -1,6 +1,8 @@
 import { NOMES_PERFIL, formatarDataHora, type Perfil } from '../api';
 import { SeletorPeriodo } from '../componentes/Periodo';
 import { CabecalhoRelatorio, TabelaRelatorio, useRelatorio } from '../componentes/Relatorio';
+import { useSessao } from '../sessao';
+import { RelAcessos } from './RelAcessos';
 
 type Resp = {
   de: string; ate: string;
@@ -14,17 +16,20 @@ const ABAS = [
   { id: 'resumo', texto: 'Alterações por tipo' },
   { id: 'atividade', texto: 'Últimas alterações' },
 ];
+/** Só administradores: quem entrou, de qual aparelho, quando e como terminou. */
+const ABA_ACESSOS = { id: 'acessos', texto: 'Acessos' };
 
 const ENTIDADES: Record<string, string> = {
   veiculos: 'Veículos', documentos_veiculo: 'Documentos de veículos', motoristas: 'Colaboradores', abastecimentos: 'Abastecimentos',
   ordens_servico: 'Ordens de serviço', os_itens: 'Itens de OS', planos_manutencao: 'Plano de manutenção', revisoes_veiculo: 'Revisões',
   fornecedores: 'Fornecedores', clientes: 'Clientes', contas_financeiras: 'Contas bancárias', plano_contas: 'Plano de contas',
   centros_custo: 'Centros de custo', lancamentos: 'Lançamentos', parcelas: 'Parcelas (baixas)', transferencias: 'Transferências',
-  notas_fiscais: 'Notas fiscais', notas_itens: 'Itens de nota', usuarios: 'Usuários', empresas: 'Empresa', sessao: 'Acessos',
+  notas_fiscais: 'Notas fiscais', notas_itens: 'Itens de nota', usuarios: 'Usuários', empresas: 'Empresa', sessao: 'Acessos', acessos: 'Acessos',
 };
-const ACOES: Record<string, string> = { criar: 'Criou', alterar: 'Alterou', excluir: 'Excluiu ou cancelou', confirmar: 'Confirmou', entrar: 'Entrou' };
+const ACOES: Record<string, string> = { criar: 'Criou', alterar: 'Alterou', excluir: 'Excluiu ou cancelou', confirmar: 'Confirmou', entrar: 'Entrou', encerrar: 'Encerrou' };
 
 export function RelConfig() {
+  const { usuario } = useSessao();
   const { periodo, aba, dados: r, erro, mudar } = useRelatorio<Resp>('/rel/configuracoes', 'usuarios', 'mes');
   const sufixo = `${periodo.de}_${periodo.ate}`;
   return (
@@ -34,13 +39,15 @@ export function RelConfig() {
         periodo={periodo}
         titulo="Relatórios de uso"
         sub="Quem usa o sistema e o que foi alterado. Toda alteração fica registrada com usuário e data."
-        abas={ABAS}
+        abas={usuario?.administrador ? [...ABAS, ABA_ACESSOS] : ABAS}
         aba={aba}
         aoMudar={(id) => mudar({ aba: id })}
         extra={<SeletorPeriodo valor={periodo} aoMudar={(p) => mudar(p)} />}
       />
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
-      {!r ? (
+      {aba === 'acessos' && usuario?.administrador ? (
+        <RelAcessos periodo={periodo} />
+      ) : !r ? (
         !erro && <p className="muted">Carregando…</p>
       ) : aba === 'usuarios' ? (
         <TabelaRelatorio

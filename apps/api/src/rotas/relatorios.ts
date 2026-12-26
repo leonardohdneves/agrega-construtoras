@@ -5,6 +5,7 @@ import { hojeBrasil } from '../lib/frota.ts';
 import { somarDias } from '../lib/financeiro.ts';
 import { montarDre, type CategoriaDre } from '../lib/dre.ts';
 import { BRUTO_ZERO, calcularIndicadores, type Bruto, type Retrato } from '../lib/indicadores.ts';
+import { ErroHttp } from '../lib/erros.ts';
 import { acessaFinanceiro } from '../lib/perfis.ts';
 import { empresaDo, exigir } from '../sessao.ts';
 import { SQL_SALDO } from './financeiro.ts';
@@ -12,6 +13,7 @@ import { periodo } from './gerencial.ts';
 import { situacaoManutencao } from './manutencao.ts';
 import { faixaSlump } from '../lib/qualidade.ts';
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const reais = (c: unknown) => Math.round(Number(c ?? 0)) / 100;
 const num = (v: unknown) => (v === null || v === undefined ? 0 : Number(v));
 const MES_TS = (col: string) => `to_char(${col} AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM')`;
@@ -313,6 +315,44 @@ export function rotasRelatorios(banco: Banco) {
         )
       ).rows.map((x) => ({ dataHora: x.data_hora, acao: x.acao, entidade: x.entidade, entidadeId: x.entidade_id, usuario: x.usuario }));
       return { de: inicio, ate: somarDias(fim, -1), usuarios, resumo, atividade };
+    });
+
+    // ======================= Configurações: acessos (quem entrou, por onde e como terminou) e tentativas barradas =======================
+    app.get<{ Querystring: Record<string, string | undefined> }>('/configuracoes/acessos', async (req) => {
+      if (!req.usuario!.administrador) throw new ErroHttp(403, 'Só administradores veem o relatório de acessos.');
+      const empresaId = empresaDo(req);
+      const { inicio, fim } = periodo(req.query, 1);
+      const usuarioId = UUID.test(req.query.usuario ?? '') ? req.query.usuario! : null;
+      const p = [empresaId, inicio, fim, usuarioId];
+      const DIA = (n: number) => `($${n}::date::timestamp AT TIME ZONE 'America/Sao_Paulo')`;
+      // Entra no período o acesso que esteve aberto em algum momento dele, e não só o que começou nele.
+      const acessos = (
+        await banco.query(
+          `SELECT a.id, u.nome AS usuario, a.aparelho, a.como_entrou, a.aberto_em, a.ultimo_uso, a.encerrado_em, a.motivo, q.nome AS encerrado_por
+             FROM acessos a JOIN usuarios u ON u.id = a.usuario_id LEFT JOIN usuarios q ON q.id = a.encerrado_por_id
+            WHERE a.empresa_id = $1 AND a.aberto_em < ${DIA(3)} AND greatest(a.ultimo_uso, a.encerrado_em) >= ${DIA(2)} AND ($4::uuid IS NULL OR a.usuario_id = $4::uuid)
+            ORDER BY a.aberto_em DESC LIMIT 1000`,
+          p,
+        )
+      ).rows.map((x) => ({ id: x.id, usuario: x.usuario, aparelho: x.aparelho, comoEntrou: x.como_entrou, abertoEm: x.aberto_em, ultimoUso: x.ultimo_uso, encerradoEm: x.encerrado_em, motivo: x.motivo, encerradoPor: x.encerrado_por }));
+      const barrados = (
+        await banco.query(
+          `SELECT b.id, u.nome AS usuario, b.aparelho, b.aparelho_em_uso, b.como_entrou, b.criado_em
+             FROM acessos_barrados b JOIN usuarios u ON u.id = b.usuario_id
+            WHERE b.empresa_id = $1 AND b.criado_em >= ${DIA(2)} AND b.criado_em < ${DIA(3)} AND ($4::uuid IS NULL OR b.usuario_id = $4::uuid)
+            ORDER BY b.criado_em DESC LIMIT 1000`,
+          p,
+        )
+      ).rows.map((x) => ({ id: x.id, usuario: x.usuario, aparelho: x.aparelho, aparelhoEmUso: x.aparelho_em_uso, comoEntrou: x.como_entrou, dataHora: x.criado_em }));
+      // Opções do filtro: a equipe atual e quem já saiu (ou o Suporte Agrega), se tiver acesso registrado.
+      const usuarios = (
+        await banco.query(
+          `SELECT u.id, u.nome FROM usuarios u
+            WHERE u.empresa_id = $1 AND ((u.excluido_em IS NULL AND NOT u.suporte_agrega) OR EXISTS (SELECT 1 FROM acessos a WHERE a.usuario_id = u.id)) ORDER BY u.nome`,
+          [empresaId],
+        )
+      ).rows;
+      return { de: inicio, ate: somarDias(fim, -1), acessos, barrados, usuarios };
     });
 
     // ======================= Gerencial: resumo integrado por mês =======================

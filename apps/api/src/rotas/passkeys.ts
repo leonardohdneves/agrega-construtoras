@@ -7,7 +7,7 @@ import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simp
 import type { Banco } from '../db.ts';
 import { ErroHttp } from '../lib/erros.ts';
 import { usuarioPublico } from '../formatos.ts';
-import { exigir, gravarSessao } from '../sessao.ts';
+import { abrirSessao, exigir } from '../sessao.ts';
 
 const NOME_APP = 'Agrega ERP';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -134,8 +134,7 @@ export function rotasPasskeys(banco: Banco) {
       if (!v.verified) throw new ErroHttp(401, MSG);
       if (chave.empresa_id && !chave.empresa_ativa) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
       await banco.query('UPDATE chaves_acesso SET contador = $2, ultimo_uso = now() WHERE id = $1', [chave.id, v.authenticationInfo.newCounter]);
-      await banco.query('UPDATE usuarios SET ultimo_acesso = now() WHERE id = $1', [chave.uid]);
-      gravarSessao(reply, { id: chave.uid, perfil: chave.perfil, empresaId: chave.empresa_id, sessaoVersao: chave.sessao_versao });
+      await abrirSessao(banco, req, reply, { id: chave.uid, perfil: chave.perfil, empresaId: chave.empresa_id, sessaoVersao: chave.sessao_versao }, 'biometria');
       const u = (await banco.query('SELECT * FROM usuarios WHERE id = $1', [chave.uid])).rows[0];
       return { usuario: usuarioPublico(u, chave.empresa_id ? chave.modulos_contratados : undefined) };
     });

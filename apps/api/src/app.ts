@@ -103,6 +103,7 @@ export async function criarApp(banco: Banco, opcoes: { log?: boolean; documentar
     if (e.code === '23505') {
       const restricao = String((e as { constraint?: string }).constraint ?? '');
       const MSG: Record<string, string> = {
+        acessos_um_aberto_por_usuario: 'Este login já está em uso em outro aparelho.',
         usuarios_email_unico: 'Já existe um usuário com este e-mail.',
         empresas_cnpj_key: 'Já existe uma empresa com este CNPJ.',
         veiculos_codigo_unico: 'Já existe um veículo com este código.',

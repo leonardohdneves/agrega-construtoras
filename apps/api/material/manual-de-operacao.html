@@ -6,7 +6,7 @@
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"></noscript>
 <style>
-@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.21"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
+@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.22"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
 :root { --ink:#1f2328; --muted:#4a4f57; --cinza:#6b7078; --line:#dedbd5; --accent:#1f5fad; --accent-escuro:#174a8a; --soft:#e7eff9; --warn:#78350f; --warnbg:#fdf0d5; --capa:#1f2328; }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; }
@@ -64,7 +64,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <p class="sub">Engenharia, suprimentos, estoque e patrimônio, medições, financeiro e gerencial para construtoras e incorporadoras.</p>
   </div>
   <div class="rod">
-    <p>Versão 1.21 · dezembro de 2026</p>
+    <p>Versão 1.22 · dezembro de 2026</p>
     <p>Para dono, gestor, engenharia, orçamento, compras, almoxarife, financeiro, administrativo e vendas.</p>
   </div>
 </section>
@@ -96,6 +96,17 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <li><span>Na primeira entrada, leia os <b>Termos de Uso e Privacidade</b>, marque Li e aceito e clique em Continuar. A tela volta a aparecer quando a Agrega publica uma versão nova dos termos.</span></li>
   </ol>
   <div class="nota"><b>Senha definida pelo administrador</b>Se o dono ou um administrador definiu uma senha para você em vez de mandar o convite, o sistema abre a tela <b>Minha conta</b> no primeiro acesso e só libera as demais telas depois que você troca essa senha.</div>
+  <h3>Um acesso por login <span class="novo">novo</span></h3>
+  <p>Cada login fica aberto em um navegador por vez. Várias abas do mesmo navegador contam como um acesso só. Se o seu login já estiver em uso em outro aparelho, a entrada nova é barrada, com senha ou com biometria, e a tela avisa: <b>Este login já está em uso em outro aparelho</b>, com o navegador e a hora do último uso. Quem já estava dentro continua trabalhando.</p>
+  <p>Para liberar a entrada no aparelho novo, faça uma destas coisas:</p>
+  <ol class="passos">
+    <li><span>Clique em <b>Sair</b> no aparelho em que o login está aberto. A liberação é na hora.</span></li>
+    <li><span>Espere 15 minutos sem uso no outro aparelho e entre de novo. Conta como uso tocar, digitar, clicar ou rolar a tela. Deixar a tela aberta, sem mexer, não conta.</span></li>
+    <li><span>Peça ao dono ou a um administrador para usar <b>Encerrar acesso</b> em Configurações › Usuários e acessos.</span></li>
+    <li><span>Use <b>Esqueci minha senha</b>. A senha nova encerra o outro acesso.</span></li>
+  </ol>
+  <p>Se ninguém entrar em outro aparelho, o acesso parado não cai. Quando um acesso é encerrado, a tela de entrada explica o motivo: o login entrou em outro aparelho depois de 15 minutos sem uso, o administrador encerrou o acesso ou a senha foi trocada. Ao terminar o trabalho num computador compartilhado, clique sempre em Sair: fechar a janela não libera o login.</p>
+  <div class="nota"><b>Cada pessoa com o seu login</b>Duas pessoas com o mesmo e-mail e senha não trabalham mais ao mesmo tempo. Cadastre um usuário para cada uma. Os assistentes de IA conectados ao Agrega não ocupam o login. Quando esta versão entrar no ar, todos precisam entrar de novo uma vez.</div>
   <h3>Esqueci minha senha <span class="novo">novo</span></h3>
   <p>Na tela de entrada, clique em <b>Esqueci minha senha</b> e informe o e-mail. O sistema manda um código de 6 números, que vale por 15 minutos e só pode ser usado uma vez. Digite o código e a nova senha. Se o código não chegar, use Reenviar código e confira a caixa de spam.</p>
   <h3>Entrar com biometria <span class="novo">novo</span></h3>
@@ -636,13 +647,17 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <li><span>Se o convite venceu ou não chegou, use <b>Reenviar convite</b>. Para desistir, use <b>Cancelar convite</b>.</span></li>
   </ol>
   <p>O botão <b>Nova senha</b> define uma senha para a pessoa. Ela troca essa senha no primeiro acesso.</p>
+  <h3>Quem está com o acesso aberto <span class="novo">novo</span></h3>
+  <p>Na lista de usuários, a coluna Último acesso mostra a administradores quem está com o login aberto: <b>Em uso</b> (com uso nos últimos 15 minutos) ou <b>Aberto, sem uso</b>, com o aparelho e a hora do último uso. O botão <b>Encerrar acesso</b> derruba esse acesso, depois de uma confirmação, e deixa o login livre. Use quando a pessoa esqueceu de sair ou perdeu o aparelho. O que ela não tinha salvo na tela se perde. O botão não aparece no seu próprio usuário (para isso, use Sair) nem em quem você não pode alterar, conforme a tabela abaixo. Definir uma <b>Nova senha</b> e <b>Desativar</b> também encerram o acesso aberto.</p>
   <table>
     <tr><th>Quem</th><th>O que pode fazer com os usuários <span class="novo">novo</span></th></tr>
     <tr><td>Dono</td><td>Tudo: cria e promove gestores, dá e tira a marca de administrador e define a alçada de administradores (Gerencial › Aprovações).</td></tr>
-    <tr><td>Gestor e demais administradores</td><td>Cadastram e alteram os outros perfis, redefinem a senha e ajustam os módulos. Não criam nem promovem gestor, não dão nem tiram a marca de administrador e não alteram os dados, os acessos ou a senha do dono, de um gestor ou de outro administrador.</td></tr>
+    <tr><td>Gestor e demais administradores</td><td>Cadastram e alteram os outros perfis, redefinem a senha, encerram o acesso aberto e ajustam os módulos. Não criam nem promovem gestor, não dão nem tiram a marca de administrador e não alteram os dados, os acessos ou a senha do dono, de um gestor ou de outro administrador.</td></tr>
   </table>
   <h3>Acesso pelo Agrega Conta <span class="novo">novo</span></h3>
-  <p>O dono pode entrar no ERP direto pela área do cliente do Agrega Conta, no botão Acessar do app, sem digitar a senha de novo. O suporte da Agrega também pode entrar pelo Conta para ajudar a empresa. Nesse caso, ele entra com o usuário <b>Suporte Agrega</b>, que não aparece na lista de usuários, não conta no limite de usuários do contrato e não entra por senha. O que o suporte fizer fica registrado no histórico em nome de Suporte Agrega.</p>
+  <p>O dono pode entrar no ERP direto pela área do cliente do Agrega Conta, no botão Acessar do app, sem digitar a senha de novo. Se o login dele estiver em uso em outro aparelho, a entrada é barrada como na tela de login. O suporte do Agrega também pode entrar pelo Conta para ajudar a empresa. Nesse caso, ele entra com o usuário <b>Suporte Agrega</b>, que não aparece na lista de usuários, não conta no limite de usuários do contrato e não entra por senha. O que o suporte fizer fica registrado no histórico em nome de Suporte Agrega.</p>
+  <h3>Relatório Acessos <span class="novo">novo</span></h3>
+  <p>Em Configurações › Relatórios de uso, a aba <b>Acessos</b> (para o dono e o gestor que é administrador) mostra cada acesso do período: usuário, aparelho, entrada, como entrou, último uso, saída, como terminou e quem encerrou. Logo abaixo, <b>Tentativas barradas</b> lista as entradas recusadas porque o login estava em uso, com a hora e o aparelho. Escolha o período no topo e, se quiser, uma pessoa no campo <b>Usuário</b>. O botão <b>Baixar planilha</b> de cada tabela gera o arquivo. Os acessos do Suporte Agrega também aparecem.</p>
   <h3>E-mails de boas-vindas <span class="novo">novo</span></h3>
   <p>Quando o cadastro da empresa é concluído pelo Agrega Conta, o dono recebe um e-mail de boas-vindas assinado pelo CEO da Agrega. As demais pessoas da equipe recebem o convite para criar a própria senha, assinado pela Equipe Agrega.</p>
   <h2>Minha conta e mural de avisos</h2>
@@ -688,6 +703,8 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <tr><td>A leitura por foto ou PDF não funciona.</td><td>Confira se o arquivo é PDF ou foto e tem até 10 MB. Se a mensagem disser que a leitura não está configurada, procure o suporte.</td></tr>
     <tr><td>Não consigo ver saldos ou o fluxo de caixa.</td><td>Esses dados têm acesso restrito. Peça ao dono para ajustar os módulos.</td></tr>
     <tr><td>O convite para criar a senha não chegou ou venceu.</td><td>Peça ao dono ou a um administrador para usar Reenviar convite em Configurações › Usuários e acessos. Confira a caixa de spam. O link vale 14 dias.</td></tr>
+    <tr><td>Aparece “Este login já está em uso em outro aparelho”.</td><td>Clique em Sair no outro aparelho, espere 15 minutos sem uso por lá, peça a um administrador para usar Encerrar acesso ou use Esqueci minha senha. Veja Um acesso por login, no capítulo 1.</td></tr>
+    <tr><td>O sistema voltou para a tela de entrada enquanto eu trabalhava.</td><td>Leia o motivo na própria tela. O login entrou em outro aparelho depois de 15 minutos sem uso, um administrador encerrou o acesso ou a senha foi trocada. Se não foi você, troque a senha.</td></tr>
     <tr><td>Esqueci a senha.</td><td>Use Esqueci minha senha na tela de entrada. O código de 6 números vale 15 minutos.</td></tr>
     <tr><td>Não consigo incluir nem alterar nada, em nenhuma tela.</td><td>A empresa pode estar em modo somente leitura (teste encerrado ou fatura em atraso), ou o seu usuário pode estar marcado como somente leitura. Veja a faixa no topo da tela ou fale com o dono.</td></tr>
     <tr><td>Não consigo abrir uma visita nova numa obra de acompanhamento.</td><td>A obra não tem contrato com o cliente. Cadastre o contrato em Comercial › Contratos › Serviços sem contrato.</td></tr>
