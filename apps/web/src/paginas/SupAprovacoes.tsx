@@ -49,6 +49,7 @@ function ListaAprovacoes({ itens, aoMudar, compacta = false }: { itens: Aprovaca
               {!compacta && a.resumo && <div className="small muted">{a.resumo}</div>}
               <div className="small muted">
                 {a.criadoPor ? `por ${a.criadoPor} · ` : ''}enviado {formatarDataHora(a.enviadoEm)}
+                {!!a.fotos && <> · <Link to={a.link}>{a.fotos} {a.fotos === 1 ? 'foto' : 'fotos'}</Link></>}
               </div>
             </div>
             {a.podeAprovar ? (
