@@ -12,7 +12,7 @@ CREATE TABLE acessos (
   aberto_em         timestamptz NOT NULL DEFAULT now(),
   ultimo_uso        timestamptz NOT NULL DEFAULT now(),
   encerrado_em      timestamptz,
-  motivo            text CHECK (motivo IN ('saiu', 'sem_uso', 'novo_login', 'administrador', 'senha_nova', 'desativado')),
+  motivo            text CHECK (motivo IN ('saiu', 'sem_uso', 'novo_login', 'administrador', 'senha_nova', 'desativado', 'derrubado')),
   encerrado_por_id  uuid REFERENCES usuarios(id) ON DELETE SET NULL,
   CHECK ((encerrado_em IS NULL) = (motivo IS NULL))
 );

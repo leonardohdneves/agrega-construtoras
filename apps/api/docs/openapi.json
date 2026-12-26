@@ -96,6 +96,12 @@
                   "senha": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "derrubar": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
@@ -132,7 +138,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:26"
+        "x-fonte": "src/rotas/auth.ts:35"
       }
     },
     "/api/auth/esqueci": {
@@ -182,7 +188,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:49"
+        "x-fonte": "src/rotas/auth.ts:58"
       }
     },
     "/api/auth/redefinir": {
@@ -243,7 +249,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:55"
+        "x-fonte": "src/rotas/auth.ts:64"
       }
     },
     "/api/auth/convite/{token}": {
@@ -284,7 +290,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:62"
+        "x-fonte": "src/rotas/auth.ts:71"
       }
     },
     "/api/auth/convite/{token}/aceitar": {
@@ -300,6 +306,12 @@
                     "type": "string",
                     "minLength": 8,
                     "maxLength": 200
+                  },
+                  "derrubar": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
@@ -345,7 +357,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:66"
+        "x-fonte": "src/rotas/auth.ts:75"
       }
     },
     "/api/auth/conta": {
@@ -376,10 +388,18 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:79",
+        "x-fonte": "src/rotas/auth.ts:89",
         "parameters": [
           {
             "name": "c",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "derrubar",
             "in": "query",
             "required": false,
             "schema": {
@@ -416,7 +436,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:103"
+        "x-fonte": "src/rotas/auth.ts:113"
       }
     },
     "/api/auth/atividade": {
@@ -464,7 +484,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:111"
+        "x-fonte": "src/rotas/auth.ts:121"
       }
     },
     "/api/auth/eu": {
@@ -511,7 +531,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:113"
+        "x-fonte": "src/rotas/auth.ts:123"
       }
     },
     "/api/auth/aceitar-termos": {
@@ -580,7 +600,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:130"
+        "x-fonte": "src/rotas/auth.ts:140"
       }
     },
     "/api/auth/senha": {
@@ -653,7 +673,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:137"
+        "x-fonte": "src/rotas/auth.ts:147"
       }
     },
     "/api/auth/oauth-destino": {
@@ -685,7 +705,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:161",
+        "x-fonte": "src/rotas/auth.ts:171",
         "parameters": [
           {
             "name": "redirect_uri",
@@ -755,7 +775,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:167"
+        "x-fonte": "src/rotas/auth.ts:177"
       }
     },
     "/api/auth/oauth-exchange": {
@@ -816,7 +836,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:205"
+        "x-fonte": "src/rotas/auth.ts:215"
       }
     },
     "/api/auth/oauth-refresh": {
@@ -872,7 +892,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:216"
+        "x-fonte": "src/rotas/auth.ts:226"
       }
     },
     "/api/auth/passkey/registro/opcoes": {
@@ -919,7 +939,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/passkeys.ts:40"
+        "x-fonte": "src/rotas/passkeys.ts:41"
       }
     },
     "/api/auth/passkey/registro": {
@@ -994,7 +1014,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/passkeys.ts:60"
+        "x-fonte": "src/rotas/passkeys.ts:61"
       }
     },
     "/api/auth/passkeys": {
@@ -1041,7 +1061,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/passkeys.ts:84"
+        "x-fonte": "src/rotas/passkeys.ts:85"
       }
     },
     "/api/auth/passkeys/{id}": {
@@ -1098,7 +1118,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/passkeys.ts:89"
+        "x-fonte": "src/rotas/passkeys.ts:90"
       }
     },
     "/api/auth/passkey/entrar/opcoes": {
@@ -1128,7 +1148,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/passkeys.ts:98"
+        "x-fonte": "src/rotas/passkeys.ts:99"
       }
     },
     "/api/auth/passkey/entrar": {
@@ -1146,6 +1166,12 @@
                   "resposta": {
                     "type": "object",
                     "additionalProperties": {}
+                  },
+                  "derrubar": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
@@ -1182,7 +1208,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/passkeys.ts:107"
+        "x-fonte": "src/rotas/passkeys.ts:108"
       }
     },
     "/api/empresa": {

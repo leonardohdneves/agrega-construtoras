@@ -6,6 +6,7 @@ import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthe
 import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/server';
 import type { Banco } from '../db.ts';
 import { ErroHttp } from '../lib/erros.ts';
+import { esquemaDerrubar } from '../esquemas.ts';
 import { usuarioPublico } from '../formatos.ts';
 import { abrirSessao, exigir } from '../sessao.ts';
 
@@ -102,7 +103,7 @@ export function rotasPasskeys(banco: Banco) {
       return { opcoes, desafioId };
     });
 
-    const corpoEntrada = z.object({ desafioId: z.string(), resposta: z.record(z.unknown()) });
+    const corpoEntrada = z.object({ desafioId: z.string(), resposta: z.record(z.unknown()), derrubar: esquemaDerrubar });
     const MSG = 'Não foi possível entrar com esta chave de acesso. Entre com e-mail e senha.';
     app.post('/passkey/entrar', { config: limite, schema: { body: corpoEntrada } }, async (req, reply) => {
       const d = corpoEntrada.parse(req.body);
@@ -134,7 +135,7 @@ export function rotasPasskeys(banco: Banco) {
       if (!v.verified) throw new ErroHttp(401, MSG);
       if (chave.empresa_id && !chave.empresa_ativa) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
       await banco.query('UPDATE chaves_acesso SET contador = $2, ultimo_uso = now() WHERE id = $1', [chave.id, v.authenticationInfo.newCounter]);
-      await abrirSessao(banco, req, reply, { id: chave.uid, perfil: chave.perfil, empresaId: chave.empresa_id, sessaoVersao: chave.sessao_versao }, 'biometria');
+      await abrirSessao(banco, req, reply, { id: chave.uid, perfil: chave.perfil, empresaId: chave.empresa_id, sessaoVersao: chave.sessao_versao }, 'biometria', d.derrubar);
       const u = (await banco.query('SELECT * FROM usuarios WHERE id = $1', [chave.uid])).rows[0];
       return { usuario: usuarioPublico(u, chave.empresa_id ? chave.modulos_contratados : undefined) };
     });

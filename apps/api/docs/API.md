@@ -520,12 +520,12 @@ Total: 519 rotas, 20 públicas, 4 do legado da concreteira.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
-| `POST /api/auth/entrar` |  | Pública |  | `email`*, `senha`* |
+| `POST /api/auth/entrar` |  | Pública |  | `email`*, `senha`*, `derrubar` |
 | `POST /api/auth/esqueci` |  | Pública |  | `email`* |
 | `POST /api/auth/redefinir` |  | Pública |  | `email`*, `codigo`*, `novaSenha`* |
 | `GET /api/auth/convite/{token}` | Convite por e-mail: a tela mostra quem foi convidado; ao aceitar, a pessoa cria a própria senha e já entra. | Pública |  |  |
-| `POST /api/auth/convite/{token}/aceitar` |  | Pública |  | `senha`* |
-| `GET /api/auth/conta` | Entrada direta pelo Agrega Conta: o link de uso único (60 segundos) vira a sessão e leva à tela inicial. | Pública | `c` |  |
+| `POST /api/auth/convite/{token}/aceitar` |  | Pública |  | `senha`*, `derrubar` |
+| `GET /api/auth/conta` | Entrada direta pelo Agrega Conta: o link de uso único (60 segundos) vira a sessão e leva à tela inicial. | Pública | `c`, `derrubar` |  |
 | `POST /api/auth/sair` |  | Pública |  |  |
 | `POST /api/auth/atividade` | A tela avisa que há alguém usando (toque, tecla ou rolagem), no máximo uma vez por minuto. Quem grava o uso é o guarda. | Todos |  |  |
 | `GET /api/auth/eu` |  | Todos |  |  |
@@ -540,7 +540,7 @@ Total: 519 rotas, 20 públicas, 4 do legado da concreteira.
 | `GET /api/auth/passkeys` |  | Todos |  |  |
 | `DELETE /api/auth/passkeys/{id}` |  | Todos |  |  |
 | `POST /api/auth/passkey/entrar/opcoes` |  | Pública |  |  |
-| `POST /api/auth/passkey/entrar` |  | Pública |  | `desafioId`*, `resposta`* |
+| `POST /api/auth/passkey/entrar` |  | Pública |  | `desafioId`*, `resposta`*, `derrubar` |
 
 ## Empresa
 

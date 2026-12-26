@@ -86,6 +86,17 @@ test('cadastra a chave, entra sem senha e o desafio vale uma vez só', { skip: s
   assert.deepEqual([barrada.status, barrada.corpo.codigo], [409, 'login_em_uso']);
   assert.equal((await ctx.banco.query(`SELECT como_entrou FROM acessos_barrados WHERE usuario_id = $1`, [ctx.usuarios.a.gestor.id])).rows[0].como_entrou, 'biometria');
 
+  // Com derrubar, a biometria lida de novo (outro desafio) encerra o outro acesso e entra; com a leitura errada, nada cai.
+  const comDerrubar = async (derrubar: unknown, origem?: string) => {
+    const o = await ctx.pedir(null, 'POST', '/api/auth/passkey/entrar/opcoes');
+    return ctx.pedir(null, 'POST', '/api/auth/passkey/entrar', { corpo: { desafioId: o.corpo.desafioId, resposta: celular.entrar(o.corpo.opcoes.challenge, origem), derrubar } });
+  };
+  assert.equal((await comDerrubar(true, 'https://site-falso.example')).status, 401);
+  assert.equal((await comDerrubar('sim')).status, 409);
+  assert.equal((await ctx.pedir('gestor', 'GET', '/api/auth/eu')).status, 200, 'quem estava dentro não cai');
+  assert.equal((await comDerrubar(true)).status, 200);
+  assert.equal((await ctx.pedir('gestor', 'GET', '/api/auth/eu')).corpo.motivo, 'derrubado');
+
   // Entrada sem sessão, só com o aparelho (o acesso aberto antes já saiu).
   await liberarLogin(ctx.banco, ctx.usuarios.a.gestor.id);
   const e = await ctx.pedir(null, 'POST', '/api/auth/passkey/entrar/opcoes');

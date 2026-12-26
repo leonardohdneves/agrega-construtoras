@@ -3,7 +3,7 @@ import { api, formatarDataHora } from '../api';
 import type { Periodo } from '../componentes/Periodo';
 import { TabelaRelatorio } from '../componentes/Relatorio';
 
-type Motivo = 'saiu' | 'sem_uso' | 'novo_login' | 'administrador' | 'senha_nova' | 'desativado';
+type Motivo = 'saiu' | 'sem_uso' | 'novo_login' | 'administrador' | 'senha_nova' | 'desativado' | 'derrubado';
 type ComoEntrou = 'senha' | 'biometria' | 'convite' | 'agrega_conta' | 'suporte';
 type Resp = {
   acessos: { id: string; usuario: string; aparelho: string | null; comoEntrou: ComoEntrou; abertoEm: string; ultimoUso: string; encerradoEm: string | null; motivo: Motivo | null; encerradoPor: string | null }[];
@@ -19,6 +19,7 @@ const FIM: Record<Motivo, string> = {
   administrador: 'Encerrado pelo administrador',
   senha_nova: 'Senha trocada',
   desativado: 'Usuário desativado',
+  derrubado: 'Derrubado ao entrar em outro aparelho',
 };
 const NAO_IDENTIFICADO = 'Não identificado';
 

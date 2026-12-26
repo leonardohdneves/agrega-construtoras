@@ -1,5 +1,6 @@
 // Acesso único por login: cada usuário tem no máximo UM acesso pessoal aberto por vez.
 //   - Com o login em uso em outro aparelho, a entrada nova é barrada (o acesso antigo não cai).
+//   - Quem foi barrado pode derrubar o outro acesso e entrar na hora, provando de novo quem é (`derrubar`).
 //   - Depois de MINUTOS_SEM_USO sem ninguém usar, o acesso antigo cede lugar a quem entrar.
 //   - O mesmo navegador (qualquer aba) sempre entra de novo: ele apresenta o acesso que já é dele.
 // Fora da regra: o Suporte Agrega (tipo 'suporte') e os assistentes do servidor MCP, que nem têm acesso aqui.
@@ -12,19 +13,20 @@ import { ErroHttp } from './erros.ts';
 export const MINUTOS_SEM_USO = Math.max(1, Number(process.env.ACESSO_MINUTOS_SEM_USO) || 15);
 
 export type ComoEntrou = 'senha' | 'biometria' | 'convite' | 'agrega_conta' | 'suporte';
-export type MotivoFim = 'saiu' | 'sem_uso' | 'novo_login' | 'administrador' | 'senha_nova' | 'desativado';
+export type MotivoFim = 'saiu' | 'sem_uso' | 'novo_login' | 'administrador' | 'senha_nova' | 'desativado' | 'derrubado';
 
 export const hashSid = (sid: string) => createHash('sha256').update(sid).digest('hex');
 
 /** Acesso pessoal que o usuário já tem aberto: é deste mesmo navegador? há quanto tempo ninguém usa? */
 export type AcessoAberto = { mesmoNavegador: boolean; segundosSemUso: number };
-export type Decisao = { entra: true; encerrarAnterior: 'novo_login' | 'sem_uso' | null } | { entra: false };
+export type Decisao = { entra: true; encerrarAnterior: 'novo_login' | 'sem_uso' | 'derrubado' | null } | { entra: false };
 
-/** A regra da entrada, sem banco: entra ou é barrado, e o que acontece com o acesso que estava aberto. */
-export function decidirEntrada(aberto: AcessoAberto | null, minutos = MINUTOS_SEM_USO): Decisao {
+/** A regra da entrada, sem banco: entra ou é barrado, e o que acontece com o acesso que estava aberto. `derrubar` só muda o caso em que seria barrado. */
+export function decidirEntrada(aberto: AcessoAberto | null, minutos = MINUTOS_SEM_USO, derrubar = false): Decisao {
   if (!aberto) return { entra: true, encerrarAnterior: null };
   if (aberto.mesmoNavegador) return { entra: true, encerrarAnterior: 'novo_login' };
   if (aberto.segundosSemUso >= minutos * 60) return { entra: true, encerrarAnterior: 'sem_uso' };
+  if (derrubar) return { entra: true, encerrarAnterior: 'derrubado' };
   return { entra: false };
 }
 
@@ -43,18 +45,17 @@ export function textoTempo(segundos: number): string {
   return min < 1 ? 'há menos de 1 minuto' : min === 1 ? 'há 1 minuto' : `há ${min} minutos`;
 }
 
-/** Aviso a quem acertou a senha (ou a biometria) mas encontrou o login em uso. */
-export function mensagemEmUso(aparelho: string | null, segundosSemUso: number, temEmpresa: boolean): string {
+/** Aviso a quem acertou a senha (ou a biometria) mas encontrou o login em uso. O botão citado é o "Derrubar o outro acesso e entrar" das telas de entrada. */
+export function mensagemEmUso(aparelho: string | null, segundosSemUso: number): string {
   return [
     `Este login já está em uso em outro aparelho (${aparelho ? `${aparelho}, ` : ''}último uso ${textoTempo(segundosSemUso)}).`,
-    `Saia por lá ou espere ${MINUTOS_SEM_USO} minutos sem uso para entrar aqui.`,
-    ...(temEmpresa ? ['O administrador da empresa também pode encerrar o outro acesso.'] : []),
-    'Se não der para sair por lá, use "Esqueci minha senha": trocar a senha encerra o outro acesso.',
+    'Para entrar aqui, derrube o outro acesso no botão abaixo. O que não foi salvo por lá se perde.',
   ].join(' ');
 }
 
 const MSG_ENCERRADO: Partial<Record<MotivoFim, string>> = {
   sem_uso: `Seu acesso foi encerrado porque este login entrou em outro aparelho depois de ${MINUTOS_SEM_USO} minutos sem uso aqui.`,
+  derrubado: 'Seu acesso foi encerrado porque este login entrou em outro aparelho. Se não foi você, troque a senha.',
   administrador: 'O administrador encerrou o seu acesso.',
   senha_nova: 'A senha deste login foi trocada. Entre de novo.',
 };
@@ -68,6 +69,8 @@ export type NovoAcesso = {
   aparelho: string | null;
   /** Código do acesso que este navegador já apresenta (cookie), se houver. */
   sidAtual?: string | null;
+  /** A pessoa mandou derrubar o acesso aberto em outro aparelho (botão da tela de entrada). */
+  derrubar?: boolean;
 };
 
 /**
@@ -90,16 +93,17 @@ export async function abrirAcesso(banco: Banco, p: NovoAcesso): Promise<string> 
             [p.usuarioId, atual],
           )
         ).rows[0];
-    const decisao = decidirEntrada(aberto ? { mesmoNavegador: !!aberto.mesmo, segundosSemUso: aberto.segundos } : null);
+    const decisao = decidirEntrada(aberto ? { mesmoNavegador: !!aberto.mesmo, segundosSemUso: aberto.segundos } : null, MINUTOS_SEM_USO, p.derrubar);
     if (!decisao.entra) {
       await c.query('INSERT INTO acessos_barrados (usuario_id, empresa_id, como_entrou, aparelho, aparelho_em_uso) VALUES ($1, $2, $3, $4, $5)', [p.usuarioId, p.empresaId, p.como, p.aparelho, aberto.aparelho]);
       return { aparelho: aberto.aparelho as string | null, segundos: aberto.segundos as number };
     }
-    if (decisao.encerrarAnterior) await c.query('UPDATE acessos SET encerrado_em = now(), motivo = $2 WHERE id = $1', [aberto.id, decisao.encerrarAnterior]);
+    // Derrubado: quem encerrou foi a própria pessoa, do outro aparelho.
+    if (decisao.encerrarAnterior) await c.query('UPDATE acessos SET encerrado_em = now(), motivo = $2, encerrado_por_id = $3 WHERE id = $1', [aberto.id, decisao.encerrarAnterior, decisao.encerrarAnterior === 'derrubado' ? p.usuarioId : null]);
     await c.query('INSERT INTO acessos (sid_hash, usuario_id, empresa_id, tipo, como_entrou, aparelho) VALUES ($1, $2, $3, $4, $5, $6)', [hashSid(sid), p.usuarioId, p.empresaId, suporte ? 'suporte' : 'pessoal', p.como, p.aparelho]);
     return null;
   });
-  if (barrado) throw new ErroHttp(409, mensagemEmUso(barrado.aparelho, barrado.segundos, !!p.empresaId), { codigo: 'login_em_uso' });
+  if (barrado) throw new ErroHttp(409, mensagemEmUso(barrado.aparelho, barrado.segundos), { codigo: 'login_em_uso' });
   // O navegador passou a ser deste acesso: o que ele tinha antes (de outro usuário, por exemplo) não fica aberto para trás.
   if (atual) await banco.query(`UPDATE acessos SET encerrado_em = now(), motivo = 'novo_login' WHERE sid_hash = $1 AND encerrado_em IS NULL`, [atual]);
   return sid;

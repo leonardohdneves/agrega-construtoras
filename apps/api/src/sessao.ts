@@ -83,10 +83,10 @@ export function criarTokenMcp(u: DonoDoToken): string {
 
 /**
  * Entrada de quem já provou quem é (senha, biometria, convite, Agrega Conta): abre o acesso e grava o cookie.
- * Com o login em uso em outro aparelho, lança 409 e nada muda.
+ * Com o login em uso em outro aparelho, lança 409 e nada muda; com `derrubar`, encerra o outro acesso e entra.
  */
-export async function abrirSessao(banco: Banco, req: FastifyRequest, reply: FastifyReply, u: DonoDoToken, como: ComoEntrou): Promise<void> {
-  const sid = await abrirAcesso(banco, { usuarioId: u.id, empresaId: u.empresaId, como, aparelho: lerAparelho(req.headers['user-agent']), sidAtual: acessoDoNavegador(req)?.sid });
+export async function abrirSessao(banco: Banco, req: FastifyRequest, reply: FastifyReply, u: DonoDoToken, como: ComoEntrou, derrubar = false): Promise<void> {
+  const sid = await abrirAcesso(banco, { usuarioId: u.id, empresaId: u.empresaId, como, aparelho: lerAparelho(req.headers['user-agent']), sidAtual: acessoDoNavegador(req)?.sid, derrubar });
   await banco.query('UPDATE usuarios SET ultimo_acesso = now() WHERE id = $1', [u.id]);
   gravarSessao(reply, { ...u, sid });
 }

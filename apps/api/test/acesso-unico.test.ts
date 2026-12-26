@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { liberarLogin, prepararAppTeste, semBanco, type ContextoTeste } from './apoio/app-teste.ts';
 import { config } from '../src/config.ts';
 import { contaComoUso, decidirEntrada, lerAparelho, mensagemEmUso } from '../src/lib/acessos.ts';
+import { hashCodigo } from '../src/lib/entrada-conta.ts';
 import { gerarHashSenha } from '../src/lib/senha.ts';
 import { criarToken, lerToken } from '../src/lib/token.ts';
 import { COOKIE_SESSAO, criarTokenMcp } from '../src/sessao.ts';
@@ -16,6 +17,13 @@ test('decidirEntrada: barra só outro navegador com uso nos últimos 15 minutos'
   assert.deepEqual(decidirEntrada({ mesmoNavegador: false, segundosSemUso: 0 }, 15), { entra: false });
   assert.deepEqual(decidirEntrada({ mesmoNavegador: false, segundosSemUso: 15 * 60 - 1 }, 15), { entra: false });
   assert.deepEqual(decidirEntrada({ mesmoNavegador: false, segundosSemUso: 15 * 60 }, 15), { entra: true, encerrarAnterior: 'sem_uso' });
+});
+
+test('decidirEntrada com derrubar: só muda o caso em que a entrada seria barrada', () => {
+  assert.deepEqual(decidirEntrada({ mesmoNavegador: false, segundosSemUso: 0 }, 15, true), { entra: true, encerrarAnterior: 'derrubado' });
+  assert.deepEqual(decidirEntrada(null, 15, true), { entra: true, encerrarAnterior: null });
+  assert.deepEqual(decidirEntrada({ mesmoNavegador: true, segundosSemUso: 0 }, 15, true), { entra: true, encerrarAnterior: 'novo_login' });
+  assert.deepEqual(decidirEntrada({ mesmoNavegador: false, segundosSemUso: 15 * 60 }, 15, true), { entra: true, encerrarAnterior: 'sem_uso' });
 });
 
 const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
@@ -30,11 +38,11 @@ test('aparelho, mensagem e o que conta como uso', () => {
   assert.equal(lerAparelho(ANDROID), 'Samsung Internet no Android');
   assert.equal(lerAparelho(undefined), null);
 
-  const m = mensagemEmUso('Chrome no Windows', 185, true);
-  assert.ok(m.startsWith('Este login já está em uso em outro aparelho (Chrome no Windows, último uso há 3 minutos). Saia por lá ou espere 15 minutos sem uso para entrar aqui.'), m);
-  assert.match(m, /administrador da empresa/);
-  assert.match(m, /Esqueci minha senha/);
-  assert.doesNotMatch(mensagemEmUso(null, 5, false), /administrador/);
+  assert.equal(
+    mensagemEmUso('Chrome no Windows', 185),
+    'Este login já está em uso em outro aparelho (Chrome no Windows, último uso há 3 minutos). Para entrar aqui, derrube o outro acesso no botão abaixo. O que não foi salvo por lá se perde.',
+  );
+  assert.ok(mensagemEmUso(null, 5).startsWith('Este login já está em uso em outro aparelho (último uso há menos de 1 minuto).'));
 
   assert.equal(contaComoUso('POST', '/api/auth/atividade'), true);
   assert.equal(contaComoUso('PUT', '/api/eng/obras/1'), true);
@@ -75,7 +83,7 @@ function navegador(agente = CHROME) {
     }
     return { status: r.statusCode, corpo: dados };
   };
-  return { chamar, entrar: (email: string, senha = SENHA) => chamar('POST', '/api/auth/entrar', { email, senha }), eu: () => chamar('GET', EU), cookie: () => cookie, usarCookie: (c: string) => { cookie = c; } };
+  return { chamar, entrar: (email: string, senha = SENHA, derrubar?: unknown) => chamar('POST', '/api/auth/entrar', { email, senha, derrubar }), eu: () => chamar('GET', EU), cookie: () => cookie, usarCookie: (c: string) => { cookie = c; } };
 }
 const id = (perfil: 'dono' | 'gestor' | 'comprador' | 'vendedor' | 'almoxarife' | 'administrativo' | 'financeiro', letra: 'a' | 'b' = 'a') => ctx.usuarios[letra][perfil].id;
 const acessos = async (usuarioId: string) => (await ctx.banco.query('SELECT * FROM acessos WHERE usuario_id = $1 ORDER BY aberto_em, encerrado_em NULLS LAST', [usuarioId])).rows;
@@ -158,6 +166,50 @@ test('dois logins ao mesmo tempo: um entra e o outro recebe 409', { skip: semBan
     assert.equal((await aberto(id('vendedor'))).length, 1);
     await liberarLogin(ctx.banco, id('vendedor'));
   }
+});
+
+test('derrubar: quem foi barrado e acertou a senha encerra o outro acesso e entra; o antigo recebe o motivo', { skip: semBanco }, async () => {
+  const um = navegador();
+  const dois = navegador(IPHONE);
+  await um.entrar('comprador@a.teste');
+  // Sem a senha certa, ou com outro valor no lugar de true, nada é derrubado.
+  const errada = await dois.entrar('comprador@a.teste', 'senha-errada-1', true);
+  assert.deepEqual([errada.status, errada.corpo.erro], [401, 'E-mail ou senha incorretos.']);
+  for (const v of ['sim', 'true', 1, false]) assert.equal((await dois.entrar('comprador@a.teste', SENHA, v)).status, 409, String(v));
+  assert.equal((await um.eu()).status, 200, 'quem estava dentro não cai');
+
+  assert.equal((await dois.entrar('comprador@a.teste', SENHA, true)).status, 200);
+  assert.equal((await dois.eu()).status, 200);
+  const r = await um.eu();
+  assert.deepEqual(
+    [r.status, r.corpo.codigo, r.corpo.motivo, r.corpo.erro],
+    [401, 'acesso_encerrado', 'derrubado', 'Seu acesso foi encerrado porque este login entrou em outro aparelho. Se não foi você, troque a senha.'],
+  );
+  const fim = (await acessos(id('comprador'))).at(-2);
+  assert.deepEqual([fim.motivo, fim.encerrado_por_id], ['derrubado', id('comprador')]);
+  assert.equal((await aberto(id('comprador'))).length, 1);
+
+  // Os outros casos seguem com o motivo de sempre, e sem acesso aberto a pessoa só entra.
+  assert.equal((await dois.entrar('comprador@a.teste', SENHA, true)).status, 200);
+  assert.equal((await acessos(id('comprador'))).at(-2).motivo, 'novo_login');
+  await semUsoHa(id('comprador'), 40);
+  assert.equal((await um.entrar('comprador@a.teste', SENHA, true)).status, 200);
+  assert.equal((await acessos(id('comprador'))).at(-2).motivo, 'sem_uso');
+  await um.chamar('POST', '/api/auth/sair');
+  assert.equal((await dois.entrar('comprador@a.teste', SENHA, true)).status, 200);
+  await dois.chamar('POST', '/api/auth/sair');
+});
+
+test('dois derrubar ao mesmo tempo: nunca erro, e fica um acesso aberto só', { skip: semBanco }, async () => {
+  await navegador(EDGE).entrar('vendedor@a.teste');
+  for (let i = 0; i < 5; i++) {
+    const dupla = [navegador(), navegador(IPHONE)];
+    const r = await Promise.all(dupla.map((n) => n.entrar('vendedor@a.teste', SENHA, true)));
+    assert.deepEqual(r.map((x) => x.status), [200, 200], JSON.stringify(r.map((x) => x.corpo)));
+    assert.equal((await aberto(id('vendedor'))).length, 1);
+    assert.deepEqual((await Promise.all(dupla.map((n) => n.eu()))).map((x) => x.status).sort(), [200, 401], 'só um dos dois continua dentro');
+  }
+  await liberarLogin(ctx.banco, id('vendedor'));
 });
 
 test('o administrador encerra o acesso; quem não é administrador e a outra empresa não; ninguém encerra o próprio', { skip: semBanco }, async () => {
@@ -260,7 +312,23 @@ test('Suporte Agrega não barra nem é barrado; o dono pelo Agrega Conta segue a
     assert.equal(pagina.status, 409);
     assert.match(String(pagina.corpo), /Este login já está em uso em outro aparelho \(Edge no Windows/);
     assert.equal((await dono.eu()).status, 200);
-    for (const n of [s1, s2, dono]) await n.chamar('POST', '/api/auth/sair');
+    // O botão da página leva um código novo, de uso único, que vale 5 minutos e só para a mesma pessoa.
+    assert.match(String(pagina.corpo), /<form action="\/api\/auth\/conta">[\s\S]*Derrubar o outro acesso e entrar<\/button>/);
+    const codigo = (html: unknown) => /name="c" value="([\w-]+)"/.exec(String(html))![1];
+    const novo = codigo(pagina.corpo);
+    const e = (await ctx.banco.query('SELECT usuario_id, empresa_id, como, extract(epoch FROM expira_em - criado_em)::int AS vale FROM entradas_conta WHERE codigo_hash = $1', [hashCodigo(novo)])).rows[0];
+    assert.deepEqual(e, { usuario_id: id('dono'), empresa_id: ctx.empresas.a, como: 'dono', vale: 300 });
+    // Sem o derrubar, o código novo é barrado como o primeiro, e a página traz outro.
+    const deNovo = await navegador(IPHONE).chamar('GET', `/api/auth/conta?c=${novo}&derrubar=sim`);
+    assert.equal(deNovo.status, 409);
+    const celular = navegador(IPHONE);
+    const botao = `/api/auth/conta?c=${codigo(deNovo.corpo)}&derrubar=true`;
+    assert.equal((await celular.chamar('GET', botao)).status, 302);
+    assert.equal((await celular.eu()).corpo.usuario.id, id('dono'));
+    assert.equal((await dono.eu()).corpo.motivo, 'derrubado');
+    assert.equal((await s1.eu()).status, 200, 'o suporte não cai');
+    assert.equal((await navegador().chamar('GET', botao)).status, 410, 'o código vale uma vez só');
+    for (const n of [s1, s2, celular]) await n.chamar('POST', '/api/auth/sair');
   } finally {
     delete process.env.CONTA_APP_KEY;
   }
@@ -295,6 +363,9 @@ test('relatório Acessos: só administrador, só da própria empresa, com filtro
   assert.deepEqual([almox.usuario, almox.aparelho, almox.comoEntrou, almox.encerradoPor], ['almoxarife A', 'Chrome no Windows', 'senha', 'dono A']);
   assert.ok(r.corpo.acessos.some((x: any) => x.comoEntrou === 'suporte'), 'o suporte aparece');
   assert.ok(r.corpo.barrados.some((x: any) => x.usuario === 'comprador A' && x.aparelho === 'Safari no iPhone'));
+  const derrubado = r.corpo.acessos.find((x: any) => x.motivo === 'derrubado' && x.usuario === 'comprador A');
+  assert.equal(derrubado.encerradoPor, 'comprador A', 'quem encerrou foi a própria pessoa');
+  assert.ok(derrubado.encerradoEm);
   assert.ok(!JSON.stringify(r.corpo).includes(' B"'), 'nada da outra empresa');
   const so = (await dono.chamar('GET', `${url}&usuario=${id('comprador')}`)).corpo;
   assert.ok(so.acessos.length > 0 && so.acessos.every((x: any) => x.usuario === 'comprador A') && so.barrados.every((x: any) => x.usuario === 'comprador A'));

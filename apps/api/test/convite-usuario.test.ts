@@ -65,8 +65,10 @@ test('aceitar: a pessoa cria a senha, entra e o convite não vale mais', { skip:
   assert.equal((await post('/api/auth/entrar', { email: 'aceita@a.teste', senha: 'MinhaSenha#2026' })).statusCode, 409);
   await ctx.app.inject({ method: 'POST', url: '/api/auth/sair', headers: { cookie: String(ok.headers['set-cookie']).split(';')[0] } });
   assert.equal((await post('/api/auth/entrar', { email: 'aceita@a.teste', senha: 'MinhaSenha#2026' })).statusCode, 200);
+  // Ou derrubando o outro acesso com a senha criada (é o que o botão da tela do convite faz: o link já foi gasto).
+  assert.equal((await post('/api/auth/entrar', { email: 'aceita@a.teste', senha: 'MinhaSenha#2026', derrubar: true })).statusCode, 200);
   // Reusar o link não funciona.
-  assert.equal((await post(`/api/auth/convite/${token}/aceitar`, { senha: 'OutraSenha#2026' })).statusCode, 404);
+  assert.equal((await post(`/api/auth/convite/${token}/aceitar`, { senha: 'OutraSenha#2026', derrubar: true })).statusCode, 404);
   const lista = await ctx.pedir('dono', 'GET', '/api/usuarios');
   assert.equal(lista.corpo.usuarios.find((x: any) => x.email === 'aceita@a.teste').convitePendente, false);
 });

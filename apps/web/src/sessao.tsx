@@ -5,7 +5,7 @@ import { esquecerNovidadesVistas } from './novidades';
 import { acompanharUso } from './atividade';
 
 /** Motivos que a tela de entrada explica. Sair e entrar de novo no mesmo navegador não precisam de aviso. */
-const MOTIVOS_COM_AVISO = ['sem_uso', 'administrador', 'senha_nova'];
+const MOTIVOS_COM_AVISO = ['sem_uso', 'derrubado', 'administrador', 'senha_nova'];
 
 export type Cobranca = {
   situacao: string;
@@ -24,8 +24,9 @@ type Sessao = {
   termosPendente: boolean;
   /** Por que o acesso foi encerrado, para a tela de entrada mostrar. */
   avisoEncerrado: string;
-  entrar: (email: string, senha: string) => Promise<void>;
-  entrarComChave: () => Promise<void>;
+  /** `derrubar`: encerra o acesso aberto em outro aparelho (botão que aparece quando o login está em uso). */
+  entrar: (email: string, senha: string, derrubar?: boolean) => Promise<void>;
+  entrarComChave: (derrubar?: boolean) => Promise<void>;
   sair: () => Promise<void>;
   recarregar: () => Promise<void>;
 };
@@ -75,8 +76,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
   useEffect(() => (logado ? acompanharUso() : undefined), [logado]);
 
   const entrar = useCallback(
-    async (email: string, senha: string) => {
-      await api('/auth/entrar', { corpo: { email, senha } });
+    async (email: string, senha: string, derrubar = false) => {
+      await api('/auth/entrar', { corpo: { email, senha, derrubar: derrubar || undefined } });
       marcarEntrouComSenha();
       esquecerNovidadesVistas();
       await recarregar();
@@ -84,8 +85,8 @@ export function ProvedorSessao({ children }: { children: ReactNode }) {
     [recarregar],
   );
 
-  const entrarComChave = useCallback(async () => {
-    await entrarComChaveDeAcesso();
+  const entrarComChave = useCallback(async (derrubar = false) => {
+    await entrarComChaveDeAcesso(derrubar);
     esquecerNovidadesVistas();
     await recarregar();
   }, [recarregar]);

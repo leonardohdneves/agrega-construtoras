@@ -7,12 +7,12 @@ import { ErroHttp } from '../lib/erros.ts';
 import { aceitarConvite, consultarConvite } from '../lib/convite-usuario.ts';
 import { pedirCodigo, redefinirSenha } from '../lib/redefinir-senha.ts';
 import { conferirSenha, gerarHashSenha } from '../lib/senha.ts';
-import { esquemaEmail, esquemaSenha } from '../esquemas.ts';
+import { esquemaDerrubar, esquemaEmail, esquemaSenha } from '../esquemas.ts';
 import { empresaPublica, usuarioPublico } from '../formatos.ts';
 import { abrirSessao, acessoDoNavegador, apagarSessao, criarTokenMcp, exigir, gravarSessao } from '../sessao.ts';
 import { encerrarAcesso, sairDoAcesso } from '../lib/acessos.ts';
 import { config } from '../config.ts';
-import { consumirEntrada } from '../lib/entrada-conta.ts';
+import { consumirEntrada, criarEntradaDeNovo } from '../lib/entrada-conta.ts';
 import { auditar } from '../auditoria.ts';
 import { destinoPermitido, emitirCodigo, renovar, revogarConexoes, segredoConfere, trocarCodigo } from '../lib/oauth-mcp.ts';
 
@@ -20,9 +20,18 @@ const MSG_LOGIN = 'E-mail ou senha incorretos.';
 /** Versão em vigor dos Termos e da Privacidade (a mesma do site e do Agrega Conta). Mudou o texto, mude a data: todos aceitam de novo. */
 export const VERSAO_LEGAL = process.env.VERSAO_LEGAL || '2026-12-13-minuta';
 
+/** Entrada pelo Agrega Conta com o login em uso: a mensagem e o botão que derruba o outro acesso. O script só desabilita o botão no envio. */
+const paginaEmUso = (mensagem: string, codigo: string) => `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Agrega ERP</title>
+<body style="font-family:sans-serif;max-width:480px;margin:24px auto;padding:0 16px;line-height:1.5;color:#1f2328;background:#fff">
+<p role="alert">${mensagem}</p>
+<form action="/api/auth/conta"><input type="hidden" name="c" value="${codigo}"><input type="hidden" name="derrubar" value="true">
+<button style="width:100%;min-height:52px;padding:0 18px;border:2px solid #1f2328;border-radius:12px;background:transparent;color:inherit;font:600 16px sans-serif;cursor:pointer">Derrubar o outro acesso e entrar</button></form>
+<p style="font-size:14px;color:#4a4f57">O botão vale por 5 minutos. Depois disso, volte ao Agrega Conta e clique em Acessar de novo.</p>
+<script src="/entrada-em-uso.js" defer></script>`;
+
 export function rotasAuth(banco: Banco) {
   return async function (app: FastifyInstance) {
-    const corpoPostEntrar = z.object({ email: esquemaEmail, senha: z.string().min(1, 'Informe a senha.') });
+    const corpoPostEntrar = z.object({ email: esquemaEmail, senha: z.string().min(1, 'Informe a senha.'), derrubar: esquemaDerrubar });
     app.post(
       '/entrar',
       { config: { rateLimit: { max: 10, timeWindow: '1 minute' } }, schema: { body: corpoPostEntrar } },
@@ -39,7 +48,7 @@ export function rotasAuth(banco: Banco) {
         const ok = u ? await conferirSenha(dados.senha, u.senha_hash) : await conferirSenha(dados.senha, 'scrypt$16384$8$1$AAAA$AAAA');
         if (!u || !ok || !u.ativo) throw new ErroHttp(401, MSG_LOGIN);
         if (u.empresa_id && !u.empresa_ativa) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
-        await abrirSessao(banco, req, reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao }, 'senha');
+        await abrirSessao(banco, req, reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao }, 'senha', dados.derrubar);
         return { usuario: usuarioPublico(u, u.empresa_id ? u.modulos_contratados : undefined) };
       },
     );
@@ -62,21 +71,22 @@ export function rotasAuth(banco: Banco) {
     app.get<{ Params: { token: string } }>('/convite/:token', { config: { rateLimit: { max: 30, timeWindow: '1 hour' } } }, async (req) => {
       return { convite: await consultarConvite(banco, req.params.token) };
     });
-    const corpoAceitar = z.object({ senha: esquemaSenha });
+    const corpoAceitar = z.object({ senha: esquemaSenha, derrubar: esquemaDerrubar });
     app.post<{ Params: { token: string } }>(
       '/convite/:token/aceitar',
       { config: { rateLimit: { max: 20, timeWindow: '1 hour' } }, schema: { body: corpoAceitar } },
       async (req, reply) => {
-        const u = await aceitarConvite(banco, req.params.token, corpoAceitar.parse(req.body).senha);
+        const dados = corpoAceitar.parse(req.body);
+        const u = await aceitarConvite(banco, req.params.token, dados.senha);
         const e = u.empresa_id ? (await banco.query('SELECT ativo, modulos_contratados FROM empresas WHERE id = $1', [u.empresa_id])).rows[0] : null;
         if (e && !e.ativo) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
-        await abrirSessao(banco, req, reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao }, 'convite');
+        await abrirSessao(banco, req, reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao }, 'convite', dados.derrubar);
         return { usuario: usuarioPublico(u, e?.modulos_contratados) };
       },
     );
 
     // Entrada direta pelo Agrega Conta: o link de uso único (60 segundos) vira a sessão e leva à tela inicial.
-    app.get<{ Querystring: { c?: string } }>('/conta', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    app.get<{ Querystring: { c?: string; derrubar?: string } }>('/conta', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
       reply.header('cache-control', 'no-store').header('referrer-policy', 'no-referrer');
       const e = await consumirEntrada(banco, String(req.query.c ?? ''));
       const u = e
@@ -91,10 +101,10 @@ export function rotasAuth(banco: Banco) {
       }
       // O dono segue a regra de um acesso por login; o Suporte Agrega tem acesso próprio, que não barra nem é barrado.
       try {
-        await abrirSessao(banco, req, reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao }, e!.como === 'suporte' ? 'suporte' : 'agrega_conta');
+        await abrirSessao(banco, req, reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao }, e!.como === 'suporte' ? 'suporte' : 'agrega_conta', req.query.derrubar === 'true');
       } catch (erro) {
         if (!(erro instanceof ErroHttp) || erro.dados?.codigo !== 'login_em_uso') throw erro;
-        return reply.code(409).type('text/html; charset=utf-8').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Agrega ERP</title><p style="font-family:sans-serif">${erro.message} Depois, volte ao Agrega Conta e clique em Acessar de novo.</p>`);
+        return reply.code(409).type('text/html; charset=utf-8').send(paginaEmUso(erro.message, await criarEntradaDeNovo(banco, e!)));
       }
       await auditar(banco, { empresaId: u.empresa_id, usuarioId: u.id, acao: 'entrar', entidade: 'entrada_pelo_conta', entidadeId: u.id, depois: { como: e!.como } });
       return reply.redirect('/');

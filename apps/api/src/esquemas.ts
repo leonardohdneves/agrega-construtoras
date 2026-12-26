@@ -22,6 +22,9 @@ export const esquemaSenha = z
   .min(SENHA_MINIMA, `A senha precisa ter pelo menos ${SENHA_MINIMA} caracteres.`)
   .max(200);
 
+/** Entrada que derruba o acesso aberto em outro aparelho: só o booleano true vale; qualquer outro valor é como não mandar. */
+export const esquemaDerrubar = z.literal(true).optional().catch(undefined);
+
 export const esquemaCnpj = z
   .string({ required_error: 'Informe o CNPJ.' })
   .transform(limparCnpj)
