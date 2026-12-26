@@ -195,6 +195,8 @@ export type PedidoResumo = {
 export type Aprovacao = {
   tipo: 'pedido' | 'contrato' | 'medicao' | 'autorizacao' | 'venda'; id: string; numero: number; titulo: string; pessoa: string; resumo: string | null; valor: number; enviadoEm: string;
   criadoPor: string | null; link: string; podeAprovar: boolean;
+  /** Só nas medições: quantas fotos o fiscal anexou. */
+  fotos?: number;
 };
 export type RegrasAprovacao = { adminAte: number | null; dispensaAte: number | null; texto: string };
 
@@ -314,8 +316,10 @@ export type Medicao = {
   autorizacao: { id: string; numero: number; status: StatusAutorizacao } | null;
   /** Medição registrada por uma nota de fornecimento: já está paga por ela. */
   notaId?: string | null;
+  fotos: FotoMedicao[]; fotosEditaveis: boolean;
   podeAprovar: boolean; autorNaoAprova?: boolean; regrasAprovacao: string;
 };
+export type FotoMedicao = { id: string; legenda: string | null; ordem: number; enviadoPor: string | null; enviadoEm: string };
 export type MedicaoResumo = {
   id: string; numero: number; sequencia: number | null; periodoInicio: string; periodoFim: string; data: string; valor: number; status: StatusMedicao; contratoNumero: number;
   objeto: string; fornecedor: string; autorizacao: { id: string; numero: number; status: StatusAutorizacao } | null; notaId?: string | null;

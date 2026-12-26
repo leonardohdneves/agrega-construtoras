@@ -19,6 +19,7 @@ const ENTIDADES: Record<string, string> = {
   veiculos: 'Veículos', documentos_veiculo: 'Documentos de veículos', motoristas: 'Colaboradores', abastecimentos: 'Abastecimentos',
   ordens_servico: 'Ordens de serviço', os_itens: 'Itens de OS', planos_manutencao: 'Plano de manutenção', revisoes_veiculo: 'Revisões',
   fornecedores: 'Fornecedores', clientes: 'Clientes', contas_financeiras: 'Contas bancárias', plano_contas: 'Plano de contas',
+  medicoes: 'Medições', medicoes_fotos: 'Fotos da medição',
   centros_custo: 'Centros de custo', lancamentos: 'Lançamentos', parcelas: 'Parcelas (baixas)', transferencias: 'Transferências',
   notas_fiscais: 'Notas fiscais', notas_itens: 'Itens de nota', usuarios: 'Usuários', empresas: 'Empresa', sessao: 'Acessos',
 };
