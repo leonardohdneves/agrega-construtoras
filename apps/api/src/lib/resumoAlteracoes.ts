@@ -6,8 +6,17 @@ const IGNORADOS = new Set([
 const MAX_CAMPOS = 6;
 const MAX_VALOR = 60;
 
+// Os nomes das colunas vêm sem acento; as palavras mais comuns ganham o acento na tela.
+const ACENTOS: Record<string, string> = {
+  veiculo: 'veículo', numero: 'número', descricao: 'descrição', situacao: 'situação', observacao: 'observação',
+  responsavel: 'responsável', codigo: 'código', preco: 'preço', endereco: 'endereço', razao: 'razão', traco: 'traço',
+  usuario: 'usuário', funcao: 'função', emissao: 'emissão', previsao: 'previsão', unitario: 'unitário', servico: 'serviço',
+  orcamento: 'orçamento', medicao: 'medição', inicio: 'início', termino: 'término', area: 'área', titulo: 'título',
+};
+
 function nomeDoCampo(c: string): string {
-  const t = c.replace(/_centavos$|Centavos$/, '').replace(/_id$|Id$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+  const t = c.replace(/_centavos$|Centavos$/, '').replace(/_id$|Id$/, '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase()
+    .split(' ').map((p) => ACENTOS[p] ?? p).join(' ');
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 

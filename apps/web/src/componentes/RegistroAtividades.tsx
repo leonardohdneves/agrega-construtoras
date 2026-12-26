@@ -58,7 +58,7 @@ export function RegistroAtividades({ periodo }: { periodo: Periodo }) {
     let vivo = true;
     setDados(null);
     setErro('');
-    api<Resp>(`/rel/atividades?de=${periodo.de}&ate=${periodo.ate}&${chave}`)
+    api<Resp>(`/rel/configuracoes/atividades?de=${periodo.de}&ate=${periodo.ate}&${chave}`)
       .then((d) => vivo && setDados(d))
       .catch((e) => vivo && setErro((e as Error).message));
     return () => {

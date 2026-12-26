@@ -357,7 +357,7 @@ export function rotasRelatorios(banco: Banco) {
     });
 
     // ======================= Registro de atividades (quem fez, responsável e hora de cada ação) =======================
-    app.get<{ Querystring: Record<string, string | undefined> }>('/atividades', async (req) => {
+    app.get<{ Querystring: Record<string, string | undefined> }>('/configuracoes/atividades', async (req) => {
       const empresaId = empresaDo(req);
       const { inicio, fim } = periodo(req.query, 1);
       const q = req.query;

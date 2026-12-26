@@ -54,7 +54,7 @@ after(async () => {
 test('uma ação grava quem fez e aparece no relatório', { skip: semBanco }, async () => {
   const criada = await ctx.pedir('dono', 'POST', '/api/eng/obras', { corpo: { codigo: 'OB-REG', nome: 'Obra do registro' } });
   assert.ok(criada.status < 300, JSON.stringify(criada.corpo));
-  const r = await ctx.pedir('dono', 'GET', '/api/rel/atividades?quem=dono%20A');
+  const r = await ctx.pedir('dono', 'GET', '/api/rel/configuracoes/atividades?quem=dono%20A');
   assert.equal(r.status, 200, JSON.stringify(r.corpo));
   const linha = r.corpo.linhas.find((l: { cadastro: string }) => l.cadastro === 'obras');
   assert.ok(linha, JSON.stringify(r.corpo.linhas));
@@ -65,8 +65,8 @@ test('uma ação grava quem fez e aparece no relatório', { skip: semBanco }, as
 });
 
 test('o relatório é só de dono e gestor, e cada empresa vê o seu', { skip: semBanco }, async () => {
-  assert.equal((await ctx.pedir('financeiro', 'GET', '/api/rel/atividades')).status, 403);
-  const b = await ctx.pedir('dono', 'GET', '/api/rel/atividades', { empresa: 'b' });
+  assert.equal((await ctx.pedir('financeiro', 'GET', '/api/rel/configuracoes/atividades')).status, 403);
+  const b = await ctx.pedir('dono', 'GET', '/api/rel/configuracoes/atividades', { empresa: 'b' });
   assert.equal(b.status, 200);
   assert.ok(!JSON.stringify(b.corpo).includes('OB-REG'));
 });
