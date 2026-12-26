@@ -170,7 +170,7 @@ const SERV_BOM: ServicoOs[] = [
 // ---------------------------------------------------------------- limpeza
 
 /** Tabelas com `empresa_id` que a limpeza preserva: a própria conta da empresa, não os dados dela. */
-const PRESERVAR_NA_LIMPEZA = new Set(['usuarios', 'backups', 'avisos_sistema']);
+const PRESERVAR_NA_LIMPEZA = new Set(['usuarios', 'backups', 'avisos_sistema', 'acessos', 'acessos_barrados']);
 
 /**
  * Apaga todos os dados de uma empresa, mantendo a empresa e os usuários.

@@ -2,7 +2,7 @@
 // Rode com `npm run test:banco -w apps/api`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { prepararAppTeste, semBanco, type ContextoTeste } from './apoio/app-teste.ts';
+import { liberarLogin, prepararAppTeste, semBanco, type ContextoTeste } from './apoio/app-teste.ts';
 import { COOKIE_SESSAO } from '../src/sessao.ts';
 
 const CHAVE = 'chave-de-teste-do-conta-0123456789';
@@ -57,6 +57,7 @@ test('Suporte Agrega entra uma vez só, some das listas e não conta no limite',
 });
 
 test('entrar como dono usa o dono da empresa', { skip: semBanco }, async () => {
+  await liberarLogin(ctx.banco, ctx.usuarios.b.dono.id);
   const r = await pedirEntrada({ ref: ctx.empresas.b, como: 'dono', email: 'dono@b.teste' });
   const entrou = await ctx.app.inject({ method: 'GET', url: r.json().caminho });
   const eu = await ctx.app.inject({ method: 'GET', url: '/api/auth/eu', headers: { cookie: `${COOKIE_SESSAO}=${cookieDe(entrou)}` } });

@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { Banco, Cliente } from '../db.ts';
 import { emTransacao } from '../db.ts';
 import { ErroHttp } from './erros.ts';
+import { encerrarAcesso } from './acessos.ts';
 import { montar, primeiroNome, type ConfigEmail, type Email } from './email.ts';
 import { gerarHashSenha } from './senha.ts';
 
@@ -90,6 +91,8 @@ export async function aceitarConvite(banco: Banco, token: string, senha: string)
     ).rows[0];
     if (!u) throw new ErroHttp(403, 'Este acesso está desativado. Fale com quem cadastrou você.');
     await c.query(`UPDATE convites_usuario SET aceito_em = now() WHERE id = $1`, [cv.id]);
+    // Senha criada agora: nenhum acesso anterior pode barrar a entrada que vem a seguir (o convite só vale uma vez).
+    await encerrarAcesso(c, u.id, 'senha_nova', u.id);
     return u;
   });
 }

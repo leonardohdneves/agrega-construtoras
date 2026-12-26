@@ -36,6 +36,7 @@ import {
   conferem,
   hashToken,
 } from './lib/oauth-tokens.ts';
+import { tokenAceitoPelaApi } from './lib/token-antigo.ts';
 
 const app = express();
 const PORT = parseInt(process.env.PORT || process.env.MCP_HTTP_PORT || '3001', 10);
@@ -1124,6 +1125,11 @@ app.all(['/mcp', '/sse'], asyncHandler(async (req: Request, res: Response) => {
   const base = getBaseUrl(req);
   if (![base, `${base}/mcp`, `${base}/sse`].includes(access.aud.replace(/\/+$/, ''))) {
     responder401(req, res, rota, 'Token emitido para outro resource');
+    return;
+  }
+  // Token de sessão de uma versão anterior, que a API não aceita mais: 401 para o cliente renovar pelo refresh.
+  if (!(await tokenAceitoPelaApi(access.t, API_BASE_URL))) {
+    responder401(req, res, rota, 'Sessao de uma versao anterior. Renove via refresh_token.');
     return;
   }
   // Identidade = usuário + client. É o que a sessão exige de cada requisição.

@@ -342,7 +342,15 @@ export function Usuarios() {
                       {u.perfil === 'terceirizado' ? `Só as OS de ${contratosDe(u.id).length} contrato(s)` : u.perfil === 'dono' ? 'Todos' : u.modulosEfetivos.map((m) => NOMES_MODULO[m]).join(', ')}
                       {u.modulos !== null && u.perfil !== 'dono' && <div><span className="selo selo-aviso">fora do padrão</span></div>}
                     </td>
-                    <td className="small mono">{formatarDataHora(u.ultimoAcesso)}</td>
+                    <td className="small">
+                      <span className="mono">{formatarDataHora(u.ultimoAcesso)}</span>
+                      {u.acessoAberto && (
+                        <div style={{ marginTop: 4 }}>
+                          <span className={`selo ${u.acessoAberto.emUso ? 'selo-ok' : 'selo-neutro'}`}>{u.acessoAberto.emUso ? 'Em uso' : 'Aberto, sem uso'}</span>
+                          <div className="muted">{u.acessoAberto.aparelho ? `${u.acessoAberto.aparelho}, ` : ''}último uso {formatarDataHora(u.acessoAberto.ultimoUso)}</div>
+                        </div>
+                      )}
+                    </td>
                     <td>
                       {u.convitePendente ? (
                         <>
@@ -386,6 +394,19 @@ export function Usuarios() {
                           >
                             {u.ativo ? 'Desativar' : 'Reativar'}
                           </button>}
+                          {u.acessoAberto && (
+                            <button
+                              className="btn btn-link"
+                              type="button"
+                              disabled={ocupado}
+                              onClick={() => {
+                                if (!window.confirm(`Encerrar o acesso aberto de ${u.nome}? O que a pessoa não tiver salvo na tela se perde. Ela pode entrar de novo com a senha dela.`)) return;
+                                executar(() => api(`/usuarios/${u.id}/encerrar-acesso`, { metodo: 'POST' }), `Acesso de ${u.nome} encerrado. O login está livre para entrar em outro aparelho.`);
+                              }}
+                            >
+                              Encerrar acesso
+                            </button>
+                          )}
                         </div>
                       )}
                     </td>

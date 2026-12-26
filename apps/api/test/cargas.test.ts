@@ -2,11 +2,10 @@
 // (a troca de versão apaga os dados da empresa e recria). Rode com `npm run test:banco -w apps/api`.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { prepararAppTeste, semBanco, type ContextoTeste } from './apoio/app-teste.ts';
+import { prepararAppTeste, semBanco, tokenDeAcesso, type ContextoTeste } from './apoio/app-teste.ts';
 import { garantirAdmin, garantirConteudoDemo, garantirDemo } from '../src/sementes.ts';
 import { conferirSenha, gerarHashSenha } from '../src/lib/senha.ts';
 import { CNPJ_CONSTRUTORA, EMAIL_PROFESSOR, garantirConstrutoraModelo } from '../src/lib/construtora-modelo.ts';
-import { criarTokenSessao } from '../src/sessao.ts';
 import { CNPJ_DEMO } from '../src/lib/demo.ts';
 
 let ctx: ContextoTeste;
@@ -48,7 +47,7 @@ for (const rodada of ['banco vazio', 'recarga por troca de versão']) {
 
 test('P28: na obra da Construtora Modelo, o total da curva S (em reais) bate com o orçamento sem BDI', { skip: semBanco }, async () => {
   const prof = (await ctx.banco.query('SELECT id, empresa_id FROM usuarios WHERE lower(email) = lower($1)', [EMAIL_PROFESSOR])).rows[0];
-  const token = criarTokenSessao({ id: prof.id, empresaId: prof.empresa_id, perfil: 'dono' });
+  const token = await tokenDeAcesso(ctx.banco, { id: prof.id, empresaId: prof.empresa_id, perfil: 'dono' });
   const get = async (url: string) => (await ctx.app.inject({ method: 'GET', url, headers: { authorization: `Bearer ${token}` } })).json();
   const obra = (await ctx.banco.query("SELECT id FROM obras WHERE empresa_id = $1 AND codigo = 'OBR-001'", [prof.empresa_id])).rows[0].id;
   const orcamento = await get(`/api/eng/obras/${obra}/orcamento`);

@@ -96,6 +96,12 @@
                   "senha": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "derrubar": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
@@ -132,7 +138,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:25"
+        "x-fonte": "src/rotas/auth.ts:35"
       }
     },
     "/api/auth/esqueci": {
@@ -182,7 +188,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:49"
+        "x-fonte": "src/rotas/auth.ts:58"
       }
     },
     "/api/auth/redefinir": {
@@ -243,7 +249,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:55"
+        "x-fonte": "src/rotas/auth.ts:64"
       }
     },
     "/api/auth/convite/{token}": {
@@ -284,7 +290,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:62"
+        "x-fonte": "src/rotas/auth.ts:71"
       }
     },
     "/api/auth/convite/{token}/aceitar": {
@@ -300,6 +306,12 @@
                     "type": "string",
                     "minLength": 8,
                     "maxLength": 200
+                  },
+                  "derrubar": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
@@ -345,7 +357,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:66"
+        "x-fonte": "src/rotas/auth.ts:75"
       }
     },
     "/api/auth/conta": {
@@ -376,10 +388,18 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:80",
+        "x-fonte": "src/rotas/auth.ts:89",
         "parameters": [
           {
             "name": "c",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "derrubar",
             "in": "query",
             "required": false,
             "schema": {
@@ -416,7 +436,55 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:99"
+        "x-fonte": "src/rotas/auth.ts:113"
+      }
+    },
+    "/api/auth/atividade": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Autenticação"
+        ],
+        "operationId": "post_auth_atividade",
+        "summary": "A tela avisa que há alguém usando (toque, tecla ou rolagem), no máximo uma vez por minuto. Quem grava o uso é o guarda.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "admin_sistema",
+            "dono",
+            "gestor",
+            "orcamentista",
+            "engenheiro_obra",
+            "mestre_obra",
+            "comprador",
+            "financeiro",
+            "administrativo",
+            "vendedor",
+            "almoxarife",
+            "terceirizado"
+          ]
+        },
+        "x-fonte": "src/rotas/auth.ts:121"
       }
     },
     "/api/auth/eu": {
@@ -463,7 +531,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:104"
+        "x-fonte": "src/rotas/auth.ts:123"
       }
     },
     "/api/auth/aceitar-termos": {
@@ -532,7 +600,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:121"
+        "x-fonte": "src/rotas/auth.ts:140"
       }
     },
     "/api/auth/senha": {
@@ -605,7 +673,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:128"
+        "x-fonte": "src/rotas/auth.ts:147"
       }
     },
     "/api/auth/oauth-destino": {
@@ -637,7 +705,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:150",
+        "x-fonte": "src/rotas/auth.ts:171",
         "parameters": [
           {
             "name": "redirect_uri",
@@ -707,7 +775,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:156"
+        "x-fonte": "src/rotas/auth.ts:177"
       }
     },
     "/api/auth/oauth-exchange": {
@@ -768,7 +836,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:194"
+        "x-fonte": "src/rotas/auth.ts:215"
       }
     },
     "/api/auth/oauth-refresh": {
@@ -824,7 +892,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:205"
+        "x-fonte": "src/rotas/auth.ts:226"
       }
     },
     "/api/auth/passkey/registro/opcoes": {
@@ -871,7 +939,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/passkeys.ts:40"
+        "x-fonte": "src/rotas/passkeys.ts:41"
       }
     },
     "/api/auth/passkey/registro": {
@@ -946,7 +1014,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/passkeys.ts:60"
+        "x-fonte": "src/rotas/passkeys.ts:61"
       }
     },
     "/api/auth/passkeys": {
@@ -993,7 +1061,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/passkeys.ts:84"
+        "x-fonte": "src/rotas/passkeys.ts:85"
       }
     },
     "/api/auth/passkeys/{id}": {
@@ -1050,7 +1118,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/passkeys.ts:89"
+        "x-fonte": "src/rotas/passkeys.ts:90"
       }
     },
     "/api/auth/passkey/entrar/opcoes": {
@@ -1080,7 +1148,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/passkeys.ts:98"
+        "x-fonte": "src/rotas/passkeys.ts:99"
       }
     },
     "/api/auth/passkey/entrar": {
@@ -1098,6 +1166,12 @@
                   "resposta": {
                     "type": "object",
                     "additionalProperties": {}
+                  },
+                  "derrubar": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
                   }
                 },
                 "required": [
@@ -1134,7 +1208,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/passkeys.ts:107"
+        "x-fonte": "src/rotas/passkeys.ts:108"
       }
     },
     "/api/empresa": {
@@ -1986,7 +2060,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:88"
+        "x-fonte": "src/rotas/usuarios.ts:89"
       },
       "post": {
         "requestBody": {
@@ -2119,7 +2193,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:135"
+        "x-fonte": "src/rotas/usuarios.ts:148"
       }
     },
     "/api/usuarios/contratos": {
@@ -2156,7 +2230,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:118"
+        "x-fonte": "src/rotas/usuarios.ts:131"
       }
     },
     "/api/usuarios/{id}/convite": {
@@ -2203,7 +2277,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:167"
+        "x-fonte": "src/rotas/usuarios.ts:180"
       },
       "delete": {
         "parameters": [
@@ -2248,7 +2322,54 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:184"
+        "x-fonte": "src/rotas/usuarios.ts:212"
+      }
+    },
+    "/api/usuarios/{id}/encerrar-acesso": {
+      "post": {
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Configurações"
+        ],
+        "operationId": "post_usuarios_id_encerrar_acesso",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "configuracoes",
+          "perfis": [
+            "dono",
+            "gestor"
+          ]
+        },
+        "x-fonte": "src/rotas/usuarios.ts:197"
       }
     },
     "/api/usuarios/{id}": {
@@ -2390,7 +2511,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:199"
+        "x-fonte": "src/rotas/usuarios.ts:228"
       }
     },
     "/api/admin/material/{arquivo}": {
@@ -11611,7 +11732,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:140",
+        "x-fonte": "src/rotas/relatorios.ts:142",
         "parameters": [
           {
             "name": "tipo",
@@ -11667,7 +11788,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:168"
+        "x-fonte": "src/rotas/relatorios.ts:170"
       }
     },
     "/api/rel/administrativo": {
@@ -11705,7 +11826,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:246"
+        "x-fonte": "src/rotas/relatorios.ts:248"
       }
     },
     "/api/rel/configuracoes": {
@@ -11742,7 +11863,54 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:289"
+        "x-fonte": "src/rotas/relatorios.ts:291"
+      }
+    },
+    "/api/rel/configuracoes/acessos": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Configurações"
+        ],
+        "operationId": "get_rel_configuracoes_acessos",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "configuracoes",
+          "perfis": [
+            "dono",
+            "gestor"
+          ]
+        },
+        "x-fonte": "src/rotas/relatorios.ts:321",
+        "parameters": [
+          {
+            "name": "usuario",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/rel/gerencial": {
@@ -11780,7 +11948,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:319"
+        "x-fonte": "src/rotas/relatorios.ts:359"
       }
     },
     "/api/rel/comercial": {
@@ -11819,7 +11987,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:373"
+        "x-fonte": "src/rotas/relatorios.ts:413"
       }
     },
     "/api/rel/indicadores": {
@@ -11857,7 +12025,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:416"
+        "x-fonte": "src/rotas/relatorios.ts:456"
       }
     },
     "/api/prod/insumos": {

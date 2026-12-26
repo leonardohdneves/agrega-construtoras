@@ -10,6 +10,8 @@ import { auditar } from '../auditoria.ts';
 import { ErroHttp } from './erros.ts';
 
 export const VALIDADE_CODIGO_SEGUNDOS = 60;
+/** Código do botão "Derrubar o outro acesso e entrar": a pessoa ainda vai ler a página. */
+export const VALIDADE_DERRUBAR_SEGUNDOS = 5 * 60;
 export const NOME_SUPORTE = 'Suporte Agrega';
 /** Senha que nunca confere (o formato do hash é outro): o Suporte só entra pelo Conta. */
 const SENHA_IMPOSSIVEL = '!';
@@ -48,23 +50,32 @@ async function usuarioDaEntrada(banco: Banco, empresaId: string, como: 'suporte'
   });
 }
 
+type Entrada = { usuarioId: string; empresaId: string; como: string };
+
 /** Gera o código de entrada. Devolve o código em claro (só vai para o Conta, nunca é guardado). */
 export async function criarEntrada(banco: Banco, empresaId: string, como: 'suporte' | 'dono', email?: string): Promise<string> {
   const e = (await banco.query('SELECT ativo FROM empresas WHERE id = $1 AND excluido_em IS NULL', [empresaId])).rows[0];
   if (!e) throw new ErroHttp(404, 'Empresa não encontrada.');
   if (!e.ativo) throw new ErroHttp(403, 'O acesso desta empresa está suspenso no Agrega ERP.');
   const usuarioId = await usuarioDaEntrada(banco, empresaId, como, email);
-  const codigo = randomBytes(32).toString('base64url');
   await banco.query("DELETE FROM entradas_conta WHERE criado_em < now() - interval '1 day'");
+  return gravarCodigo(banco, { usuarioId, empresaId, como }, VALIDADE_CODIGO_SEGUNDOS);
+}
+
+/** Código novo para quem acabou de usar o seu e foi barrado por login em uso: mesma pessoa, empresa e tipo, também de uso único. */
+export const criarEntradaDeNovo = (banco: Banco, e: Entrada): Promise<string> => gravarCodigo(banco, e, VALIDADE_DERRUBAR_SEGUNDOS);
+
+async function gravarCodigo(banco: Banco, e: Entrada, segundos: number): Promise<string> {
+  const codigo = randomBytes(32).toString('base64url');
   await banco.query(
     `INSERT INTO entradas_conta (codigo_hash, usuario_id, empresa_id, como, expira_em) VALUES ($1, $2, $3, $4, now() + make_interval(secs => $5))`,
-    [hashCodigo(codigo), usuarioId, empresaId, como, VALIDADE_CODIGO_SEGUNDOS],
+    [hashCodigo(codigo), e.usuarioId, e.empresaId, e.como, segundos],
   );
   return codigo;
 }
 
 /** Troca o código pelo usuário (uma vez só, dentro da validade). Devolve null se não vale. */
-export async function consumirEntrada(banco: Banco, codigo: string): Promise<{ usuarioId: string; empresaId: string; como: string } | null> {
+export async function consumirEntrada(banco: Banco, codigo: string): Promise<Entrada | null> {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(codigo)) return null;
   const r = (
     await banco.query(

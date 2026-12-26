@@ -1,8 +1,7 @@
 // Cadastros do Administrativo com o app de verdade e banco (rode com `npm run test:banco -w apps/api`).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { prepararAppTeste, semBanco, type ContextoTeste } from './apoio/app-teste.ts';
-import { criarTokenSessao } from '../src/sessao.ts';
+import { prepararAppTeste, semBanco, tokenDeAcesso, type ContextoTeste } from './apoio/app-teste.ts';
 
 let ctx: ContextoTeste;
 before(async () => {
@@ -76,7 +75,7 @@ test('P35: empresa criada pelo administrador já lança despesa, sem passar pela
   const dono = (await ctx.banco.query("UPDATE usuarios SET senha_provisoria = false WHERE email = 'dona@nova.teste' RETURNING id")).rows[0].id;
   // O pacote inicial (Obra) não tem o Financeiro; o administrador amplia o contrato. O plano de contas já existe.
   await ctx.banco.query("UPDATE empresas SET modulos_contratados = array_append(modulos_contratados, 'financeiro') WHERE id = $1", [empresaId]);
-  const token = criarTokenSessao({ id: dono, empresaId, perfil: 'dono' });
+  const token = await tokenDeAcesso(ctx.banco, { id: dono, empresaId, perfil: 'dono' });
   const pedir = async (metodo: 'GET' | 'POST', url: string, corpo?: unknown) => {
     const r = await ctx.app.inject({ method: metodo, url, headers: { authorization: `Bearer ${token}` }, ...(corpo ? { payload: corpo as object } : {}) });
     return { status: r.statusCode, corpo: r.json() };

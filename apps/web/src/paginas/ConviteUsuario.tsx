@@ -3,17 +3,19 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { useSessao } from '../sessao';
 import { Logo } from '../componentes/Logo';
+import { BotaoDerrubar, loginEmUso } from '../componentes/DerrubarAcesso';
 
 /** Convite por e-mail: a pessoa vê quem a convidou, cria a própria senha e já entra. */
 export function ConviteUsuario() {
   const { token = '' } = useParams();
   const navegar = useNavigate();
-  const { recarregar } = useSessao();
+  const { entrar, recarregar } = useSessao();
   const [convite, setConvite] = useState<{ nome: string; email: string; empresa: string } | null>(null);
   const [senha, setSenha] = useState('');
   const [repita, setRepita] = useState('');
   const [erro, setErro] = useState('');
   const [invalido, setInvalido] = useState('');
+  const [emUso, setEmUso] = useState(false);
   const [enviando, setEnviando] = useState(false);
 
   useEffect(() => {
@@ -25,6 +27,7 @@ export function ConviteUsuario() {
   async function criar(e: FormEvent) {
     e.preventDefault();
     setErro('');
+    setEmUso(false);
     if (senha !== repita) return setErro('As senhas não são iguais.');
     setEnviando(true);
     try {
@@ -33,6 +36,29 @@ export function ConviteUsuario() {
       navegar('/', { replace: true });
     } catch (err) {
       setErro((err as Error).message);
+      setEmUso(loginEmUso(err));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  function mudarSenha(nova: string) {
+    if (emUso) {
+      setErro('');
+      setEmUso(false);
+    }
+    setSenha(nova);
+  }
+
+  // O convite já foi gasto e a senha, criada: derrubar o outro acesso é uma entrada com o e-mail e a senha nova.
+  async function derrubar() {
+    setEnviando(true);
+    try {
+      await entrar(convite!.email, senha, true);
+      navegar('/', { replace: true });
+    } catch (e) {
+      setErro((e as Error).message);
+      setEmUso(loginEmUso(e));
     } finally {
       setEnviando(false);
     }
@@ -60,13 +86,14 @@ export function ConviteUsuario() {
               Olá, {convite.nome.split(' ')[0]}. Você foi convidado(a) para o Agrega{convite.empresa ? ` da ${convite.empresa}` : ''}. Escolha uma senha para entrar.
             </p>
             {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
+            {emUso && <BotaoDerrubar aoTocar={() => void derrubar()} desabilitado={enviando} />}
             <div className="campo">
               <label htmlFor="cv-email">E-mail</label>
               <input id="cv-email" type="email" value={convite.email} readOnly autoComplete="username" />
             </div>
             <div className="campo">
               <label htmlFor="cv-senha">Senha</label>
-              <input id="cv-senha" type="password" autoComplete="new-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+              <input id="cv-senha" type="password" autoComplete="new-password" value={senha} onChange={(e) => mudarSenha(e.target.value)} required />
               <span className="ajuda">Mínimo de 8 caracteres.</span>
             </div>
             <div className="campo">
