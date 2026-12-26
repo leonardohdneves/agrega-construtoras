@@ -6,7 +6,7 @@
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"></noscript>
 <style>
-@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.21"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
+@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.22"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
 :root { --ink:#1f2328; --muted:#4a4f57; --cinza:#6b7078; --line:#dedbd5; --accent:#1f5fad; --accent-escuro:#174a8a; --soft:#e7eff9; --warn:#78350f; --warnbg:#fdf0d5; --capa:#1f2328; }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; }
@@ -64,7 +64,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <p class="sub">Engenharia, suprimentos, estoque e patrimônio, medições, financeiro e gerencial para construtoras e incorporadoras.</p>
   </div>
   <div class="rod">
-    <p>Versão 1.21 · dezembro de 2026</p>
+    <p>Versão 1.22 · dezembro de 2026</p>
     <p>Para dono, gestor, engenharia, orçamento, compras, almoxarife, financeiro, administrativo e vendas.</p>
   </div>
 </section>
@@ -195,6 +195,9 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <h2>Obras</h2>
   <p>Cada obra tem código, nome, endereço e centro de custo, usado para apropriar as despesas. Os responsáveis pela obra (engenheiros de obra e almoxarifes) também são marcados aqui. Só eles, e o dono e o gestor, veem a obra nas telas de estoque, pedidos e ferramentas.</p>
   <p>Ao criar a obra, escolha o tipo: <b>Execução</b> (a obra completa, com EAP, orçamento, planejamento e estoque) ou <b>Acompanhamento</b> (acompanhada por visitas, ver a seção Visitas de acompanhamento).</p>
+  <h3>Forma de execução: contratada ou administração direta <span class="novo">novo</span></h3>
+  <p>Na obra de execução, o campo <b>Forma de execução</b> diz quem executa: <b>Contratada</b>, quando uma empresa executa e é medida pelo contrato, ou <b>Administração direta</b>, quando a própria organização compra o material e usa a sua equipe. O campo é opcional, vale para obra nova ou já cadastrada e pode ser trocado a qualquer momento em Engenharia › Obras. Ele só identifica a obra: não muda orçamento, contratos, medições nem estoque.</p>
+  <p>Quando pelo menos uma obra tem a forma informada, a lista de obras ganha a coluna <b>Execução</b> e um filtro. Nas obras por administração direta, faça um contrato por itens com cada fornecedor de material: cada nota entregue baixa o saldo do contrato, entra no estoque e gera a conta a pagar. O custo da equipe própria não é calculado sozinho: lance a folha como despesa no centro de custo da obra para ela entrar no Realizado.</p>
   <h2>EAP e orçamento</h2>
   <p>A EAP divide a obra em níveis: etapa, subetapa e tarefa. Cada linha folha recebe os serviços do orçamento, com a quantidade e o custo calculado a partir da composição de insumos. O BDI é aplicado sobre o custo direto.</p>
   <h3>EAP padrão ao criar a obra <span class="novo">novo</span></h3>
