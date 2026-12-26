@@ -6,7 +6,7 @@
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"></noscript>
 <style>
-@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.23"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
+@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.24"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
 :root { --ink:#1f2328; --muted:#4a4f57; --cinza:#6b7078; --line:#dedbd5; --accent:#1f5fad; --accent-escuro:#174a8a; --soft:#e7eff9; --warn:#78350f; --warnbg:#fdf0d5; --capa:#1f2328; }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; }
@@ -64,7 +64,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <p class="sub">Engenharia, suprimentos, estoque e patrimônio, medições, financeiro e gerencial para construtoras e incorporadoras.</p>
   </div>
   <div class="rod">
-    <p>Versão 1.23 · dezembro de 2026</p>
+    <p>Versão 1.24 · dezembro de 2026</p>
     <p>Para dono, gestor, engenharia, orçamento, compras, almoxarife, financeiro, administrativo e vendas.</p>
   </div>
 </section>
@@ -494,7 +494,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   </table>
   <p>Cada medição aceita até 60 fotos. Elas são reduzidas no aparelho antes do envio. Escreva uma legenda para dizer o que a foto mostra. O sistema registra quem enviou cada foto, o dia e a hora do envio.</p>
   <p>O gestor vê as fotos na medição, antes de aprovar, e clica em uma delas para abri-la inteira. A fila de aprovações mostra quantas fotos cada medição tem. As fotos saem no boletim impresso, em Registro fotográfico.</p>
-  <div class="nota"><b>Depois da aprovação, as fotos ficam travadas</b>Até a aprovação, é possível incluir, excluir e mudar a legenda. Na medição aprovada automaticamente, pelo valor de dispensa, as fotos podem mudar até o pedido da autorização de pagamento. O envio, a mudança de legenda e a exclusão ficam em Configurações › Relatórios de uso, na aba Últimas alterações, com o usuário, a data e a hora.</div>
+  <div class="nota"><b>Depois da aprovação, as fotos ficam travadas</b>Até a aprovação, é possível incluir, excluir e mudar a legenda. Na medição aprovada automaticamente, pelo valor de dispensa, as fotos podem mudar até o pedido da autorização de pagamento. O envio, a mudança de legenda e a exclusão ficam em Configurações › Relatórios de uso, na aba Registro de atividades, com quem fez, o responsável, a data e a hora.</div>
   <p>Em Suprimentos › Relatórios, a aba Medições mostra quem mediu, quando a medição foi enviada, quem aprovou e quantas fotos ela tem.</p>
 </section>
 <section class="cap">
@@ -674,6 +674,15 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   </table>
   <h3>Acesso pelo Agrega Conta <span class="novo">novo</span></h3>
   <p>O dono pode entrar no ERP direto pela área do cliente do Agrega Conta, no botão Acessar do app, sem digitar a senha de novo. Se o login dele estiver em uso em outro aparelho, a entrada é barrada como na tela de login, e a página traz o mesmo botão <b>Derrubar o outro acesso e entrar</b>. Ele vale por 5 minutos. Depois disso, volte ao Agrega Conta e clique em Acessar de novo. O suporte do Agrega também pode entrar pelo Conta para ajudar a empresa. Nesse caso, ele entra com o usuário <b>Suporte Agrega</b>, que não aparece na lista de usuários, não conta no limite de usuários do contrato e não entra por senha. O que o suporte fizer fica registrado no histórico em nome de Suporte Agrega.</p>
+  <h3>Registro de atividades <span class="novo">novo</span></h3>
+  <p>Toda ação feita no sistema fica registrada: quem fez, o responsável, a data e a hora, o cadastro, o item e o que mudou. Isso vale para criar, alterar, excluir, enviar, aprovar, reprovar, cancelar, receber e encerrar, em todos os módulos. O <b>responsável</b> é a pessoa designada para a demanda, como o responsável da tarefa, o encarregado, o colaborador ou o vendedor. Quando ninguém foi designado, o responsável é quem fez. As ações do suporte aparecem em nome de <b>Suporte Agrega</b>, e as feitas por um link público, como o aceite de uma proposta, aparecem como <b>Sem login (link público)</b>.</p>
+  <ol class="passos">
+    <li><span>Em Configurações › Relatórios de uso, abra a aba <b>Registro de atividades</b> (dono e gestor).</span></li>
+    <li><span>Escolha o período no topo e, se quiser, filtre por <b>Quem fez</b>, <b>Responsável</b>, <b>Ação</b> ou <b>Cadastro</b>, ou digite um número ou nome em <b>Buscar item</b>.</span></li>
+    <li><span>Use <b>Baixar planilha</b> para abrir no Excel, ou <b>Imprimir</b> e escolha Salvar como PDF.</span></li>
+  </ol>
+  <p>A tabela mostra até 5.000 ações por vez, das mais recentes para as mais antigas. Com mais do que isso, o aviso no topo da tabela pede um período menor ou um filtro. Quando uma tela não informa o que mudou, a coluna O que mudou mostra <b>Sem detalhe</b>, e a ação continua registrada com quem fez e a hora.</p>
+  <div class="nota"><b>O registro não se altera nem se apaga</b>Ninguém, nem o dono nem o suporte, consegue alterar ou excluir uma linha do registro. As ações de antes desta versão aparecem com quem fez como responsável.</div>
   <h3>Relatório Acessos <span class="novo">novo</span></h3>
   <p>Em Configurações › Relatórios de uso, a aba <b>Acessos</b> (para o dono e o gestor que é administrador) mostra cada acesso do período: usuário, aparelho, entrada, como entrou, último uso, saída, como terminou e quem encerrou. Logo abaixo, <b>Tentativas barradas</b> lista as entradas recusadas porque o login estava em uso, com a hora e o aparelho. Quando a pessoa usa o botão Derrubar o outro acesso e entrar, o acesso encerrado aparece como <b>Derrubado ao entrar em outro aparelho</b>, com a hora na coluna Saída e o nome dela em Quem encerrou. Escolha o período no topo e, se quiser, uma pessoa no campo <b>Usuário</b>. O botão <b>Baixar planilha</b> de cada tabela gera o arquivo. Os acessos do Suporte Agrega também aparecem.</p>
   <h3>E-mails de boas-vindas <span class="novo">novo</span></h3>

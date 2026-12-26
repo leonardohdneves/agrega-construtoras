@@ -4,6 +4,7 @@ import { config } from './config.ts';
 import type { Banco } from './db.ts';
 import { naoAutenticado, semPermissao, ErroHttp } from './lib/erros.ts';
 import { acessoDaEmpresa } from './lib/conta.ts';
+import { contextoAtual } from './lib/contextoRequisicao.ts';
 import { lerToken, criarToken, type DadosSessao, type Perfil } from './lib/token.ts';
 import { abrirAcesso, acessoEncerrado, contaComoUso, hashSid, lerAparelho, registrarUso, type ComoEntrou } from './lib/acessos.ts';
 import { acessoPermitido, contratoComBase, listaDoUsuario, modulosEfetivos, type Modulo } from './lib/modulos.ts';
@@ -135,7 +136,7 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
   return async function (req: FastifyRequest, reply: FastifyReply): Promise<void> {
     if (!req.sessao) throw naoAutenticado();
     const r = await banco.query(
-      `SELECT u.id, u.nome, u.email, u.perfil, u.perfil_secundario, u.empresa_id, u.ativo, u.administrador, u.somente_leitura, u.modulos, u.senha_provisoria, u.sessao_versao, e.ativo AS empresa_ativa, e.modulos_contratados,
+      `SELECT u.id, u.nome, u.email, u.perfil, u.perfil_secundario, u.empresa_id, u.ativo, u.administrador, u.somente_leitura, u.modulos, u.senha_provisoria, u.sessao_versao, u.suporte_agrega, e.ativo AS empresa_ativa, e.modulos_contratados,
               a.id AS acesso_id, a.encerrado_em AS acesso_encerrado_em, a.motivo AS acesso_motivo, a.ultimo_uso < now() - interval '1 minute' AS acesso_uso_antigo
          FROM usuarios u LEFT JOIN empresas e ON e.id = u.empresa_id LEFT JOIN acessos a ON a.sid_hash = $2 AND a.usuario_id = u.id
         WHERE u.id = $1 AND u.excluido_em IS NULL`,
@@ -160,6 +161,9 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
     const contratados = u.empresa_id ? contratoComBase(u.modulos_contratados) : undefined;
     const senhaProvisoria = !!u.senha_provisoria;
     req.usuario = { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, perfilSecundario: u.perfil_secundario ?? null, empresaId: u.empresa_id, administrador, somenteLeitura, modulos: modulosEfetivos(u.perfil, lista, contratados), senhaProvisoria };
+    // Registro de atividades: quem está logado nesta requisição (o Suporte Agrega aparece com esse nome).
+    const ctx = contextoAtual();
+    if (ctx) ctx.usuario = { id: u.id, nome: u.suporte_agrega ? 'Suporte Agrega' : u.nome };
     if (senhaProvisoria && !ROTAS_COM_SENHA_PROVISORIA.has(`${req.method} ${caminhoDaRota(req)}`)) {
       throw new ErroHttp(403, 'Troque a senha inicial para continuar.', { senhaProvisoria: true });
     }

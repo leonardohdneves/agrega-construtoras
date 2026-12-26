@@ -12,6 +12,7 @@ import { SQL_SALDO } from './financeiro.ts';
 import { periodo } from './gerencial.ts';
 import { situacaoManutencao } from './manutencao.ts';
 import { faixaSlump } from '../lib/qualidade.ts';
+import { resumoAlteracoes } from '../lib/resumoAlteracoes.ts';
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const reais = (c: unknown) => Math.round(Number(c ?? 0)) / 100;
@@ -353,6 +354,66 @@ export function rotasRelatorios(banco: Banco) {
         )
       ).rows;
       return { de: inicio, ate: somarDias(fim, -1), acessos, barrados, usuarios };
+    });
+
+    // ======================= Registro de atividades (quem fez, responsável e hora de cada ação) =======================
+    app.get<{ Querystring: Record<string, string | undefined> }>('/atividades', async (req) => {
+      const empresaId = empresaDo(req);
+      const { inicio, fim } = periodo(req.query, 1);
+      const q = req.query;
+      const filtros: string[] = ['a.empresa_id = $1', 'a.data_hora >= $2::date', 'a.data_hora < $3::date'];
+      const p: unknown[] = [empresaId, inicio, fim];
+      const filtrar = (sql: string, v: string | undefined) => {
+        if (!v) return;
+        p.push(v.slice(0, 200));
+        filtros.push(sql.replace('?', `$${p.length}`));
+      };
+      filtrar('a.usuario_nome = ?', q.quem);
+      filtrar('a.responsavel_nome = ?', q.responsavel);
+      filtrar('a.acao = ?', q.acao);
+      filtrar('a.entidade = ?', q.cadastro);
+      if (q.busca) {
+        p.push(`%${q.busca.slice(0, 100).replace(/[%_\\]/g, '\\$&')}%`);
+        filtros.push(`(a.item ILIKE $${p.length} OR a.depois::text ILIKE $${p.length} OR a.antes::text ILIKE $${p.length})`);
+      }
+      const LIMITE = 5000;
+      const linhas = (
+        await banco.query(
+          `SELECT a.id, a.data_hora, a.acao, a.entidade, a.entidade_id, a.item, a.antes, a.depois, a.origem,
+                  coalesce(a.usuario_nome, 'Sistema') AS quem, coalesce(a.responsavel_nome, a.usuario_nome, 'Sistema') AS responsavel
+             FROM auditoria a WHERE ${filtros.join(' AND ')}
+            ORDER BY a.data_hora DESC, a.id DESC LIMIT ${LIMITE + 1}`,
+          p,
+        )
+      ).rows;
+      const opcoes = (
+        await banco.query(
+          `SELECT array_agg(DISTINCT coalesce(usuario_nome, 'Sistema')) AS quem,
+                  array_agg(DISTINCT coalesce(responsavel_nome, usuario_nome, 'Sistema')) AS responsavel,
+                  array_agg(DISTINCT acao) AS acao, array_agg(DISTINCT entidade) AS cadastro
+             FROM auditoria WHERE empresa_id = $1 AND data_hora >= $2::date AND data_hora < $3::date`,
+          [empresaId, inicio, fim],
+        )
+      ).rows[0];
+      const ordenar = (v: string[] | null) => (v ?? []).filter(Boolean).sort((x, y) => x.localeCompare(y, 'pt-BR'));
+      return {
+        de: inicio,
+        ate: somarDias(fim, -1),
+        cortado: linhas.length > LIMITE,
+        limite: LIMITE,
+        linhas: linhas.slice(0, LIMITE).map((x) => ({
+          id: String(x.id),
+          dataHora: x.data_hora,
+          quem: x.quem,
+          responsavel: x.responsavel,
+          acao: x.acao,
+          cadastro: x.entidade,
+          item: x.item,
+          mudou: x.acao === 'entrar' ? '' : resumoAlteracoes(x.antes, x.depois),
+          generico: x.origem === 'rota',
+        })),
+        opcoes: { quem: ordenar(opcoes?.quem), responsavel: ordenar(opcoes?.responsavel), acao: ordenar(opcoes?.acao), cadastro: ordenar(opcoes?.cadastro) },
+      };
     });
 
     // ======================= Gerencial: resumo integrado por mês =======================
