@@ -427,6 +427,15 @@ async function gravarItensContrato(c: Cliente, empresaId: string, contratoId: st
 
 // ---------------------------------------------------------------- medição
 
+const LIMITE_FOTO = 2 * 1024 * 1024;
+const LIMITE_FOTOS_MEDICAO = 60;
+/**
+ * As fotos mudam até a decisão do gestor: depois de aprovada, elas são a prova do que foi aprovado.
+ * Na aprovação automática (dispensa), a medição já nasce aprovada e as fotos chegam em seguida: valem até o pagamento ser pedido.
+ */
+const fotosAbertas = (m: Record<string, any>, temAutorizacao: boolean) =>
+  ['rascunho', 'aguardando_aprovacao', 'reprovada'].includes(m.status) || (m.status === 'aprovada' && !!m.aprovacao_automatica && !m.nota_id && !temAutorizacao);
+
 async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuario?: { id: string; perfil: string; administrador: boolean; somenteLeitura?: boolean }) {
   if (!UUID.test(id)) throw naoEncontrado('Medição');
   const m = (
@@ -485,6 +494,7 @@ async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuari
   const descontos = (await c.query('SELECT d.id, d.descricao, d.valor_centavos, d.plano_conta_id, pc.codigo, pc.nome FROM medicoes_descontos d LEFT JOIN plano_contas pc ON pc.id = d.plano_conta_id WHERE d.medicao_id = $1 ORDER BY d.ordem', [m.id])).rows;
   const totalDescontos = descontos.reduce((s, x) => s + Number(x.valor_centavos), 0);
   const contaAtiva = await medicaoTemConta(c, m.id);
+  const fotos = (await c.query('SELECT f.id, f.legenda, f.ordem, f.criado_em, u.nome AS enviado_por FROM medicoes_fotos f LEFT JOIN usuarios u ON u.id = f.enviado_por_id WHERE f.medicao_id = $1 ORDER BY f.ordem, f.criado_em', [m.id])).rows;
   return {
     id: m.id as string,
     numero: m.numero as number,
@@ -510,6 +520,9 @@ async function detalharMedicao(c: Cliente, empresaId: string, id: string, usuari
     aprovacaoAutomatica: !!m.aprovacao_automatica,
     motivoReprovacao: m.motivo_reprovacao as string | null,
     itens,
+    /** Registro fotográfico, sem a imagem: ela vem de /medicoes/:id/fotos/:fotoId. */
+    fotos: fotos.map((f) => ({ id: f.id as string, legenda: f.legenda as string | null, ordem: f.ordem as number, enviadoPor: f.enviado_por as string | null, enviadoEm: f.criado_em as string })),
+    fotosEditaveis: !usuario?.somenteLeitura && fotosAbertas(m, !!aut),
     totais: {
       contrato: k.resumo.valorContrato,
       anterior: reais(valorAnterior)!,
@@ -1397,6 +1410,79 @@ export function rotasContratos(banco: Banco) {
       return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };
     });
 
+    // ----- Fotos da medição (registro fotográfico do boletim)
+    const corpoPostMedicoesFotos = z.object({ imagem: z.string().min(10), tipo: z.enum(['image/jpeg', 'image/png']), legenda: texto(200) });
+    const corpoPutMedicoesFotos = z.object({ legenda: texto(200) });
+
+    /** Trava a medição e confere se as fotos ainda podem mudar. */
+    async function medicaoComFotosAbertas(c: Cliente, empresaId: string, id: string) {
+      const m = await medicaoPara(c, empresaId, id);
+      const aut = await c.query("SELECT 1 FROM autorizacoes_pagamento WHERE medicao_id = $1 AND status IN ('aguardando_aprovacao', 'aprovada')", [m.id]);
+      if (!fotosAbertas(m, !!aut.rowCount)) throw new ErroHttp(409, `As fotos não mudam mais: a medição já está ${m.status === 'cancelada' ? 'cancelada' : 'aprovada'}.`);
+      return m;
+    }
+    async function fotoDaMedicao(c: Cliente, medicaoId: string, fotoId: string) {
+      const f = UUID.test(fotoId) ? (await c.query('SELECT id, legenda FROM medicoes_fotos WHERE id = $1 AND medicao_id = $2', [fotoId, medicaoId])).rows[0] : null;
+      if (!f) throw naoEncontrado('Foto');
+      return f as { id: string; legenda: string | null };
+    }
+
+    /** Anexa uma foto à medição (JPEG ou PNG em base64, até 2 MB). */
+    app.post<{ Params: { id: string } }>('/medicoes/:id/fotos', { bodyLimit: 4 * 1024 * 1024, schema: { body: corpoPostMedicoesFotos } }, async (req, reply) => {
+      const d = corpoPostMedicoesFotos.parse(req.body);
+      const empresaId = empresaDo(req);
+      const u = usuarioDe(req);
+      const bytes = Buffer.from(d.imagem, 'base64');
+      if (!bytes.length || bytes.length > LIMITE_FOTO) throw new ErroHttp(400, 'Foto grande demais. Reduza a imagem (máximo 2 MB).');
+      await emTransacao(banco, async (c) => {
+        const m = await medicaoComFotosAbertas(c, empresaId, req.params.id);
+        const total = Number((await c.query('SELECT count(*)::int AS n FROM medicoes_fotos WHERE medicao_id = $1', [m.id])).rows[0].n);
+        if (total >= LIMITE_FOTOS_MEDICAO) throw new ErroHttp(409, `Limite de ${LIMITE_FOTOS_MEDICAO} fotos por medição.`);
+        const nova = await c.query(
+          `INSERT INTO medicoes_fotos (empresa_id, medicao_id, ordem, legenda, tipo, conteudo, enviado_por_id)
+           VALUES ($1, $2, (SELECT coalesce(max(ordem), -1) + 1 FROM medicoes_fotos WHERE medicao_id = $2), $3, $4, $5, $6) RETURNING id`,
+          [empresaId, m.id, d.legenda, d.tipo, bytes, u.id],
+        );
+        await auditar(c, { empresaId, usuarioId: u.id, acao: 'criar', entidade: 'medicoes_fotos', entidadeId: nova.rows[0].id, depois: { medicao: m.id, numero: m.numero, legenda: d.legenda } });
+      });
+      reply.code(201);
+      return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };
+    });
+
+    app.get<{ Params: { id: string; fotoId: string } }>('/medicoes/:id/fotos/:fotoId', async (req, reply) => {
+      if (!UUID.test(req.params.id) || !UUID.test(req.params.fotoId)) throw naoEncontrado('Foto');
+      const f = (await banco.query('SELECT tipo, conteudo FROM medicoes_fotos WHERE id = $1 AND medicao_id = $2 AND empresa_id = $3', [req.params.fotoId, req.params.id, empresaDo(req)])).rows[0];
+      if (!f) throw naoEncontrado('Foto');
+      reply.header('Cache-Control', 'private, max-age=3600');
+      return reply.type(f.tipo as string).send(f.conteudo as Buffer);
+    });
+
+    app.put<{ Params: { id: string; fotoId: string } }>('/medicoes/:id/fotos/:fotoId', { schema: { body: corpoPutMedicoesFotos } }, async (req) => {
+      const { legenda } = corpoPutMedicoesFotos.parse(req.body);
+      const empresaId = empresaDo(req);
+      const u = usuarioDe(req);
+      await emTransacao(banco, async (c) => {
+        const m = await medicaoComFotosAbertas(c, empresaId, req.params.id);
+        const f = await fotoDaMedicao(c, m.id, req.params.fotoId);
+        if (f.legenda === legenda) return;
+        await c.query('UPDATE medicoes_fotos SET legenda = $2 WHERE id = $1', [f.id, legenda]);
+        await auditar(c, { empresaId, usuarioId: u.id, acao: 'alterar', entidade: 'medicoes_fotos', entidadeId: f.id, antes: { legenda: f.legenda }, depois: { medicao: m.id, legenda } });
+      });
+      return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };
+    });
+
+    app.delete<{ Params: { id: string; fotoId: string } }>('/medicoes/:id/fotos/:fotoId', async (req) => {
+      const empresaId = empresaDo(req);
+      const u = usuarioDe(req);
+      await emTransacao(banco, async (c) => {
+        const m = await medicaoComFotosAbertas(c, empresaId, req.params.id);
+        const f = await fotoDaMedicao(c, m.id, req.params.fotoId);
+        await c.query('DELETE FROM medicoes_fotos WHERE id = $1', [f.id]);
+        await auditar(c, { empresaId, usuarioId: u.id, acao: 'excluir', entidade: 'medicoes_fotos', entidadeId: f.id, antes: { medicao: m.id, numero: m.numero, legenda: f.legenda } });
+      });
+      return { medicao: await detalharMedicao(banco, empresaId, req.params.id, u) };
+    });
+
     // ----- Autorizações de pagamento
     app.get<{ Querystring: Record<string, string | undefined> }>('/autorizacoes', async (req) => {
       const empresaId = empresaDo(req);
@@ -1536,12 +1622,13 @@ export function rotasContratos(banco: Banco) {
       }
       const medicoes = (
         await banco.query(
-          `SELECT m.id, m.numero, m.sequencia, m.periodo_inicio, m.periodo_fim, m.valor_centavos, m.status, k.numero AS contrato, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor, ua.nome AS aprovado_por
-             FROM medicoes m JOIN contratos k ON k.id = m.contrato_id JOIN fornecedores f ON f.id = k.fornecedor_id LEFT JOIN usuarios ua ON ua.id = m.aprovado_por_id
+          `SELECT m.id, m.numero, m.sequencia, m.periodo_inicio, m.periodo_fim, m.valor_centavos, m.status, k.numero AS contrato, coalesce(f.nome_fantasia, f.razao_social) AS fornecedor, ua.nome AS aprovado_por, uc.nome AS criado_por, m.enviado_aprovacao_em,
+                  (SELECT count(*)::int FROM medicoes_fotos mf WHERE mf.medicao_id = m.id) AS fotos
+             FROM medicoes m JOIN contratos k ON k.id = m.contrato_id JOIN fornecedores f ON f.id = k.fornecedor_id LEFT JOIN usuarios ua ON ua.id = m.aprovado_por_id LEFT JOIN usuarios uc ON uc.id = m.criado_por_id
             WHERE m.empresa_id = $1 AND m.periodo_fim BETWEEN $2 AND $3 AND m.status NOT IN ('cancelada') ORDER BY m.periodo_fim, m.numero`,
           [empresaId, de, ate],
         )
-      ).rows.map((m) => ({ id: m.id, numero: m.numero, sequencia: m.sequencia, contrato: m.contrato, fornecedor: m.fornecedor, periodoInicio: m.periodo_inicio, periodoFim: m.periodo_fim, valor: reais(m.valor_centavos), status: m.status, aprovadoPor: m.aprovado_por }));
+      ).rows.map((m) => ({ id: m.id, numero: m.numero, sequencia: m.sequencia, contrato: m.contrato, fornecedor: m.fornecedor, periodoInicio: m.periodo_inicio, periodoFim: m.periodo_fim, valor: reais(m.valor_centavos), status: m.status, medidoPor: m.criado_por, enviadoEm: m.enviado_aprovacao_em, aprovadoPor: m.aprovado_por, fotos: m.fotos }));
       const pagamentos = (
         await banco.query(
           `SELECT a.id, a.numero, a.tipo, a.data, a.vencimento, a.bruto_centavos, a.caucao_centavos, a.iss_centavos, a.inss_centavos, a.ir_centavos, a.pcc_centavos, a.liquido_centavos, a.status,

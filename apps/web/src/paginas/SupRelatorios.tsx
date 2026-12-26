@@ -1,7 +1,7 @@
 import { imprimirNaTela } from '../componentes/Documento';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, formatarData, formatarMoeda } from '../api';
+import { api, formatarData, formatarDataHora, formatarMoeda } from '../api';
 import { SeletorPeriodo, type Periodo } from '../componentes/Periodo';
 import { CabecalhoRelatorio, TabelaRelatorio, useRelatorio } from '../componentes/Relatorio';
 import { numeroDoc, pct, precoUn, qtd, SELO_AUTORIZACAO, SELO_CONTRATO, SELO_MEDICAO, SELO_PEDIDO, SELO_SOLICITACAO, type StatusAutorizacao, type StatusContrato, type StatusMedicao, type StatusPedido, type StatusSolicitacao } from '../componentes/Suprimentos';
@@ -40,7 +40,7 @@ type RespContratos = {
   ate: string;
   posicao: { id: string; numero: number; fornecedor: string; objeto: string; status: StatusContrato; inicio: string; fim: string | null; valor: number; medido: number; percentual: number; saldo: number; pago: number; caucaoRetida: number; impostos: number }[];
   saldos: { id: string; contratoId: string; contrato: number; fornecedor: string; status: StatusContrato; codigo: string | null; descricao: string; unidade: string; precoUnitario: number; quantidadeContratada: number; quantidadeMedida: number; quantidadeSaldo: number; valorContratado: number; valorMedido: number; valorSaldo: number; percentual: number }[];
-  medicoes: { id: string; numero: number; sequencia: number; contrato: number; fornecedor: string; periodoInicio: string; periodoFim: string; valor: number; status: StatusMedicao; aprovadoPor: string | null }[];
+  medicoes: { id: string; numero: number; sequencia: number; contrato: number; fornecedor: string; periodoInicio: string; periodoFim: string; valor: number; status: StatusMedicao; medidoPor: string | null; enviadoEm: string | null; aprovadoPor: string | null; fotos: number }[];
   pagamentos: { id: string; numero: number; tipo: 'medicao' | 'caucao'; data: string; vencimento: string; contrato: number; fornecedor: string; status: StatusAutorizacao; aprovadoPor: string | null; pago: boolean; bruto: number; caucao: number; iss: number; inss: number; ir: number; pcc: number; liquido: number }[];
 };
 
@@ -117,7 +117,10 @@ function RelContratos({ aba, periodo }: { aba: string; periodo: Periodo }) {
           { titulo: 'Início', valor: (l) => l.periodoInicio, formato: 'data' },
           { titulo: 'Fim', valor: (l) => l.periodoFim, formato: 'data' },
           { titulo: 'Situação', valor: (l) => SELO_MEDICAO[l.status].texto, destaque: (l) => (l.status === 'aguardando_aprovacao' ? 'aviso' : l.status === 'reprovada' ? 'perigo' : undefined) },
+          { titulo: 'Medido por', valor: (l) => l.medidoPor },
+          { titulo: 'Enviada em', valor: (l) => (l.enviadoEm ? formatarDataHora(l.enviadoEm) : '') },
           { titulo: 'Aprovado por', valor: (l) => l.aprovadoPor },
+          { titulo: 'Fotos', valor: (l) => l.fotos },
           { titulo: 'Valor', valor: (l) => l.valor, formato: 'moeda', total: true },
         ]}
       />

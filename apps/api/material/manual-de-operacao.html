@@ -6,7 +6,7 @@
 <link rel="preload" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" as="style" onload="this.onload=null;this.rel='stylesheet'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;800&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"></noscript>
 <style>
-@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.21"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
+@page { size: A4; margin: 16mm 16mm 22mm 16mm; @bottom-left { content: "agrega erp · Manual de operação · versão 1.22"; font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } @bottom-right { content: counter(page); font: 7.5pt 'IBM Plex Sans', sans-serif; color: #6b7078; } }
 :root { --ink:#1f2328; --muted:#4a4f57; --cinza:#6b7078; --line:#dedbd5; --accent:#1f5fad; --accent-escuro:#174a8a; --soft:#e7eff9; --warn:#78350f; --warnbg:#fdf0d5; --capa:#1f2328; }
 * { box-sizing: border-box; }
 html, body { margin:0; padding:0; }
@@ -64,7 +64,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <p class="sub">Engenharia, suprimentos, estoque e patrimônio, medições, financeiro e gerencial para construtoras e incorporadoras.</p>
   </div>
   <div class="rod">
-    <p>Versão 1.21 · dezembro de 2026</p>
+    <p>Versão 1.22 · dezembro de 2026</p>
     <p>Para dono, gestor, engenharia, orçamento, compras, almoxarife, financeiro, administrativo e vendas.</p>
   </div>
 </section>
@@ -467,11 +467,26 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
     <li><span>Escolha o contrato, o período medido e a data da medição.</span></li>
     <li><span>Escolha como medir. Em contrato por itens, use Quantitativos (quantidade executada de cada serviço) ou % do contratado (um percentual aplicado a todos os serviços). Em contrato global, informe o valor ou o percentual.</span></li>
     <li><span>Se houver valores a deduzir do pagamento ao terceiro, informe-os em Descontos: adiantamento, alimentação, EPI e outros. Cada desconto tem descrição e valor.</span></li>
-    <li><span>Salve e envie para aprovação.</span></li>
+    <li><span>Em Fotos da medição, anexe as fotos do serviço executado.</span></li>
+    <li><span>Clique em <b>Lançar e enviar ao gestor</b>. A medição e as fotos vão juntas para a aprovação.</span></li>
   </ol>
-  <div class="tela"><div class="rot">Suprimentos › Medições › Nova medição</div>Medir por: % do contratado &nbsp;&nbsp; Percentual executado: 25 %<br>Escavação vertical &nbsp; Contratado 120 m³ &nbsp; Executado 30 m³<br>Armação de laje &nbsp; Contratado 800 kg &nbsp; Executado 200 kg<br>Descontos: Adiantamento · R$ 1.500,00 &nbsp; Alimentação · R$ 320,00</div>
+  <div class="tela"><div class="rot">Suprimentos › Medições › Nova medição</div>Medir por: % do contratado &nbsp;&nbsp; Percentual executado: 25 %<br>Escavação vertical &nbsp; Contratado 120 m³ &nbsp; Executado 30 m³<br>Armação de laje &nbsp; Contratado 800 kg &nbsp; Executado 200 kg<br>Descontos: Adiantamento · R$ 1.500,00 &nbsp; Alimentação · R$ 320,00<br>Fotos da medição: Tirar foto &nbsp;·&nbsp; Escolher fotos</div>
+  <h2>Fotos da medição <span class="novo">novo</span></h2>
+  <p>O fiscal anexa as fotos ao lançar a medição ou depois, em <b>Registro fotográfico</b>, na tela da medição.</p>
+  <table>
+    <tr><th>Botão</th><th>O que faz</th></tr>
+    <tr><td>Tirar foto</td><td>Abre a câmera. Aparece no celular e no tablet.</td></tr>
+    <tr><td>Escolher fotos</td><td>Anexa imagens que já estão no computador, na galeria ou nos arquivos do celular. Dá para escolher até 30 de uma vez.</td></tr>
+  </table>
+  <p>Cada medição aceita até 60 fotos. Elas são reduzidas no aparelho antes do envio. Escreva uma legenda para dizer o que a foto mostra. O sistema registra quem enviou cada foto, o dia e a hora do envio.</p>
+  <p>O gestor vê as fotos na medição, antes de aprovar, e clica em uma delas para abri-la inteira. A fila de aprovações mostra quantas fotos cada medição tem. As fotos saem no boletim impresso, em Registro fotográfico.</p>
+  <div class="nota"><b>Depois da aprovação, as fotos ficam travadas</b>Até a aprovação, é possível incluir, excluir e mudar a legenda. Na medição aprovada automaticamente, pelo valor de dispensa, as fotos podem mudar até o pedido da autorização de pagamento. O envio, a mudança de legenda e a exclusão ficam em Configurações › Relatórios de uso, na aba Últimas alterações, com o usuário, a data e a hora.</div>
+  <p>Em Suprimentos › Relatórios, a aba Medições mostra quem mediu, quando a medição foi enviada, quem aprovou e quantas fotos ela tem.</p>
+</section>
+<section class="cap">
+  <h1>7 Medições e pagamentos (continuação)</h1>
   <h2>Aprovação</h2>
-  <p>A medição enviada entra na fila de aprovações (Gerencial › Aprovações). Quem tem alçada aprova, menos quem lançou ou enviou a medição (o dono pode aprovar o que lançou). Confira quantidades, percentuais e descontos antes de enviar.</p>
+  <p>A medição enviada entra na fila de aprovações (Gerencial › Aprovações). Quem tem alçada aprova, menos quem lançou ou enviou a medição (o dono pode aprovar o que lançou). Confira quantidades, percentuais, descontos e fotos antes de enviar.</p>
   <h2>Autorização de pagamento</h2>
   <p>A partir da medição, gere a autorização. As retenções do contrato são calculadas e os descontos da medição também saem do valor pago:</p>
   <table>
@@ -677,6 +692,7 @@ th { font-size: 7.8pt; text-transform: uppercase; letter-spacing: .05em; color: 
   <table>
     <tr><th>O que acontece</th><th>O que fazer</th></tr>
     <tr><td>A medição não aceita a quantidade.</td><td>A quantidade passa do saldo do contrato. Confira a quantidade executada. Se o contrato precisa de mais quantidade, faça um aditivo antes.</td></tr>
+    <tr><td>A foto não entra na medição.</td><td>Use JPEG ou PNG. A foto HEIC do iPhone pode não abrir no computador: anexe pelo iPhone. Medição aprovada não muda de foto.</td></tr>
     <tr><td>A solicitação de serviço não mostra o serviço.</td><td>Escolha a obra primeiro. Os serviços listados são os do orçamento da obra. Se o serviço não aparece, cadastre-o no orçamento.</td></tr>
     <tr><td>A Curva S não mostra meses ou não atualiza.</td><td>Verifique se o planejamento tem atividades ligadas à EAP. A curva vai até o mês de hoje.</td></tr>
     <tr><td>O desconto não aparece no pagamento.</td><td>Os descontos são somados quando a autorização é gerada. Confira os descontos na medição antes de gerar a autorização.</td></tr>
