@@ -3,16 +3,19 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { useSessao } from '../sessao';
 import { Logo } from '../componentes/Logo';
+import { BotaoDerrubar, loginEmUso } from '../componentes/DerrubarAcesso';
 import { biometriaCadastradaAqui, chaveDeAcessoDisponivel, prepararEntrada } from '../componentes/chaveAcesso';
 import { acaoDoBotaoBiometria, PASSOS_ATIVAR } from '../componentes/biometriaRegras';
 
 export function Entrar() {
-  const { usuario, entrar, entrarComChave } = useSessao();
+  const { usuario, avisoEncerrado, entrar, entrarComChave } = useSessao();
   const navegar = useNavigate();
   const local = useLocation();
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
   const [erro, setErro] = useState('');
+  /** Por onde a entrada foi barrada por login em uso: o botão de derrubar refaz a entrada por ali. */
+  const [emUso, setEmUso] = useState<'senha' | 'biometria' | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [comChave, setComChave] = useState(false);
   const [verPassos, setVerPassos] = useState(false);
@@ -26,16 +29,31 @@ export function Entrar() {
 
   if (usuario) return <Navigate to="/" replace />;
 
-  async function aoEnviar(e: FormEvent) {
-    e.preventDefault();
+  function limparAviso() {
     setErro('');
+    setEmUso(null);
+  }
+
+  /** O botão de derrubar vale para o e-mail e a senha que foram barrados: mudou, ele some com a mensagem. */
+  function aoMudarCredencial() {
+    if (emUso) limparAviso();
+  }
+
+  function aoEnviar(e: FormEvent) {
+    e.preventDefault();
+    limparAviso();
+    void entrarComSenha(false);
+  }
+
+  async function entrarComSenha(derrubar: boolean) {
     setEnviando(true);
     try {
-      await entrar(email, senha);
+      await entrar(email, senha, derrubar);
       const destino = (local.state as { de?: string } | null)?.de ?? '/';
       navegar(destino, { replace: true });
     } catch (err) {
       setErro((err as Error).message);
+      setEmUso(loginEmUso(err) ? 'senha' : null);
     } finally {
       setEnviando(false);
     }
@@ -44,20 +62,21 @@ export function Entrar() {
   // Sem biometria ativada neste aparelho, o botão mostra os passos: abrir a janela do iPhone só diria que não há chave-senha.
   function aoTocarBiometria() {
     if (acaoDoBotaoBiometria({ cadastradaAqui }) === 'entrar') return void aoEntrarComChave();
-    setErro('');
+    limparAviso();
     const abrir = !verPassos;
     setVerPassos(abrir);
     if (abrir) prepararEntrada().catch(() => {});
   }
 
-  async function aoEntrarComChave() {
-    setErro('');
+  async function aoEntrarComChave(derrubar = false) {
+    if (!derrubar) limparAviso();
     setComChave(true);
     try {
-      await entrarComChave();
+      await entrarComChave(derrubar);
       navegar((local.state as { de?: string } | null)?.de ?? '/', { replace: true });
     } catch (err) {
       setErro((err as Error).message);
+      setEmUso(loginEmUso(err) ? 'biometria' : null);
     } finally {
       setComChave(false);
     }
@@ -79,13 +98,15 @@ export function Entrar() {
               {erro}
             </div>
           )}
+          {emUso && <BotaoDerrubar aoTocar={() => void (emUso === 'senha' ? entrarComSenha(true) : aoEntrarComChave(true))} desabilitado={enviando || comChave} />}
+          {!erro && avisoEncerrado && <div className="alerta alerta-info" role="status">{avisoEncerrado}</div>}
           <div className="campo">
             <label htmlFor="entrar-email">E-mail</label>
-            <input id="entrar-email" type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <input id="entrar-email" type="email" autoComplete="username" inputMode="email" value={email} onChange={(e) => { aoMudarCredencial(); setEmail(e.target.value); }} required />
           </div>
           <div className="campo">
             <label htmlFor="entrar-senha">Senha</label>
-            <input id="entrar-senha" type="password" autoComplete="current-password" value={senha} onChange={(e) => setSenha(e.target.value)} required />
+            <input id="entrar-senha" type="password" autoComplete="current-password" value={senha} onChange={(e) => { aoMudarCredencial(); setSenha(e.target.value); }} required />
           </div>
           <button className="btn btn-primario btn-bloco" type="submit" disabled={enviando || !email || !senha}>
             {enviando ? 'Entrando…' : 'Entrar'}
@@ -103,7 +124,7 @@ export function Entrar() {
                   <ol>
                     {PASSOS_ATIVAR.map((p) => <li key={p}>{p}</li>)}
                   </ol>
-                  <button type="button" className="btn btn-link small" onClick={aoEntrarComChave} disabled={comChave}>
+                  <button type="button" className="btn btn-link small" onClick={() => void aoEntrarComChave()} disabled={comChave}>
                     Já ativei neste aparelho
                   </button>
                 </div>

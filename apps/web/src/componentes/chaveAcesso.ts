@@ -60,8 +60,8 @@ export async function prepararCadastro(): Promise<void> {
   cadastro = { ...r, obtidasEm: Date.now() };
 }
 
-/** Pede a biometria e entra; o servidor grava a sessão no cookie. */
-export async function entrarComChaveDeAcesso(): Promise<void> {
+/** Pede a biometria e entra; o servidor grava a sessão no cookie. `derrubar` encerra o acesso aberto em outro aparelho. */
+export async function entrarComChaveDeAcesso(derrubar = false): Promise<void> {
   if (!opcoesValidas(entrada, Date.now())) await prepararEntrada();
   const { opcoes, desafioId } = entrada!;
   entrada = null; // o desafio vale uma vez só
@@ -72,7 +72,13 @@ export async function entrarComChaveDeAcesso(): Promise<void> {
     void prepararEntrada().catch(() => {});
     throw erroAmigavel(e, 'entrar');
   }
-  await api('/auth/passkey/entrar', { corpo: { desafioId, resposta } });
+  try {
+    await api('/auth/passkey/entrar', { corpo: { desafioId, resposta, derrubar: derrubar || undefined } });
+  } catch (e) {
+    // Barrada (login em uso, por exemplo): deixa outro desafio pronto, para o próximo toque abrir a biometria na hora.
+    void prepararEntrada().catch(() => {});
+    throw e;
+  }
   marcarBiometriaCadastrada(true);
 }
 

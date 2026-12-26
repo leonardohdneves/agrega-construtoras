@@ -11,7 +11,8 @@ import pg from 'pg';
 import type { FastifyInstance } from 'fastify';
 import { criarApp } from '../../src/app.ts';
 import { aplicarMigracoes } from '../../src/migrar.ts';
-import { COOKIE_SESSAO, criarTokenSessao } from '../../src/sessao.ts';
+import { COOKIE_SESSAO, criarTokenSessao, type DonoDoToken } from '../../src/sessao.ts';
+import { abrirAcesso, encerrarAcesso } from '../../src/lib/acessos.ts';
 import { PERFIS_EMPRESA } from '../../src/lib/perfis.ts';
 import { MODULOS } from '../../src/lib/modulos.ts';
 
@@ -41,6 +42,16 @@ export type ContextoTeste = {
 // Diferentes dos CNPJs das cargas (demonstração 11222333000181 e Construtora Modelo 24680135000100).
 const CNPJ: Record<Letra, string> = { a: '12345678000195', b: '45723174000110' };
 
+/** Abre o acesso do usuário e devolve o token de sessão dele, como se tivesse entrado por um navegador. */
+export async function tokenDeAcesso(banco: pg.Pool, u: DonoDoToken): Promise<string> {
+  return criarTokenSessao({ ...u, sid: await abrirAcesso(banco, { usuarioId: u.id, empresaId: u.empresaId, como: 'senha', aparelho: null }) });
+}
+
+/** Encerra o acesso aberto do usuário: libera o login para o teste entrar "de outro aparelho". */
+export async function liberarLogin(banco: pg.Pool, usuarioId: string): Promise<void> {
+  await encerrarAcesso(banco, usuarioId, 'saiu');
+}
+
 /** Recria o esquema `esquema` do zero e sobe o app. Cada arquivo de teste usa um esquema diferente. */
 export async function prepararAppTeste(esquema: string): Promise<ContextoTeste> {
   if (!URL_TESTE) throw new Error('TEST_DATABASE_URL não definida.');
@@ -69,14 +80,14 @@ export async function prepararAppTeste(esquema: string): Promise<ContextoTeste> 
         `INSERT INTO usuarios (empresa_id, nome, email, senha_hash, perfil) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
         [empresaId, `${perfil} ${letra.toUpperCase()}`, `${perfil}@${letra}.teste`, HASH, perfil],
       );
-      usuarios[letra][perfil] = { id, token: criarTokenSessao({ id, empresaId, perfil }) };
+      usuarios[letra][perfil] = { id, token: await tokenDeAcesso(banco, { id, empresaId, perfil }) };
     }
   }
   const adminId = await um(
     `INSERT INTO usuarios (empresa_id, nome, email, senha_hash, perfil) VALUES (NULL, 'Admin', 'admin@sistema.teste', $1, 'admin_sistema') RETURNING id`,
     [HASH],
   );
-  const admin = { id: adminId, token: criarTokenSessao({ id: adminId, empresaId: null, perfil: 'admin_sistema' }) };
+  const admin = { id: adminId, token: await tokenDeAcesso(banco, { id: adminId, empresaId: null, perfil: 'admin_sistema' }) };
 
   // TEST_LOG=1 mostra o log do app (útil para ver o erro por trás de um 500).
   const app = await criarApp(banco, { log: process.env.TEST_LOG === '1' });

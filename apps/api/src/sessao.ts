@@ -5,6 +5,7 @@ import type { Banco } from './db.ts';
 import { naoAutenticado, semPermissao, ErroHttp } from './lib/erros.ts';
 import { acessoDaEmpresa } from './lib/conta.ts';
 import { lerToken, criarToken, type DadosSessao, type Perfil } from './lib/token.ts';
+import { abrirAcesso, acessoEncerrado, contaComoUso, hashSid, lerAparelho, registrarUso, type ComoEntrou } from './lib/acessos.ts';
 import { acessoPermitido, contratoComBase, listaDoUsuario, modulosEfetivos, type Modulo } from './lib/modulos.ts';
 
 export const COOKIE_SESSAO = 'agrega_sessao';
@@ -29,7 +30,7 @@ export type UsuarioSessao = {
 };
 
 /** Enquanto a senha inicial não for trocada, só estas rotas respondem. */
-const ROTAS_COM_SENHA_PROVISORIA = new Set(['GET /api/auth/eu', 'PUT /api/auth/senha', 'POST /api/auth/sair']);
+const ROTAS_COM_SENHA_PROVISORIA = new Set(['GET /api/auth/eu', 'PUT /api/auth/senha', 'POST /api/auth/sair', 'POST /api/auth/atividade']);
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -45,24 +46,52 @@ export function instalarSessao(app: FastifyInstance): void {
   app.decorateRequest('usuario', null);
   app.decorateRequest('sessaoPorCookie', false);
   app.addHook('onRequest', async (req) => {
-    // Navegador: cookie. Servidor MCP: o mesmo token no cabeçalho `Authorization: Bearer`.
-    const cookie = req.cookies?.[COOKIE_SESSAO];
-    const portador = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1];
-    req.sessao = lerToken(cookie ?? portador, config.jwtSecret);
-    req.sessaoPorCookie = !!cookie && !!req.sessao;
+    // Navegador: cookie. Servidor MCP: token próprio no cabeçalho `Authorization: Bearer`.
+    const { token, porCookie } = tokenDoPedido(req);
+    const dados = lerToken(token, config.jwtSecret);
+    // Sem acesso aberto (sid), só vale o token emitido para o servidor MCP, e só no cabeçalho.
+    req.sessao = dados && (dados.sid || (dados.mcp && !porCookie)) ? dados : null;
+    req.sessaoPorCookie = porCookie && !!req.sessao;
   });
+}
+
+function tokenDoPedido(req: FastifyRequest): { token: string | undefined; porCookie: boolean } {
+  const cookie = req.cookies?.[COOKIE_SESSAO];
+  return { token: cookie ?? /^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1], porCookie: !!cookie };
+}
+
+/** De quem é o acesso que este navegador apresenta, mesmo com o cookie já vencido. Não dá acesso a nada: serve para sair e para entrar de novo. */
+export function acessoDoNavegador(req: FastifyRequest): { usuarioId: string; sid: string } | null {
+  const dados = lerToken(tokenDoPedido(req).token, config.jwtSecret, null);
+  return dados?.sid ? { usuarioId: dados.sub, sid: dados.sid } : null;
 }
 
 /** Quem é o dono do token, em que versão de sessão ele está (usuarios.sessao_versao) e quando a sessão começou. */
 export type DonoDoToken = Pick<UsuarioSessao, 'id' | 'empresaId' | 'perfil'> & { sessaoVersao?: number; inicio?: number };
 
-/** Token de sessão (12 horas): vai no cookie do navegador ou, para o servidor MCP, no corpo da resposta do OAuth. */
-export function criarTokenSessao(u: DonoDoToken): string {
+/** Token do navegador (12 horas): vai no cookie e leva o código do acesso aberto. */
+export function criarTokenSessao(u: DonoDoToken & { sid: string }): string {
   const agora = Math.floor(Date.now() / 1000);
-  return criarToken({ sub: u.id, emp: u.empresaId, per: u.perfil, ver: u.sessaoVersao ?? 0, ini: u.inicio ?? agora }, config.jwtSecret, VALIDADE, agora);
+  return criarToken({ sub: u.id, emp: u.empresaId, per: u.perfil, ver: u.sessaoVersao ?? 0, ini: u.inicio ?? agora, sid: u.sid }, config.jwtSecret, VALIDADE, agora);
 }
 
-export function gravarSessao(reply: FastifyReply, u: DonoDoToken): void {
+/** Token do servidor MCP (12 horas): vai no corpo da resposta do OAuth, marcado como dele e sem acesso aberto. */
+export function criarTokenMcp(u: DonoDoToken): string {
+  const agora = Math.floor(Date.now() / 1000);
+  return criarToken({ sub: u.id, emp: u.empresaId, per: u.perfil, ver: u.sessaoVersao ?? 0, ini: agora, mcp: true }, config.jwtSecret, VALIDADE, agora);
+}
+
+/**
+ * Entrada de quem já provou quem é (senha, biometria, convite, Agrega Conta): abre o acesso e grava o cookie.
+ * Com o login em uso em outro aparelho, lança 409 e nada muda; com `derrubar`, encerra o outro acesso e entra.
+ */
+export async function abrirSessao(banco: Banco, req: FastifyRequest, reply: FastifyReply, u: DonoDoToken, como: ComoEntrou, derrubar = false): Promise<void> {
+  const sid = await abrirAcesso(banco, { usuarioId: u.id, empresaId: u.empresaId, como, aparelho: lerAparelho(req.headers['user-agent']), sidAtual: acessoDoNavegador(req)?.sid, derrubar });
+  await banco.query('UPDATE usuarios SET ultimo_acesso = now() WHERE id = $1', [u.id]);
+  gravarSessao(reply, { ...u, sid });
+}
+
+export function gravarSessao(reply: FastifyReply, u: DonoDoToken & { sid: string }): void {
   const token = criarTokenSessao(u);
   reply.setCookie(COOKIE_SESSAO, token, {
     path: '/',
@@ -106,16 +135,23 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
   return async function (req: FastifyRequest, reply: FastifyReply): Promise<void> {
     if (!req.sessao) throw naoAutenticado();
     const r = await banco.query(
-      `SELECT u.id, u.nome, u.email, u.perfil, u.perfil_secundario, u.empresa_id, u.ativo, u.administrador, u.somente_leitura, u.modulos, u.senha_provisoria, u.sessao_versao, e.ativo AS empresa_ativa, e.modulos_contratados
-         FROM usuarios u LEFT JOIN empresas e ON e.id = u.empresa_id
+      `SELECT u.id, u.nome, u.email, u.perfil, u.perfil_secundario, u.empresa_id, u.ativo, u.administrador, u.somente_leitura, u.modulos, u.senha_provisoria, u.sessao_versao, e.ativo AS empresa_ativa, e.modulos_contratados,
+              a.id AS acesso_id, a.encerrado_em AS acesso_encerrado_em, a.motivo AS acesso_motivo, a.ultimo_uso < now() - interval '1 minute' AS acesso_uso_antigo
+         FROM usuarios u LEFT JOIN empresas e ON e.id = u.empresa_id LEFT JOIN acessos a ON a.sid_hash = $2 AND a.usuario_id = u.id
         WHERE u.id = $1 AND u.excluido_em IS NULL`,
-      [req.sessao.sub],
+      [req.sessao.sub, req.sessao.sid ? hashSid(req.sessao.sid) : null],
     );
     const u = r.rows[0];
     if (!u || !u.ativo) throw naoAutenticado();
+    // Acesso único por login: o cookie só vale enquanto o acesso dele estiver aberto (o token do servidor MCP não tem acesso).
+    if (req.sessao.sid) {
+      if (!u.acesso_id) throw naoAutenticado();
+      if (u.acesso_encerrado_em) throw acessoEncerrado(u.acesso_motivo);
+    }
     // Token emitido antes da última troca de senha não vale mais (P20).
     if ((req.sessao.ver ?? 0) !== (u.sessao_versao ?? 0)) throw naoAutenticado();
     if (u.empresa_id && !u.empresa_ativa) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
+    if (u.acesso_uso_antigo && contaComoUso(req.method, caminhoDaRota(req))) await registrarUso(banco, u.acesso_id);
     const somenteLeitura = !!u.somente_leitura && u.perfil !== 'dono';
     const terceirizado = u.perfil === 'terceirizado';
     const administrador = !terceirizado && !somenteLeitura && (u.perfil === 'dono' || u.perfil === 'gestor' || !!u.administrador);
@@ -158,11 +194,11 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
  */
 function renovarSessao(req: FastifyRequest, reply: FastifyReply): void {
   const s = req.sessao;
-  if (!s || !req.sessaoPorCookie) return;
+  if (!s?.sid || !req.sessaoPorCookie) return;
   const agora = Math.floor(Date.now() / 1000);
   const inicio = s.ini ?? s.iat;
   if (s.exp - agora > RENOVAR_FALTANDO || agora - inicio > SESSAO_MAXIMA) return;
-  gravarSessao(reply, { id: s.sub, empresaId: s.emp, perfil: s.per, sessaoVersao: s.ver ?? 0, inicio });
+  gravarSessao(reply, { id: s.sub, empresaId: s.emp, perfil: s.per, sessaoVersao: s.ver ?? 0, inicio, sid: s.sid });
 }
 
 /** Id da empresa do usuário logado; o administrador do sistema não tem empresa própria. */

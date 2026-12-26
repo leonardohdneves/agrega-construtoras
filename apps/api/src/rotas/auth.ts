@@ -7,11 +7,12 @@ import { ErroHttp } from '../lib/erros.ts';
 import { aceitarConvite, consultarConvite } from '../lib/convite-usuario.ts';
 import { pedirCodigo, redefinirSenha } from '../lib/redefinir-senha.ts';
 import { conferirSenha, gerarHashSenha } from '../lib/senha.ts';
-import { esquemaEmail, esquemaSenha } from '../esquemas.ts';
+import { esquemaDerrubar, esquemaEmail, esquemaSenha } from '../esquemas.ts';
 import { empresaPublica, usuarioPublico } from '../formatos.ts';
-import { apagarSessao, criarTokenSessao, exigir, gravarSessao } from '../sessao.ts';
+import { abrirSessao, acessoDoNavegador, apagarSessao, criarTokenMcp, exigir, gravarSessao } from '../sessao.ts';
+import { encerrarAcesso, sairDoAcesso } from '../lib/acessos.ts';
 import { config } from '../config.ts';
-import { consumirEntrada } from '../lib/entrada-conta.ts';
+import { consumirEntrada, criarEntradaDeNovo } from '../lib/entrada-conta.ts';
 import { auditar } from '../auditoria.ts';
 import { destinoPermitido, emitirCodigo, renovar, revogarConexoes, segredoConfere, trocarCodigo } from '../lib/oauth-mcp.ts';
 
@@ -19,9 +20,18 @@ const MSG_LOGIN = 'E-mail ou senha incorretos.';
 /** Versão em vigor dos Termos e da Privacidade (a mesma do site e do Agrega Conta). Mudou o texto, mude a data: todos aceitam de novo. */
 export const VERSAO_LEGAL = process.env.VERSAO_LEGAL || '2026-12-13-minuta';
 
+/** Entrada pelo Agrega Conta com o login em uso: a mensagem e o botão que derruba o outro acesso. O script só desabilita o botão no envio. */
+const paginaEmUso = (mensagem: string, codigo: string) => `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Agrega ERP</title>
+<body style="font-family:sans-serif;max-width:480px;margin:24px auto;padding:0 16px;line-height:1.5;color:#1f2328;background:#fff">
+<p role="alert">${mensagem}</p>
+<form action="/api/auth/conta"><input type="hidden" name="c" value="${codigo}"><input type="hidden" name="derrubar" value="true">
+<button style="width:100%;min-height:52px;padding:0 18px;border:2px solid #1f2328;border-radius:12px;background:transparent;color:inherit;font:600 16px sans-serif;cursor:pointer">Derrubar o outro acesso e entrar</button></form>
+<p style="font-size:14px;color:#4a4f57">O botão vale por 5 minutos. Depois disso, volte ao Agrega Conta e clique em Acessar de novo.</p>
+<script src="/entrada-em-uso.js" defer></script>`;
+
 export function rotasAuth(banco: Banco) {
   return async function (app: FastifyInstance) {
-    const corpoPostEntrar = z.object({ email: esquemaEmail, senha: z.string().min(1, 'Informe a senha.') });
+    const corpoPostEntrar = z.object({ email: esquemaEmail, senha: z.string().min(1, 'Informe a senha.'), derrubar: esquemaDerrubar });
     app.post(
       '/entrar',
       { config: { rateLimit: { max: 10, timeWindow: '1 minute' } }, schema: { body: corpoPostEntrar } },
@@ -38,8 +48,7 @@ export function rotasAuth(banco: Banco) {
         const ok = u ? await conferirSenha(dados.senha, u.senha_hash) : await conferirSenha(dados.senha, 'scrypt$16384$8$1$AAAA$AAAA');
         if (!u || !ok || !u.ativo) throw new ErroHttp(401, MSG_LOGIN);
         if (u.empresa_id && !u.empresa_ativa) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
-        await banco.query('UPDATE usuarios SET ultimo_acesso = now() WHERE id = $1', [u.id]);
-        gravarSessao(reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao });
+        await abrirSessao(banco, req, reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao }, 'senha', dados.derrubar);
         return { usuario: usuarioPublico(u, u.empresa_id ? u.modulos_contratados : undefined) };
       },
     );
@@ -62,22 +71,22 @@ export function rotasAuth(banco: Banco) {
     app.get<{ Params: { token: string } }>('/convite/:token', { config: { rateLimit: { max: 30, timeWindow: '1 hour' } } }, async (req) => {
       return { convite: await consultarConvite(banco, req.params.token) };
     });
-    const corpoAceitar = z.object({ senha: esquemaSenha });
+    const corpoAceitar = z.object({ senha: esquemaSenha, derrubar: esquemaDerrubar });
     app.post<{ Params: { token: string } }>(
       '/convite/:token/aceitar',
       { config: { rateLimit: { max: 20, timeWindow: '1 hour' } }, schema: { body: corpoAceitar } },
       async (req, reply) => {
-        const u = await aceitarConvite(banco, req.params.token, corpoAceitar.parse(req.body).senha);
+        const dados = corpoAceitar.parse(req.body);
+        const u = await aceitarConvite(banco, req.params.token, dados.senha);
         const e = u.empresa_id ? (await banco.query('SELECT ativo, modulos_contratados FROM empresas WHERE id = $1', [u.empresa_id])).rows[0] : null;
         if (e && !e.ativo) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
-        await banco.query('UPDATE usuarios SET ultimo_acesso = now() WHERE id = $1', [u.id]);
-        gravarSessao(reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao });
+        await abrirSessao(banco, req, reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao }, 'convite', dados.derrubar);
         return { usuario: usuarioPublico(u, e?.modulos_contratados) };
       },
     );
 
     // Entrada direta pelo Agrega Conta: o link de uso único (60 segundos) vira a sessão e leva à tela inicial.
-    app.get<{ Querystring: { c?: string } }>('/conta', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
+    app.get<{ Querystring: { c?: string; derrubar?: string } }>('/conta', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (req, reply) => {
       reply.header('cache-control', 'no-store').header('referrer-policy', 'no-referrer');
       const e = await consumirEntrada(banco, String(req.query.c ?? ''));
       const u = e
@@ -90,16 +99,26 @@ export function rotasAuth(banco: Banco) {
       if (!u || !u.ativo || !u.empresa_ativa || u.empresa_id !== e!.empresaId) {
         return reply.code(410).type('text/html; charset=utf-8').send('<!doctype html><meta charset="utf-8"><title>Agrega ERP</title><p style="font-family:sans-serif">Este link de acesso já foi usado ou venceu. Volte ao Agrega Conta e clique em Acessar de novo.</p>');
       }
-      await banco.query('UPDATE usuarios SET ultimo_acesso = now() WHERE id = $1', [u.id]);
+      // O dono segue a regra de um acesso por login; o Suporte Agrega tem acesso próprio, que não barra nem é barrado.
+      try {
+        await abrirSessao(banco, req, reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao }, e!.como === 'suporte' ? 'suporte' : 'agrega_conta', req.query.derrubar === 'true');
+      } catch (erro) {
+        if (!(erro instanceof ErroHttp) || erro.dados?.codigo !== 'login_em_uso') throw erro;
+        return reply.code(409).type('text/html; charset=utf-8').send(paginaEmUso(erro.message, await criarEntradaDeNovo(banco, e!)));
+      }
       await auditar(banco, { empresaId: u.empresa_id, usuarioId: u.id, acao: 'entrar', entidade: 'entrada_pelo_conta', entidadeId: u.id, depois: { como: e!.como } });
-      gravarSessao(reply, { id: u.id, perfil: u.perfil, empresaId: u.empresa_id, sessaoVersao: u.sessao_versao });
       return reply.redirect('/');
     });
 
-    app.post('/sair', async (_req, reply) => {
+    app.post('/sair', async (req, reply) => {
       apagarSessao(reply);
+      const a = acessoDoNavegador(req);
+      if (a) await sairDoAcesso(banco, a.usuarioId, a.sid);
       return { ok: true };
     });
+
+    // A tela avisa que há alguém usando (toque, tecla ou rolagem), no máximo uma vez por minuto. Quem grava o uso é o guarda.
+    app.post('/atividade', { preHandler: exigir(banco) }, async () => ({ ok: true }));
 
     app.get('/eu', { preHandler: exigir(banco) }, async (req) => {
       const u = (await banco.query('SELECT * FROM usuarios WHERE id = $1', [req.usuario!.id])).rows[0];
@@ -136,10 +155,12 @@ export function rotasAuth(banco: Banco) {
       const versao = await emTransacao(banco, async (c) => {
         const v = (await c.query('UPDATE usuarios SET senha_hash = $1, senha_provisoria = false, sessao_versao = sessao_versao + 1, atualizado_em = now() WHERE id = $2 RETURNING sessao_versao', [novoHash, req.usuario!.id])).rows[0].sessao_versao as number;
         await revogarConexoes(c, req.usuario!.id);
+        // O acesso deste navegador continua. Trocada por fora dele (assistente), o acesso aberto é encerrado como os outros.
+        if (!req.sessaoPorCookie) await encerrarAcesso(c, req.usuario!.id, 'senha_nova', req.usuario!.id);
         return v;
       });
       // Quem trocou continua logado neste navegador, com um token da versão nova.
-      if (req.sessaoPorCookie) gravarSessao(reply, { id: req.usuario!.id, empresaId: req.usuario!.empresaId, perfil: req.usuario!.perfil, sessaoVersao: versao });
+      if (req.sessaoPorCookie) gravarSessao(reply, { id: req.usuario!.id, empresaId: req.usuario!.empresaId, perfil: req.usuario!.perfil, sessaoVersao: versao, sid: req.sessao!.sid! });
       return { ok: true };
     });
 
@@ -197,7 +218,7 @@ export function rotasAuth(banco: Banco) {
       const r = await trocarCodigo(banco, dados.code, dados.redirectUri, req.ip);
       if (!r) throw new ErroHttp(400, 'Código inválido, vencido ou já usado. Refaça o login.');
       await banco.query('UPDATE usuarios SET ultimo_acesso = now() WHERE id = $1', [r.usuario.id]);
-      return { token: criarTokenSessao(r.usuario), refreshToken: r.refreshToken };
+      return { token: criarTokenMcp(r.usuario), refreshToken: r.refreshToken };
     });
 
     // Servidor MCP → API: renova o token de sessão sem envolver o usuário. O token de renovação usado deixa de valer.
@@ -206,7 +227,7 @@ export function rotasAuth(banco: Banco) {
       exigirServidorMcp(req);
       const r = await renovar(banco, corpoOauthRenova.parse(req.body).refreshToken, req.ip);
       if (!r) throw new ErroHttp(401, 'Conexão encerrada. Faça o login de novo.');
-      return { token: criarTokenSessao(r.usuario), refreshToken: r.refreshToken };
+      return { token: criarTokenMcp(r.usuario), refreshToken: r.refreshToken };
     });
   };
 }

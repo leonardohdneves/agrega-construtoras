@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 516 rotas, 20 públicas, 4 do legado da concreteira.
+Total: 519 rotas, 20 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -500,7 +500,7 @@ Total: 516 rotas, 20 públicas, 4 do legado da concreteira.
 
 ## Configurações
 
-7 rotas.
+9 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -509,22 +509,25 @@ Total: 516 rotas, 20 públicas, 4 do legado da concreteira.
 | `GET /api/usuarios/contratos` |  | Dono, Gestor |  |  |
 | `POST /api/usuarios/{id}/convite` |  | Dono, Gestor |  |  |
 | `DELETE /api/usuarios/{id}/convite` |  | Dono, Gestor |  |  |
+| `POST /api/usuarios/{id}/encerrar-acesso` |  | Dono, Gestor |  |  |
 | `PATCH /api/usuarios/{id}` |  | Dono, Gestor |  | `nome`, `perfil`, `contratoIds`, `perfilSecundario`, `ativo`, `telefoneWhatsapp`, `senha`, `administrador`, `somenteLeitura`, `modulos` |
 | `GET /api/rel/configuracoes` |  | Dono, Gestor |  |  |
+| `GET /api/rel/configuracoes/acessos` |  | Dono, Gestor | `usuario` |  |
 
 ## Autenticação
 
-20 rotas.
+21 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
-| `POST /api/auth/entrar` |  | Pública |  | `email`*, `senha`* |
+| `POST /api/auth/entrar` |  | Pública |  | `email`*, `senha`*, `derrubar` |
 | `POST /api/auth/esqueci` |  | Pública |  | `email`* |
 | `POST /api/auth/redefinir` |  | Pública |  | `email`*, `codigo`*, `novaSenha`* |
 | `GET /api/auth/convite/{token}` | Convite por e-mail: a tela mostra quem foi convidado; ao aceitar, a pessoa cria a própria senha e já entra. | Pública |  |  |
-| `POST /api/auth/convite/{token}/aceitar` |  | Pública |  | `senha`* |
-| `GET /api/auth/conta` | Entrada direta pelo Agrega Conta: o link de uso único (60 segundos) vira a sessão e leva à tela inicial. | Pública | `c` |  |
+| `POST /api/auth/convite/{token}/aceitar` |  | Pública |  | `senha`*, `derrubar` |
+| `GET /api/auth/conta` | Entrada direta pelo Agrega Conta: o link de uso único (60 segundos) vira a sessão e leva à tela inicial. | Pública | `c`, `derrubar` |  |
 | `POST /api/auth/sair` |  | Pública |  |  |
+| `POST /api/auth/atividade` | A tela avisa que há alguém usando (toque, tecla ou rolagem), no máximo uma vez por minuto. Quem grava o uso é o guarda. | Todos |  |  |
 | `GET /api/auth/eu` |  | Todos |  |  |
 | `POST /api/auth/aceitar-termos` |  | Todos |  | `aceite`* |
 | `PUT /api/auth/senha` |  | Todos |  | `senhaAtual`*, `novaSenha`* |
@@ -537,7 +540,7 @@ Total: 516 rotas, 20 públicas, 4 do legado da concreteira.
 | `GET /api/auth/passkeys` |  | Todos |  |  |
 | `DELETE /api/auth/passkeys/{id}` |  | Todos |  |  |
 | `POST /api/auth/passkey/entrar/opcoes` |  | Pública |  |  |
-| `POST /api/auth/passkey/entrar` |  | Pública |  | `desafioId`*, `resposta`* |
+| `POST /api/auth/passkey/entrar` |  | Pública |  | `desafioId`*, `resposta`*, `derrubar` |
 
 ## Empresa
 

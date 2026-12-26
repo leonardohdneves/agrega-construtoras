@@ -127,7 +127,7 @@ function bancoDaSonda(): Banco {
       if (!/FROM usuarios u LEFT JOIN empresas e/.test(String(sql))) throw new Error('sonda: a rota passou do guarda');
       const perfil = String(valores?.[0]) as Perfil;
       const semEmpresa = perfil === 'admin_sistema';
-      return { rowCount: 1, rows: [{ id: perfil, nome: perfil, email: `${perfil}@sonda`, perfil, empresa_id: semEmpresa ? null : 'empresa', ativo: true, administrador: false, modulos: null, senha_provisoria: false, sessao_versao: 0, empresa_ativa: true, modulos_contratados: null }] };
+      return { rowCount: 1, rows: [{ id: perfil, nome: perfil, email: `${perfil}@sonda`, perfil, empresa_id: semEmpresa ? null : 'empresa', ativo: true, administrador: false, modulos: null, senha_provisoria: false, sessao_versao: 0, empresa_ativa: true, modulos_contratados: null, acesso_id: 'acesso', acesso_encerrado_em: null, acesso_motivo: null, acesso_uso_antigo: false }] };
     },
   } as unknown as Banco;
 }
@@ -216,7 +216,7 @@ async function montar(): Promise<Documentacao> {
       remoteAddress: `10.${(ip >> 16) & 255}.${(ip >> 8) & 255}.${ip++ & 255}`, // um endereço por pedido: o limite de tentativas não interfere
       headers: { ...(metodo === 'get' || metodo === 'delete' ? {} : { 'content-type': 'application/json' }), ...(comoServidorMcp ? { 'x-mcp-secret': config.mcpApiSecret } : {}) },
       payload: metodo === 'get' || metodo === 'delete' ? undefined : '{}',
-      cookies: perfil ? { [COOKIE_SESSAO]: criarToken({ sub: perfil, emp: perfil === 'admin_sistema' ? null : 'empresa', per: perfil }, config.jwtSecret, 600) } : {},
+      cookies: perfil ? { [COOKIE_SESSAO]: criarToken({ sub: perfil, emp: perfil === 'admin_sistema' ? null : 'empresa', per: perfil, sid: 'sonda' }, config.jwtSecret, 600) } : {},
     });
     return resposta.statusCode;
   };

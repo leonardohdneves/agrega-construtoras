@@ -27,6 +27,10 @@ export type DadosSessao = {
   ver?: number;
   /** Quando a sessão começou (login), em segundos. Não muda nas renovações. Ausente em tokens antigos: vale o iat. */
   ini?: number;
+  /** Código do acesso aberto (tabela acessos). Todo token de navegador tem; sem ele, o token não vale. */
+  sid?: string;
+  /** Token emitido para o servidor MCP (assistentes): não tem acesso aberto e só vale no cabeçalho Authorization. */
+  mcp?: true;
   iat: number;
   exp: number;
 };
@@ -50,7 +54,8 @@ export function criarToken(
   return `${cabecalho}.${corpo}.${assinar(`${cabecalho}.${corpo}`, segredo)}`;
 }
 
-export function lerToken(token: string | undefined, segredo: string, agora = Math.floor(Date.now() / 1000)): DadosSessao | null {
+/** `agora` null: aceita token já vencido (só para reconhecer de que acesso ele era, nunca para dar acesso). */
+export function lerToken(token: string | undefined, segredo: string, agora: number | null = Math.floor(Date.now() / 1000)): DadosSessao | null {
   if (!token) return null;
   const partes = token.split('.');
   if (partes.length !== 3) return null;
@@ -62,7 +67,7 @@ export function lerToken(token: string | undefined, segredo: string, agora = Mat
     const h = JSON.parse(Buffer.from(cabecalho, 'base64url').toString('utf8'));
     if (h.alg !== 'HS256') return null;
     const dados = JSON.parse(Buffer.from(corpo, 'base64url').toString('utf8')) as DadosSessao;
-    if (typeof dados.exp !== 'number' || dados.exp <= agora) return null;
+    if (typeof dados.exp !== 'number' || (agora !== null && dados.exp <= agora)) return null;
     if (typeof dados.sub !== 'string' || typeof dados.per !== 'string') return null;
     return dados;
   } catch {
