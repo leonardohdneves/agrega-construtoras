@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 523 rotas, 20 públicas, 4 do legado da concreteira.
+Total: 524 rotas, 20 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -504,7 +504,7 @@ Total: 523 rotas, 20 públicas, 4 do legado da concreteira.
 
 ## Configurações
 
-9 rotas.
+10 rotas.
 
 | Rota | O que faz | Acesso | Consulta | Corpo |
 |---|---|---|---|---|
@@ -517,6 +517,7 @@ Total: 523 rotas, 20 públicas, 4 do legado da concreteira.
 | `PATCH /api/usuarios/{id}` |  | Dono, Gestor |  | `nome`, `perfil`, `contratoIds`, `perfilSecundario`, `ativo`, `telefoneWhatsapp`, `senha`, `administrador`, `somenteLeitura`, `modulos` |
 | `GET /api/rel/configuracoes` |  | Dono, Gestor |  |  |
 | `GET /api/rel/configuracoes/acessos` |  | Dono, Gestor | `usuario` |  |
+| `GET /api/rel/configuracoes/atividades` |  | Dono, Gestor | `quem`, `responsavel`, `acao`, `cadastro`, `busca` |  |
 
 ## Autenticação
 

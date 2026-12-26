@@ -11732,7 +11732,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:142",
+        "x-fonte": "src/rotas/relatorios.ts:143",
         "parameters": [
           {
             "name": "tipo",
@@ -11788,7 +11788,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:170"
+        "x-fonte": "src/rotas/relatorios.ts:171"
       }
     },
     "/api/rel/administrativo": {
@@ -11826,7 +11826,7 @@
             "administrativo"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:248"
+        "x-fonte": "src/rotas/relatorios.ts:249"
       }
     },
     "/api/rel/configuracoes": {
@@ -11863,7 +11863,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:291"
+        "x-fonte": "src/rotas/relatorios.ts:292"
       }
     },
     "/api/rel/configuracoes/acessos": {
@@ -11900,10 +11900,89 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:321",
+        "x-fonte": "src/rotas/relatorios.ts:322",
         "parameters": [
           {
             "name": "usuario",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/rel/configuracoes/atividades": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Configurações"
+        ],
+        "operationId": "get_rel_configuracoes_atividades",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": "configuracoes",
+          "perfis": [
+            "dono",
+            "gestor"
+          ]
+        },
+        "x-fonte": "src/rotas/relatorios.ts:360",
+        "parameters": [
+          {
+            "name": "quem",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "responsavel",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "acao",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "cadastro",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "busca",
             "in": "query",
             "required": false,
             "schema": {
@@ -11948,7 +12027,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:359"
+        "x-fonte": "src/rotas/relatorios.ts:420"
       }
     },
     "/api/rel/comercial": {
@@ -11987,7 +12066,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:413"
+        "x-fonte": "src/rotas/relatorios.ts:474"
       }
     },
     "/api/rel/indicadores": {
@@ -12025,7 +12104,7 @@
             "financeiro"
           ]
         },
-        "x-fonte": "src/rotas/relatorios.ts:456"
+        "x-fonte": "src/rotas/relatorios.ts:517"
       }
     },
     "/api/prod/insumos": {

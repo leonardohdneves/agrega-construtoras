@@ -3,31 +3,21 @@ import { SeletorPeriodo } from '../componentes/Periodo';
 import { CabecalhoRelatorio, TabelaRelatorio, useRelatorio } from '../componentes/Relatorio';
 import { useSessao } from '../sessao';
 import { RelAcessos } from './RelAcessos';
+import { NOMES_ACAO, RegistroAtividades, nomeCadastro } from '../componentes/RegistroAtividades';
 
 type Resp = {
   de: string; ate: string;
   usuarios: { id: string; nome: string; email: string; perfil: Perfil; ativo: boolean; ultimoAcesso: string | null; alteracoes: number }[];
   resumo: { entidade: string; acao: string; n: number }[];
-  atividade: { dataHora: string; acao: string; entidade: string; entidadeId: string; usuario: string }[];
 };
 
 const ABAS = [
   { id: 'usuarios', texto: 'Usuários e acessos' },
   { id: 'resumo', texto: 'Alterações por tipo' },
-  { id: 'atividade', texto: 'Últimas alterações' },
+  { id: 'atividade', texto: 'Registro de atividades' },
 ];
 /** Só administradores: quem entrou, de qual aparelho, quando e como terminou. */
 const ABA_ACESSOS = { id: 'acessos', texto: 'Acessos' };
-
-const ENTIDADES: Record<string, string> = {
-  veiculos: 'Veículos', documentos_veiculo: 'Documentos de veículos', motoristas: 'Colaboradores', abastecimentos: 'Abastecimentos',
-  ordens_servico: 'Ordens de serviço', os_itens: 'Itens de OS', planos_manutencao: 'Plano de manutenção', revisoes_veiculo: 'Revisões',
-  fornecedores: 'Fornecedores', clientes: 'Clientes', contas_financeiras: 'Contas bancárias', plano_contas: 'Plano de contas',
-  medicoes: 'Medições', medicoes_fotos: 'Fotos da medição',
-  centros_custo: 'Centros de custo', lancamentos: 'Lançamentos', parcelas: 'Parcelas (baixas)', transferencias: 'Transferências',
-  notas_fiscais: 'Notas fiscais', notas_itens: 'Itens de nota', usuarios: 'Usuários', empresas: 'Empresa', sessao: 'Acessos', acessos: 'Acessos',
-};
-const ACOES: Record<string, string> = { criar: 'Criou', alterar: 'Alterou', excluir: 'Excluiu ou cancelou', confirmar: 'Confirmou', entrar: 'Entrou', encerrar: 'Encerrou' };
 
 export function RelConfig() {
   const { usuario } = useSessao();
@@ -39,7 +29,7 @@ export function RelConfig() {
         modulo="Configurações"
         periodo={periodo}
         titulo="Relatórios de uso"
-        sub="Quem usa o sistema e o que foi alterado. Toda alteração fica registrada com usuário e data."
+        sub="Quem usa o sistema e o que foi feito. Toda ação fica registrada com quem fez, o responsável e a hora."
         abas={usuario?.administrador ? [...ABAS, ABA_ACESSOS] : ABAS}
         aba={aba}
         aoMudar={(id) => mudar({ aba: id })}
@@ -69,25 +59,13 @@ export function RelConfig() {
           arquivo={`alteracoes-por-tipo_${sufixo}`}
           linhas={r.resumo}
           colunas={[
-            { titulo: 'Cadastro', valor: (x) => ENTIDADES[x.entidade] ?? x.entidade },
-            { titulo: 'Ação', valor: (x) => ACOES[x.acao] ?? x.acao },
+            { titulo: 'Cadastro', valor: (x) => nomeCadastro(x.entidade) },
+            { titulo: 'Ação', valor: (x) => NOMES_ACAO[x.acao] ?? x.acao },
             { titulo: 'Quantidade', valor: (x) => x.n, formato: 'numero', total: true },
           ]}
         />
       ) : (
-        <TabelaRelatorio
-          titulo="Últimas alterações"
-          descricao="As 300 mais recentes do período."
-          arquivo={`ultimas-alteracoes_${sufixo}`}
-          limite={60}
-          linhas={r.atividade}
-          colunas={[
-            { titulo: 'Data e hora', valor: (x) => formatarDataHora(x.dataHora) },
-            { titulo: 'Usuário', valor: (x) => x.usuario },
-            { titulo: 'Ação', valor: (x) => ACOES[x.acao] ?? x.acao },
-            { titulo: 'Cadastro', valor: (x) => ENTIDADES[x.entidade] ?? x.entidade },
-          ]}
-        />
+        <RegistroAtividades periodo={periodo} />
       )}
     </>
   );

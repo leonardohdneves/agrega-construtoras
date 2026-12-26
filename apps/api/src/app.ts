@@ -9,6 +9,7 @@ import { config } from './config.ts';
 import type { Banco } from './db.ts';
 import { ErroHttp } from './lib/erros.ts';
 import { COOKIE_SESSAO, instalarSessao } from './sessao.ts';
+import { instalarRegistroAtividades } from './lib/registroAtividades.ts';
 import { cabecalhosSeguranca, conferirOrigem, serializarPedido, versaoDoPacote } from './lib/endurecimento.ts';
 import { rotaLegadaDesligada } from './lib/legado.ts';
 import { rotasAuth } from './rotas/auth.ts';
@@ -74,6 +75,7 @@ export async function criarApp(banco: Banco, opcoes: { log?: boolean; documentar
 
   await app.register(cookie);
   await app.register(rateLimit, { global: false });
+  instalarRegistroAtividades(app, banco);
   instalarSessao(app);
   app.addHook('onSend', cabecalhosSeguranca(config.producao));
   app.addHook('preHandler', conferirOrigem(COOKIE_SESSAO));
