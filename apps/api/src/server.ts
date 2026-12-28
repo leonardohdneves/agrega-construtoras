@@ -3,6 +3,7 @@ import { criarBanco } from './db.ts';
 import { aplicarMigracoes } from './migrar.ts';
 import { garantirAdmin, garantirConteudoDemo, garantirDemo } from './sementes.ts';
 import { garantirConstrutoraModelo } from './lib/construtora-modelo.ts';
+import { primeiroAcessoDoDev } from './lib/primeiro-acesso.ts';
 import { criarApp } from './app.ts';
 import { iniciarAgendamentoBackup } from './lib/backup-job.ts';
 
@@ -32,3 +33,4 @@ process.on('SIGINT', encerrar);
 
 await app.listen({ port: config.porta, host: '0.0.0.0' });
 iniciarAgendamentoBackup(banco, (m) => console.log(m));
+await primeiroAcessoDoDev(banco, process.env.DEV_EMAIL).catch((e) => console.error('[primeiro acesso] link não criado', (e as Error).message));

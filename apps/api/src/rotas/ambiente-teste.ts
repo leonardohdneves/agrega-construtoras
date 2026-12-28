@@ -15,24 +15,27 @@ import { aplicarPlanoPadrao } from './financeiro.ts';
 /** CNPJ fictício, com dígitos válidos, só para o cadastro ficar completo. A tela de dados da empresa não deixa trocar. */
 const CNPJ_FICTICIO = '99999999000191';
 
+/** Duas primeiras entradas ao mesmo tempo: uma espera a outra, para a empresa ser criada uma vez só. */
+export const TRAVA_TESTE = `SELECT pg_advisory_xact_lock(hashtext('ambiente_teste'))`;
+
+export const registrarNoTeste = (c: Cliente, empresaId: string, usuarioId: string, acao: 'criar' | 'entrar' | 'sair' | 'ligar' | 'desligar') =>
+  auditar(c, { empresaId, usuarioId, acao, entidade: 'ambiente_teste', entidadeId: empresaId, item: NOME_AMBIENTE_TESTE });
+
+/** Cria a empresa de teste. Quem chama segura a trava TRAVA_TESTE e registra a criação. */
+export async function criarEmpresaDeTeste(c: Cliente): Promise<EmpresaDeTeste> {
+  const e = (
+    await c.query(
+      `INSERT INTO empresas (razao_social, nome_fantasia, cnpj, regime_tributario, aliquotas_dre, contrato_pacote, modulos_contratados,
+                             recursos_contratados, limite_obras, limite_usuarios, contrato_obrigatorio, ambiente_teste)
+       VALUES ($1, $1, $2, 'simples', '{}'::jsonb, 'personalizado', $3, $4, NULL, NULL, true, true) RETURNING id, ativo, modulos_contratados`,
+      [NOME_AMBIENTE_TESTE, CNPJ_FICTICIO, [...MODULOS], [...RECURSOS_CANTEIRO]],
+    )
+  ).rows[0];
+  await aplicarPlanoPadrao(c, e.id);
+  return e;
+}
+
 export function rotasAmbienteTeste(banco: Banco) {
-  const registrar = (c: Cliente, empresaId: string, usuarioId: string, acao: 'criar' | 'entrar' | 'sair' | 'ligar' | 'desligar') =>
-    auditar(c, { empresaId, usuarioId, acao, entidade: 'ambiente_teste', entidadeId: empresaId, item: NOME_AMBIENTE_TESTE });
-
-  async function criar(c: Cliente, usuarioId: string): Promise<EmpresaDeTeste> {
-    const e = (
-      await c.query(
-        `INSERT INTO empresas (razao_social, nome_fantasia, cnpj, regime_tributario, aliquotas_dre, contrato_pacote, modulos_contratados,
-                               recursos_contratados, limite_obras, limite_usuarios, contrato_obrigatorio, ambiente_teste)
-         VALUES ($1, $1, $2, 'simples', '{}'::jsonb, 'personalizado', $3, $4, NULL, NULL, true, true) RETURNING id, ativo, modulos_contratados`,
-        [NOME_AMBIENTE_TESTE, CNPJ_FICTICIO, [...MODULOS], [...RECURSOS_CANTEIRO]],
-      )
-    ).rows[0];
-    await aplicarPlanoPadrao(c, e.id);
-    await registrar(c, e.id, usuarioId, 'criar');
-    return e;
-  }
-
   return async function (app: FastifyInstance) {
     const admin = { preHandler: exigir(banco, 'admin_sistema') };
 
@@ -45,12 +48,13 @@ export function rotasAmbienteTeste(banco: Banco) {
       const sid = req.sessao?.sid;
       if (!sid) throw new ErroHttp(400, 'Entre no ambiente de teste pelo navegador.');
       await emTransacao(banco, async (c) => {
-        // Duas primeiras entradas ao mesmo tempo: uma espera a outra, para a empresa ser criada uma vez só.
-        await c.query(`SELECT pg_advisory_xact_lock(hashtext('ambiente_teste'))`);
-        const e = (await empresaDeTeste(c)) ?? (await criar(c, req.usuario!.id));
+        await c.query(TRAVA_TESTE);
+        const existente = await empresaDeTeste(c);
+        const e = existente ?? (await criarEmpresaDeTeste(c));
+        if (!existente) await registrarNoTeste(c, e.id, req.usuario!.id, 'criar');
         if (!e.ativo) throw new ErroHttp(409, 'O ambiente de teste está desligado. Ligue para entrar.');
         await c.query('UPDATE acessos SET ambiente_teste = true WHERE sid_hash = $1 AND encerrado_em IS NULL', [hashSid(sid)]);
-        await registrar(c, e.id, req.usuario!.id, 'entrar');
+        await registrarNoTeste(c, e.id, req.usuario!.id, 'entrar');
       });
       return { ok: true };
     });
@@ -62,7 +66,7 @@ export function rotasAmbienteTeste(banco: Banco) {
       if (!u.ambienteTeste) return { ok: true };
       await emTransacao(banco, async (c) => {
         await c.query('UPDATE acessos SET ambiente_teste = false WHERE sid_hash = $1', [hashSid(req.sessao!.sid!)]);
-        await registrar(c, u.empresaId!, u.id, 'sair');
+        await registrarNoTeste(c, u.empresaId!, u.id, 'sair');
       });
       return { ok: true };
     });
@@ -81,7 +85,7 @@ export function rotasAmbienteTeste(banco: Banco) {
               [e.id, req.usuario!.id],
             );
           }
-          await registrar(c, e.id, req.usuario!.id, ligar ? 'ligar' : 'desligar');
+          await registrarNoTeste(c, e.id, req.usuario!.id, ligar ? 'ligar' : 'desligar');
         });
         return { ok: true, ligado: ligar };
       });

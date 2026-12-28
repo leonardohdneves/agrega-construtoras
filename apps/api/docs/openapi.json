@@ -3361,7 +3361,7 @@
             "admin_sistema"
           ]
         },
-        "x-fonte": "src/rotas/ambiente-teste.ts:39"
+        "x-fonte": "src/rotas/ambiente-teste.ts:42"
       }
     },
     "/api/ambiente-teste/entrar": {
@@ -3397,7 +3397,7 @@
             "admin_sistema"
           ]
         },
-        "x-fonte": "src/rotas/ambiente-teste.ts:44"
+        "x-fonte": "src/rotas/ambiente-teste.ts:47"
       }
     },
     "/api/ambiente-teste/sair": {
@@ -3435,7 +3435,7 @@
             "admin_sistema"
           ]
         },
-        "x-fonte": "src/rotas/ambiente-teste.ts:59"
+        "x-fonte": "src/rotas/ambiente-teste.ts:63"
       }
     },
     "/api/ambiente-teste/ligar": {
