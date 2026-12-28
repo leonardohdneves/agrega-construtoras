@@ -36,6 +36,7 @@ As migrações do banco (`apps/api/migrations/*.sql`) são aplicadas automaticam
 | `JWT_SECRET` | Segredo das sessões, com pelo menos 32 caracteres |
 | `ACESSO_MINUTOS_SEM_USO` | Opcional. Minutos sem uso para o login poder entrar em outro aparelho (acesso único por login). Padrão: 15 |
 | `ADMIN_EMAIL`, `ADMIN_SENHA` | Cria o administrador do sistema no primeiro início, se ainda não existir. Depois a senha é a da tela |
+| `DEV_EMAIL` | Opcional: e-mail do desenvolvedor. Se ainda não tem login, a cada início sai no log um link de 14 dias para criar a senha. O login fica só no ambiente de teste |
 | `ADMIN_REDEFINIR` | `1` redefine a senha do administrador para `ADMIN_SENHA` na próxima subida. Tire depois de usar |
 | `SEED_DEMO`, `DEMO_SENHA` | Só no ambiente de teste: cria a Concreteira Exemplo |
 | `RESEND_API_KEY`, `EMAIL_FROM` | E-mails automáticos pelo Resend (ex.: `Agrega <avisos@agregaerp.com.br>`). Sem os dois, nenhum e-mail sai |

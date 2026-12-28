@@ -91,6 +91,8 @@ export async function aceitarConvite(banco: Banco, token: string, senha: string)
     ).rows[0];
     if (!u) throw new ErroHttp(403, 'Este acesso está desativado. Fale com quem cadastrou você.');
     await c.query(`UPDATE convites_usuario SET aceito_em = now() WHERE id = $1`, [cv.id]);
+    // Pode haver outro link em aberto (o do primeiro acesso nasce a cada reinício): senha criada, nenhum deles vale mais.
+    await c.query(`UPDATE convites_usuario SET cancelado_em = now() WHERE usuario_id = $1 AND aceito_em IS NULL AND cancelado_em IS NULL`, [u.id]);
     // Senha criada agora: nenhum acesso anterior pode barrar a entrada que vem a seguir (o convite só vale uma vez).
     await encerrarAcesso(c, u.id, 'senha_nova', u.id);
     return u;
