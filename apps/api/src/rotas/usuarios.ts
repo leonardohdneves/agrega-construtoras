@@ -37,6 +37,9 @@ async function limiteUsuarios(c: Cliente, empresaId: string) {
   if (n >= lim.usuarios) throw new ErroHttp(403, lim.emTeste ? `Durante o período de teste, a construtora pode ter até ${lim.usuarios} usuários ativos. Para mais pessoas, contrate um plano.` : `Seu contrato permite até ${lim.usuarios} usuários ativos. Desative um usuário ou amplie o contrato.`);
 }
 
+/** No ambiente de teste nenhum e-mail sai: o link do convite volta na resposta, para quem convidou abrir ou copiar. */
+const linkNoTeste = (req: { usuario: { ambienteTeste: boolean } | null }, token: string) => (req.usuario?.ambienteTeste ? { linkConvite: `${configEmail().appUrl}/convite/${token}` } : {});
+
 /** Manda o e-mail do convite (se o envio de e-mails estiver ligado). Devolve se saiu. */
 async function enviarConvite(banco: Banco, u: Record<string, any>, token: string, porId: string, empresaId: string): Promise<boolean> {
   const cfg = configEmail();
@@ -171,9 +174,9 @@ export function rotasUsuarios(banco: Banco) {
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'criar', entidade: 'usuarios', entidadeId: u.id, depois: { ...u, senha_hash: undefined } });
         return u;
       });
-      const enviado = await enviarConvite(banco, novo, token, req.usuario!.id, empresaId);
+      const enviado = !req.usuario!.ambienteTeste && await enviarConvite(banco, novo, token, req.usuario!.id, empresaId);
       reply.code(201);
-      return { usuario: { ...usuarioPublico(novo, await modulosDaEmpresa(banco, empresaId)), convitePendente: true, conviteVencido: false }, conviteEnviado: enviado };
+      return { usuario: { ...usuarioPublico(novo, await modulosDaEmpresa(banco, empresaId)), convitePendente: true, conviteVencido: false }, conviteEnviado: enviado, ...linkNoTeste(req, token) };
     });
 
     /** Reenvia o convite: o link anterior deixa de valer e o prazo recomeça. */
@@ -190,7 +193,7 @@ export function rotasUsuarios(banco: Banco) {
         await auditar(c, { empresaId, usuarioId: req.usuario!.id, acao: 'alterar', entidade: 'usuarios', entidadeId: x.id, depois: { convite: 'reenviado' } });
         return x;
       });
-      return { ok: true, conviteEnviado: await enviarConvite(banco, u, token, req.usuario!.id, empresaId) };
+      return { ok: true, conviteEnviado: !req.usuario!.ambienteTeste && (await enviarConvite(banco, u, token, req.usuario!.id, empresaId)), ...linkNoTeste(req, token) };
     });
 
     /** Encerra o acesso aberto da pessoa (esqueceu de sair, aparelho perdido). Ela pode entrar de novo em seguida, com a senha dela. */

@@ -4,6 +4,7 @@ import { config } from './config.ts';
 import type { Banco } from './db.ts';
 import { naoAutenticado, semPermissao, ErroHttp } from './lib/erros.ts';
 import { acessoDaEmpresa } from './lib/conta.ts';
+import { empresaDeTeste } from './lib/ambiente-teste.ts';
 import { contextoAtual } from './lib/contextoRequisicao.ts';
 import { lerToken, criarToken, type DadosSessao, type Perfil } from './lib/token.ts';
 import { abrirAcesso, acessoEncerrado, contaComoUso, hashSid, lerAparelho, registrarUso, type ComoEntrou } from './lib/acessos.ts';
@@ -28,6 +29,10 @@ export type UsuarioSessao = {
   somenteLeitura: boolean;
   modulos: Modulo[];
   senhaProvisoria: boolean;
+  /** A empresa em uso é a do ambiente de teste: sem cobrança e sem mensagem para fora. */
+  ambienteTeste: boolean;
+  /** É o login do administrador do sistema, mesmo quando ele está dentro do ambiente de teste (onde o perfil vira 'dono'). */
+  adminSistema: boolean;
 };
 
 /** Enquanto a senha inicial não for trocada, só estas rotas respondem. */
@@ -136,8 +141,8 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
   return async function (req: FastifyRequest, reply: FastifyReply): Promise<void> {
     if (!req.sessao) throw naoAutenticado();
     const r = await banco.query(
-      `SELECT u.id, u.nome, u.email, u.perfil, u.perfil_secundario, u.empresa_id, u.ativo, u.administrador, u.somente_leitura, u.modulos, u.senha_provisoria, u.sessao_versao, u.suporte_agrega, e.ativo AS empresa_ativa, e.modulos_contratados,
-              a.id AS acesso_id, a.encerrado_em AS acesso_encerrado_em, a.motivo AS acesso_motivo, a.ultimo_uso < now() - interval '1 minute' AS acesso_uso_antigo
+      `SELECT u.id, u.nome, u.email, u.perfil, u.perfil_secundario, u.empresa_id, u.ativo, u.administrador, u.somente_leitura, u.modulos, u.senha_provisoria, u.sessao_versao, u.suporte_agrega, e.ativo AS empresa_ativa, e.modulos_contratados, e.ambiente_teste AS empresa_teste,
+              a.id AS acesso_id, a.encerrado_em AS acesso_encerrado_em, a.motivo AS acesso_motivo, a.ambiente_teste AS acesso_teste, a.ultimo_uso < now() - interval '1 minute' AS acesso_uso_antigo
          FROM usuarios u LEFT JOIN empresas e ON e.id = u.empresa_id LEFT JOIN acessos a ON a.sid_hash = $2 AND a.usuario_id = u.id
         WHERE u.id = $1 AND u.excluido_em IS NULL`,
       [req.sessao.sub, req.sessao.sid ? hashSid(req.sessao.sid) : null],
@@ -151,6 +156,14 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
     }
     // Token emitido antes da última troca de senha não vale mais (P20).
     if ((req.sessao.ver ?? 0) !== (u.sessao_versao ?? 0)) throw naoAutenticado();
+    // Dentro do ambiente de teste, o administrador do sistema é o dono da empresa de teste e nada além disso:
+    // as rotas de administrador e as empresas clientes ficam fora do alcance até ele sair.
+    const adminSistema = u.perfil === 'admin_sistema';
+    if (adminSistema && u.acesso_teste) {
+      const teste = await empresaDeTeste(banco);
+      if (!teste) throw naoAutenticado();
+      Object.assign(u, { perfil: 'dono', perfil_secundario: null, somente_leitura: false, empresa_id: teste.id, empresa_ativa: teste.ativo, modulos_contratados: teste.modulos_contratados, empresa_teste: true });
+    }
     if (u.empresa_id && !u.empresa_ativa) throw new ErroHttp(403, 'O acesso desta empresa está suspenso.');
     if (u.acesso_uso_antigo && contaComoUso(req.method, caminhoDaRota(req))) await registrarUso(banco, u.acesso_id);
     const somenteLeitura = !!u.somente_leitura && u.perfil !== 'dono';
@@ -160,7 +173,7 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
     // Sem empresa (administrador do sistema) não há contrato; com empresa, vale o que foi vendido.
     const contratados = u.empresa_id ? contratoComBase(u.modulos_contratados) : undefined;
     const senhaProvisoria = !!u.senha_provisoria;
-    req.usuario = { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, perfilSecundario: u.perfil_secundario ?? null, empresaId: u.empresa_id, administrador, somenteLeitura, modulos: modulosEfetivos(u.perfil, lista, contratados), senhaProvisoria };
+    req.usuario = { id: u.id, nome: u.nome, email: u.email, perfil: u.perfil, perfilSecundario: u.perfil_secundario ?? null, empresaId: u.empresa_id, administrador, somenteLeitura, modulos: modulosEfetivos(u.perfil, lista, contratados), senhaProvisoria, ambienteTeste: !!u.empresa_teste, adminSistema };
     // Registro de atividades: quem está logado nesta requisição (o Suporte Agrega aparece com esse nome).
     const ctx = contextoAtual();
     if (ctx) ctx.usuario = { id: u.id, nome: u.suporte_agrega ? 'Suporte Agrega' : u.nome };
@@ -172,8 +185,8 @@ export function exigir(banco: Banco, ...perfis: Perfil[]) {
     if (somenteLeitura && !consultaPermitidaAoLeitor(req.method, caminhoDaRota(req))) {
       throw new ErroHttp(403, 'Seu acesso é somente leitura: você pode consultar as telas, mas não alterar nada. Fale com o gestor da empresa.', { somenteLeitura: true });
     }
-    // Cobrança (Agrega Conta): assinatura em somente leitura (atraso de 10 dias ou mais) recusa tudo que altera dados. O administrador do sistema nunca é barrado.
-    if (u.empresa_id && u.perfil !== 'admin_sistema' && !consultaPermitidaAoLeitor(req.method, caminhoDaRota(req))) {
+    // Cobrança (Agrega Conta): assinatura em somente leitura (atraso de 10 dias ou mais) recusa tudo que altera dados. O administrador do sistema nunca é barrado, nem o ambiente de teste.
+    if (u.empresa_id && u.perfil !== 'admin_sistema' && !u.empresa_teste && !consultaPermitidaAoLeitor(req.method, caminhoDaRota(req))) {
       const acesso = await acessoDaEmpresa(u.empresa_id);
       if (!acesso.regras.podeEditar) {
         throw new ErroHttp(402, acesso.regras.motivo === 'early_access_expirado' ? 'O período de teste (early access) da sua empresa terminou. Contrate um plano para voltar a editar.' : 'A assinatura da sua empresa está em modo somente leitura por atraso no pagamento. Regularize para voltar a editar.', { somenteLeitura: true, cobranca: true });

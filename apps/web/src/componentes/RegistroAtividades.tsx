@@ -16,6 +16,7 @@ export const NOMES_ACAO: Record<string, string> = {
   criar: 'Criou', alterar: 'Alterou', excluir: 'Excluiu ou cancelou', confirmar: 'Confirmou', entrar: 'Entrou', enviar: 'Enviou',
   aprovar: 'Aprovou', reprovar: 'Reprovou', cancelar: 'Cancelou', encerrar: 'Encerrou', receber: 'Recebeu', importar: 'Importou',
   finalizar_entrega: 'Finalizou a entrega', nao_amostrar: 'Dispensou a amostra', revogar: 'Revogou',
+  sair: 'Saiu', ligar: 'Ligou', desligar: 'Desligou',
 };
 
 const NOMES_CADASTRO: Record<string, string> = {
@@ -24,7 +25,7 @@ const NOMES_CADASTRO: Record<string, string> = {
   fornecedores: 'Fornecedores', clientes: 'Clientes', contas_financeiras: 'Contas bancárias', plano_contas: 'Plano de contas',
   medicoes: 'Medições', medicoes_fotos: 'Fotos da medição', obra_medicoes: 'Medições da obra',
   centros_custo: 'Centros de custo', lancamentos: 'Lançamentos', parcelas: 'Parcelas (baixas)', transferencias: 'Transferências',
-  notas_fiscais: 'Notas fiscais', notas_itens: 'Itens de nota', usuarios: 'Usuários', empresas: 'Empresa', sessao: 'Acessos',
+  notas_fiscais: 'Notas fiscais', notas_itens: 'Itens de nota', usuarios: 'Usuários', empresas: 'Empresa', sessao: 'Acessos', ambiente_teste: 'Ambiente de teste',
   acessos: 'Acessos', entrada_pelo_conta: 'Acessos pelo Agrega Conta', pedidos_compra: 'Pedidos de compra', solicitacoes_compra: 'Solicitações de compra',
   cotacoes: 'Cotações', contratos: 'Contratos', vendas: 'Vendas', obras: 'Obras', obra_visitas: 'Visitas à obra', obra_itens: 'Insumos da obra',
   autorizacoes_pagamento: 'Autorizações de pagamento', permutas: 'Permutas', patrimonio: 'Patrimônio', rdos: 'Diários de obra (RDO)',

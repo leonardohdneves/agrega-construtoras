@@ -23,6 +23,8 @@ export function rotasEmpresa(banco: Banco) {
       const empresa = await emTransacao(banco, async (c) => {
         const antes = (await c.query('SELECT * FROM empresas WHERE id = $1 FOR UPDATE', [id])).rows[0];
         if (!antes) throw naoEncontrado('Empresa');
+        // O CNPJ é único no sistema: um CNPJ de verdade aqui impediria o cadastro do cliente dono dele.
+        if (antes.ambiente_teste && d.cnpj !== String(antes.cnpj).trim()) throw new ErroHttp(400, 'No ambiente de teste o CNPJ não muda.');
         const depois = (
           await c.query(
             `UPDATE empresas SET razao_social = $2, nome_fantasia = $3, cnpj = $4, regime_tributario = $5,

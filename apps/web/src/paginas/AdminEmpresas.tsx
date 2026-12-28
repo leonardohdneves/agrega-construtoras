@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { api, formatarCnpj, formatarDataHora, NOMES_PERFIL, type Empresa, type PacoteContrato, type Perfil } from '../api';
+import { CartaoAmbienteTeste } from '../componentes/AmbienteTeste';
 import { CondicoesProposta } from '../componentes/CondicoesProposta';
 
 type Nova = {
@@ -373,6 +374,7 @@ export function AdminEmpresas() {
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {aviso && <div className="alerta alerta-ok" role="status">{aviso}</div>}
       <AvisosSistema />
+      <CartaoAmbienteTeste />
       <BackupsSistema />
 
       {nova && (

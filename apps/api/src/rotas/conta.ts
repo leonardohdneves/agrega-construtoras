@@ -39,11 +39,11 @@ export function rotasConta(banco: Banco) {
                   (SELECT u.email FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'dono' AND u.excluido_em IS NULL AND NOT u.suporte_agrega ORDER BY u.criado_em LIMIT 1) AS "donoEmail",
                   (SELECT u.nome FROM usuarios u WHERE u.empresa_id = e.id AND u.perfil = 'dono' AND u.excluido_em IS NULL AND NOT u.suporte_agrega ORDER BY u.criado_em LIMIT 1) AS "donoNome",
                   (SELECT count(*)::int FROM usuarios u WHERE u.empresa_id = e.id AND u.ativo AND u.excluido_em IS NULL AND NOT u.suporte_agrega) AS usuarios
-             FROM empresas e WHERE e.excluido_em IS NULL ORDER BY e.razao_social`,
+             FROM empresas e WHERE e.excluido_em IS NULL AND NOT e.ambiente_teste ORDER BY e.razao_social`,
         );
         return d.rows;
       }
-      const r = await banco.query('SELECT id, razao_social AS nome FROM empresas WHERE excluido_em IS NULL ORDER BY razao_social');
+      const r = await banco.query('SELECT id, razao_social AS nome FROM empresas WHERE excluido_em IS NULL AND NOT ambiente_teste ORDER BY razao_social');
       return r.rows;
     });
 
@@ -64,7 +64,7 @@ export function rotasConta(banco: Banco) {
     });
     app.get<{ Params: { ref: string } }>('/empresas/:ref/contrato', async (req) => {
       if (!idOk(req.params.ref)) throw new ErroHttp(404, 'Empresa não encontrada.');
-      const e = (await banco.query('SELECT * FROM empresas WHERE id = $1 AND excluido_em IS NULL', [req.params.ref])).rows[0];
+      const e = (await banco.query('SELECT * FROM empresas WHERE id = $1 AND excluido_em IS NULL AND NOT ambiente_teste', [req.params.ref])).rows[0];
       if (!e) throw new ErroHttp(404, 'Empresa não encontrada.');
       const c = empresaPublica(e).contrato; // só o que o esquema de gravação aceita de volta (sem teste, sem módulo base)
       return { pacote: c.pacote, modulos: c.modulos.filter((m: string) => m !== 'configuracoes'), recursos: c.recursos, limiteObras: c.limiteObras, limiteUsuarios: c.limiteUsuarios };

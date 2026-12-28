@@ -3,7 +3,7 @@ import { api, formatarDataHora } from '../api';
 import type { Periodo } from '../componentes/Periodo';
 import { TabelaRelatorio } from '../componentes/Relatorio';
 
-type Motivo = 'saiu' | 'sem_uso' | 'novo_login' | 'administrador' | 'senha_nova' | 'desativado' | 'derrubado';
+type Motivo = 'saiu' | 'sem_uso' | 'novo_login' | 'administrador' | 'senha_nova' | 'desativado' | 'derrubado' | 'teste_desligado';
 type ComoEntrou = 'senha' | 'biometria' | 'convite' | 'agrega_conta' | 'suporte';
 type Resp = {
   acessos: { id: string; usuario: string; aparelho: string | null; comoEntrou: ComoEntrou; abertoEm: string; ultimoUso: string; encerradoEm: string | null; motivo: Motivo | null; encerradoPor: string | null }[];
@@ -14,6 +14,7 @@ type Resp = {
 const COMO: Record<ComoEntrou, string> = { senha: 'Senha', biometria: 'Biometria', convite: 'Convite', agrega_conta: 'Agrega Conta', suporte: 'Suporte Agrega' };
 const FIM: Record<Motivo, string> = {
   saiu: 'Saiu',
+  teste_desligado: 'Ambiente de teste desligado',
   sem_uso: 'Sem uso: o login entrou em outro aparelho',
   novo_login: 'Novo login no mesmo navegador',
   administrador: 'Encerrado pelo administrador',

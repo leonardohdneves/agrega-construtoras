@@ -48,6 +48,7 @@ import { rotasRelatorios } from './rotas/relatorios.ts';
 import { rotasEmpresa } from './rotas/empresa.ts';
 import { rotasUsuarios } from './rotas/usuarios.ts';
 import { rotasAdmin } from './rotas/admin.ts';
+import { rotasAmbienteTeste } from './rotas/ambiente-teste.ts';
 import { rotasConta } from './rotas/conta.ts';
 import { rotasFrota } from './rotas/frota.ts';
 import { rotasAbastecimento } from './rotas/abastecimentos.ts';
@@ -140,6 +141,7 @@ export async function criarApp(banco: Banco, opcoes: { log?: boolean; documentar
   await app.register(rotasEmpresa(banco), { prefix: '/api/empresa' });
   await app.register(rotasUsuarios(banco), { prefix: '/api/usuarios' });
   await app.register(rotasAdmin(banco), { prefix: '/api/admin' });
+  await app.register(rotasAmbienteTeste(banco), { prefix: '/api/ambiente-teste' });
   await app.register(rotasConta(banco), { prefix: '/api/conta' });
   await app.register(rotasBackups(banco), { prefix: '/api/admin' });
   await app.register(rotasExportacao(banco), { prefix: '/api/empresa' });

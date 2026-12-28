@@ -1,3 +1,4 @@
+import { FaixaTeste } from './AmbienteTeste';
 import { useEffect, useState, type ReactNode, Fragment } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { NOMES_PERFIL, type Modulo as ModuloApp, type Perfil } from '../api';
@@ -287,7 +288,7 @@ function MenuModulos({ perfil, caminho, aoNavegar }: { perfil: Perfil; caminho: 
 }
 
 export function Layout() {
-  const { usuario, empresa, cobranca, carregando, sair } = useSessao();
+  const { usuario, empresa, cobranca, ambienteTeste, carregando, sair } = useSessao();
   const navegar = useNavigate();
   const local = useLocation();
   const [gaveta, setGaveta] = useState(false);
@@ -351,7 +352,7 @@ export function Layout() {
     </div>
   );
 
-  return (
+  const tela = (
     <div className="app">
       <nav className="lateral" aria-label="Menu principal">
         <div className="marca">
@@ -429,6 +430,13 @@ export function Layout() {
           </NavLink>
         )}
       </nav>
+    </div>
+  );
+  if (!ambienteTeste) return tela;
+  return (
+    <div className="com-faixa-teste">
+      <FaixaTeste podeSair={ambienteTeste.podeSair} />
+      {tela}
     </div>
   );
 }

@@ -10,7 +10,8 @@ export type RegistroAuditoria = {
   acao:
     | 'criar' | 'alterar' | 'excluir' | 'confirmar' | 'entrar'
     | 'enviar' | 'aprovar' | 'reprovar' | 'cancelar' | 'encerrar' | 'receber' | 'importar'
-    | 'finalizar_entrega' | 'nao_amostrar' | 'revogar';
+    | 'finalizar_entrega' | 'nao_amostrar' | 'revogar'
+    | 'sair' | 'ligar' | 'desligar';
   entidade: string;
   entidadeId: string;
   antes?: unknown;
