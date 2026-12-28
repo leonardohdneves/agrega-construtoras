@@ -10,6 +10,7 @@ type Info = {
   envios: Envio[];
   donoAssinou: boolean;
   emailAtivo: boolean;
+  ambienteTeste?: boolean;
   iaAtiva: boolean;
   assuntoPadrao: string;
   meuEmail: string;
@@ -95,7 +96,8 @@ export function EnviarRelatorioVisita({ obraId, visitaId, aoFechar, aoEnviar }: 
         {!info && !erro && <p className="muted">Carregando…</p>}
         {info && (
           <>
-            {!info.emailAtivo && <div className="alerta alerta-aviso">O envio de e-mail ainda não está ativo neste ambiente (falta configurar o Resend). Você pode preparar o envio, mas ele só sai depois.</div>}
+            {info.ambienteTeste && <div className="alerta alerta-aviso">No ambiente de teste nenhuma mensagem sai. Você pode preparar o envio e conferir o texto.</div>}
+            {!info.emailAtivo && !info.ambienteTeste && <div className="alerta alerta-aviso">O envio de e-mail ainda não está ativo neste ambiente (falta configurar o Resend). Você pode preparar o envio, mas ele só sai depois.</div>}
             {!info.donoAssinou && <div className="alerta alerta-aviso">O dono da obra ainda não assinou esta visita. Você pode enviar assim mesmo, ou gerar o link de assinatura antes.</div>}
 
             <label>Destinatários</label>

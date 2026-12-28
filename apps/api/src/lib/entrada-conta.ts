@@ -54,7 +54,7 @@ type Entrada = { usuarioId: string; empresaId: string; como: string };
 
 /** Gera o código de entrada. Devolve o código em claro (só vai para o Conta, nunca é guardado). */
 export async function criarEntrada(banco: Banco, empresaId: string, como: 'suporte' | 'dono', email?: string): Promise<string> {
-  const e = (await banco.query('SELECT ativo FROM empresas WHERE id = $1 AND excluido_em IS NULL', [empresaId])).rows[0];
+  const e = (await banco.query('SELECT ativo FROM empresas WHERE id = $1 AND excluido_em IS NULL AND NOT ambiente_teste', [empresaId])).rows[0];
   if (!e) throw new ErroHttp(404, 'Empresa não encontrada.');
   if (!e.ativo) throw new ErroHttp(403, 'O acesso desta empresa está suspenso no Agrega ERP.');
   const usuarioId = await usuarioDaEntrada(banco, empresaId, como, email);

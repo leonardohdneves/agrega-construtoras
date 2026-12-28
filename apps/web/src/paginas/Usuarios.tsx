@@ -161,10 +161,12 @@ function deUsuario(u: Usuario, contratoIds: string[]): Acesso {
 const corpoAcesso = (a: Acesso) => ({ ...(a.perfil === 'terceirizado' ? { contratoIds: a.contratoIds } : {}), perfil: a.perfil, perfilSecundario: a.segundo || null, administrador: a.perfil === 'dono' || (a.administrador && !a.somenteLeitura), somenteLeitura: a.perfil !== 'dono' && a.somenteLeitura, modulos: a.padrao || a.perfil === 'dono' ? null : a.modulos });
 
 export function Usuarios() {
-  const { usuario: eu } = useSessao();
+  const { usuario: eu, ambienteTeste } = useSessao();
   const [lista, setLista] = useState<Usuario[] | null>(null);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
+  /** Só no ambiente de teste, onde o convite não sai por e-mail: o link aparece na tela. */
+  const [linkConvite, setLinkConvite] = useState('');
   const [novo, setNovo] = useState<Novo | null>(null);
   const [acesso, setAcesso] = useState<{ id: string; nome: string; a: Acesso } | null>(null);
   const [senhaDe, setSenhaDe] = useState<{ id: string; nome: string; senha: string } | null>(null);
@@ -194,6 +196,7 @@ export function Usuarios() {
   async function executar(acao: () => Promise<void>, mensagem: string) {
     setErro('');
     setAviso('');
+    setLinkConvite('');
     setOcupado(true);
     try {
       await acao();
@@ -211,9 +214,10 @@ export function Usuarios() {
     if (!novo) return;
     if (!novo.padrao && novo.perfil !== 'dono' && novo.modulos.length === 0) return setErro('Marque pelo menos um módulo.');
     await executar(async () => {
-      await api('/usuarios', { corpo: { nome: novo.nome, email: novo.email, telefoneWhatsapp: novo.telefoneWhatsapp, ...corpoAcesso(novo) } });
+      const r = await api<{ linkConvite?: string }>('/usuarios', { corpo: { nome: novo.nome, email: novo.email, telefoneWhatsapp: novo.telefoneWhatsapp, ...corpoAcesso(novo) } });
       setNovo(null);
-    }, `Convite enviado para ${novo.email}. ${novo.nome.split(' ')[0]} cria a própria senha pelo link do e-mail (vale 14 dias).`);
+      setLinkConvite(r.linkConvite ?? '');
+    }, ambienteTeste ? `Convite de ${novo.nome} pronto. No ambiente de teste nenhuma mensagem sai: abra ou copie o link abaixo (vale 14 dias).` : `Convite enviado para ${novo.email}. ${novo.nome.split(' ')[0]} cria a própria senha pelo link do e-mail (vale 14 dias).`);
   }
 
   async function salvarAcesso(ev: FormEvent) {
@@ -252,6 +256,7 @@ export function Usuarios() {
       {!admin && <div className="alerta alerta-info">Só administradores cadastram usuários e mudam os acessos. Fale com o dono da empresa.</div>}
       {erro && <div className="alerta alerta-erro" role="alert">{erro}</div>}
       {aviso && <div className="alerta alerta-ok" role="status">{aviso}</div>}
+      {linkConvite && <p style={{ margin: 0, overflowWrap: 'anywhere' }}><a href={linkConvite} target="_blank" rel="noreferrer">{linkConvite}</a></p>}
 
       {novo && (
         <form className="card form" onSubmit={criar}>
@@ -269,7 +274,7 @@ export function Usuarios() {
               <label htmlFor="nu-whats">WhatsApp (opcional)</label>
               <input id="nu-whats" inputMode="tel" value={novo.telefoneWhatsapp} onChange={(e) => setNovo({ ...novo, telefoneWhatsapp: e.target.value })} />
             </div>
-            <p className="ajuda" style={{ gridColumn: '1 / -1' }}>A pessoa recebe um convite por e-mail e cria a própria senha pelo link (vale 14 dias).</p>
+            <p className="ajuda" style={{ gridColumn: '1 / -1' }}>{ambienteTeste ? 'No ambiente de teste nenhuma mensagem sai: o link do convite aparece na tela, para você abrir ou mandar à pessoa. Use um e-mail que ainda não entra no Agrega.' : 'A pessoa recebe um convite por e-mail e cria a própria senha pelo link (vale 14 dias).'}</p>
           </div>
           <EditorAcesso eu={eu} contratos={ligacoes.contratos} valor={novo} aoMudar={(a) => setNovo({ ...novo, ...a })} />
           <div className="acoes">
@@ -369,8 +374,11 @@ export function Usuarios() {
                           </button>
                           {u.convitePendente ? (
                             <>
-                              <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar(() => api(`/usuarios/${u.id}/convite`, { metodo: 'POST' }), `Convite reenviado para ${u.email}.`)}>
-                                Reenviar convite
+                              <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar(async () => {
+                                const r = await api<{ linkConvite?: string }>(`/usuarios/${u.id}/convite`, { metodo: 'POST' });
+                                setLinkConvite(r.linkConvite ?? '');
+                              }, ambienteTeste ? `Link novo do convite de ${u.nome}. O anterior deixou de valer.` : `Convite reenviado para ${u.email}.`)}>
+                                {ambienteTeste ? 'Gerar link do convite' : 'Reenviar convite'}
                               </button>
                               <button className="btn btn-link" type="button" disabled={ocupado} onClick={() => executar(() => api(`/usuarios/${u.id}/convite`, { metodo: 'DELETE' }), `Convite de ${u.nome} cancelado.`)}>
                                 Cancelar convite

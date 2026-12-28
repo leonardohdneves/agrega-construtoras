@@ -25,7 +25,7 @@ import { aplicarPlanoPadrao } from './financeiro.ts';
 export async function aplicarContratoEmpresa(banco: Banco, empresaId: string, d: z.infer<typeof esquemaContrato>, usuarioId: string | null) {
   const modulos: string[] = d.pacote === 'personalizado' ? (d.modulos ?? []) : PACOTES[d.pacote].modulos;
   const empresa = await emTransacao(banco, async (c) => {
-        const antes = (await c.query(`SELECT *, to_char(teste_inicio, 'YYYY-MM-DD') AS teste_inicio_txt, to_char(teste_fim, 'YYYY-MM-DD') AS teste_fim_txt, to_char((now() AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM-DD') AS hoje FROM empresas WHERE id = $1 AND excluido_em IS NULL FOR UPDATE`, [empresaId])).rows[0];
+        const antes = (await c.query(`SELECT *, to_char(teste_inicio, 'YYYY-MM-DD') AS teste_inicio_txt, to_char(teste_fim, 'YYYY-MM-DD') AS teste_fim_txt, to_char((now() AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM-DD') AS hoje FROM empresas WHERE id = $1 AND excluido_em IS NULL AND NOT ambiente_teste FOR UPDATE`, [empresaId])).rows[0];
         if (!antes) throw naoEncontrado('Empresa');
         // Período de teste: sem informar a data, o teste não muda. Ao mudar a data final, o teste começa hoje (horário de Brasília).
         let testeInicio: string | null = antes.teste_inicio_txt ?? null;
@@ -97,7 +97,7 @@ export function rotasAdmin(banco: Banco) {
       const r = await banco.query(
         `SELECT a.id, a.tipo, a.quantidade, a.mensagem, a.criado_em, e.razao_social
            FROM avisos_sistema a JOIN empresas e ON e.id = a.empresa_id
-          WHERE a.lido_em IS NULL AND e.excluido_em IS NULL ORDER BY a.criado_em DESC`,
+          WHERE a.lido_em IS NULL AND e.excluido_em IS NULL AND NOT e.ambiente_teste ORDER BY a.criado_em DESC`,
       );
       return { avisos: r.rows.map((a) => ({ id: a.id, tipo: a.tipo, quantidade: a.quantidade, mensagem: a.mensagem, criadoEm: a.criado_em, empresa: a.razao_social })) };
     });
@@ -111,14 +111,14 @@ export function rotasAdmin(banco: Banco) {
     app.get('/empresas', { preHandler: exigir(banco, 'admin_sistema') }, async () => {
       const r = await banco.query(
         `SELECT e.*, (SELECT count(*)::int FROM usuarios u WHERE u.empresa_id = e.id AND u.excluido_em IS NULL AND NOT u.suporte_agrega) AS total_usuarios
-           FROM empresas e WHERE e.excluido_em IS NULL ORDER BY e.razao_social`,
+           FROM empresas e WHERE e.excluido_em IS NULL AND NOT e.ambiente_teste ORDER BY e.razao_social`,
       );
       return { empresas: r.rows.map((e) => ({ ...empresaPublica(e), totalUsuarios: e.total_usuarios })), criacaoPeloConta: process.env.CRIACAO_PELO_CONTA === '1' };
     });
 
     // Ficha da construtora cadastrada: dados da empresa, dono e usuários (sem senhas).
     app.get<{ Params: { id: string } }>('/empresas/:id/dados', { preHandler: exigir(banco, 'admin_sistema') }, async (req) => {
-      const e = (await banco.query('SELECT * FROM empresas WHERE id = $1 AND excluido_em IS NULL', [req.params.id])).rows[0];
+      const e = (await banco.query('SELECT * FROM empresas WHERE id = $1 AND excluido_em IS NULL AND NOT ambiente_teste', [req.params.id])).rows[0];
       if (!e) throw naoEncontrado('Construtora');
       const u = await banco.query(
         `SELECT * FROM usuarios WHERE empresa_id = $1 AND excluido_em IS NULL AND NOT suporte_agrega ORDER BY (perfil = 'dono') DESC, nome`,
@@ -131,7 +131,7 @@ export function rotasAdmin(banco: Banco) {
     // Apresentação para o período de testes, endereçada à construtora cadastrada (dono como responsável).
     app.get<{ Params: { id: string } }>('/empresas/:id/apresentacao', { preHandler: exigir(banco, 'admin_sistema') }, async (req, reply) => {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) throw naoEncontrado('Empresa');
-      const e = (await banco.query('SELECT razao_social, nome_fantasia FROM empresas WHERE id = $1 AND excluido_em IS NULL', [req.params.id])).rows[0];
+      const e = (await banco.query('SELECT razao_social, nome_fantasia FROM empresas WHERE id = $1 AND excluido_em IS NULL AND NOT ambiente_teste', [req.params.id])).rows[0];
       if (!e) throw naoEncontrado('Empresa');
       const dono = (await banco.query(`SELECT nome FROM usuarios WHERE empresa_id = $1 AND perfil = 'dono' AND ativo AND excluido_em IS NULL AND NOT suporte_agrega ORDER BY criado_em LIMIT 1`, [req.params.id])).rows[0];
       const modelo = await readFile(path.join(PASTA_MATERIAL, 'apresentacao-teste.html'), 'utf8');
@@ -150,7 +150,7 @@ export function rotasAdmin(banco: Banco) {
                 (SELECT coalesce(array_agg(DISTINCT u.perfil::text ORDER BY u.perfil::text), '{}') FROM usuarios u WHERE u.empresa_id = e.id AND u.ativo AND u.excluido_em IS NULL AND NOT u.suporte_agrega) AS perfis_ativos,
                 (SELECT count(*)::int FROM obras o WHERE o.empresa_id = e.id AND o.status <> 'concluida') AS obras_ativas
            FROM empresas e
-          WHERE e.excluido_em IS NULL
+          WHERE e.excluido_em IS NULL AND NOT e.ambiente_teste
           ORDER BY e.razao_social`,
       );
       const hoje = (await banco.query(`SELECT to_char((now() AT TIME ZONE 'America/Sao_Paulo')::date, 'YYYY-MM-DD') AS hoje`)).rows[0].hoje;
@@ -185,7 +185,7 @@ export function rotasAdmin(banco: Banco) {
     // Link de aceite do período de testes para uma construtora cadastrada. Quem aceita pelo link inicia o teste dela.
     app.post<{ Params: { id: string } }>('/empresas/:id/aceite', { preHandler: exigir(banco, 'admin_sistema') }, async (req, reply) => {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) throw naoEncontrado('Empresa');
-      const e = (await banco.query('SELECT razao_social, nome_fantasia FROM empresas WHERE id = $1 AND excluido_em IS NULL', [req.params.id])).rows[0];
+      const e = (await banco.query('SELECT razao_social, nome_fantasia FROM empresas WHERE id = $1 AND excluido_em IS NULL AND NOT ambiente_teste', [req.params.id])).rows[0];
       if (!e) throw naoEncontrado('Empresa');
       const codigo = await criarAceite(banco, {
         empresaId: req.params.id,
@@ -212,7 +212,7 @@ export function rotasAdmin(banco: Banco) {
       }
       const e = (
         await banco.query(
-          `SELECT razao_social, nome_fantasia, cnpj, contrato_pacote, limite_obras, limite_usuarios FROM empresas WHERE id = $1 AND excluido_em IS NULL`,
+          `SELECT razao_social, nome_fantasia, cnpj, contrato_pacote, limite_obras, limite_usuarios FROM empresas WHERE id = $1 AND excluido_em IS NULL AND NOT ambiente_teste`,
           [req.params.id],
         )
       ).rows[0];
@@ -252,7 +252,7 @@ export function rotasAdmin(banco: Banco) {
     /** Histórico do contrato: o cadastro da empresa e cada alteração de pacote, módulos, recursos, limites e teste. */
     app.get<{ Params: { id: string } }>('/empresas/:id/contrato/historico', { preHandler: exigir(banco, 'admin_sistema') }, async (req) => {
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(req.params.id)) throw naoEncontrado('Construtora');
-      const e = (await banco.query('SELECT razao_social, nome_fantasia FROM empresas WHERE id = $1 AND excluido_em IS NULL', [req.params.id])).rows[0];
+      const e = (await banco.query('SELECT razao_social, nome_fantasia FROM empresas WHERE id = $1 AND excluido_em IS NULL AND NOT ambiente_teste', [req.params.id])).rows[0];
       if (!e) throw naoEncontrado('Construtora');
       const r = await banco.query(
         `SELECT a.id, a.acao, a.antes, a.depois, a.data_hora, u.nome AS quem

@@ -600,7 +600,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:140"
+        "x-fonte": "src/rotas/auth.ts:143"
       }
     },
     "/api/auth/senha": {
@@ -673,7 +673,7 @@
             "terceirizado"
           ]
         },
-        "x-fonte": "src/rotas/auth.ts:147"
+        "x-fonte": "src/rotas/auth.ts:150"
       }
     },
     "/api/auth/oauth-destino": {
@@ -705,7 +705,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:171",
+        "x-fonte": "src/rotas/auth.ts:174",
         "parameters": [
           {
             "name": "redirect_uri",
@@ -775,7 +775,7 @@
           "modulo": null,
           "perfis": []
         },
-        "x-fonte": "src/rotas/auth.ts:177"
+        "x-fonte": "src/rotas/auth.ts:180"
       }
     },
     "/api/auth/oauth-exchange": {
@@ -836,7 +836,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:215"
+        "x-fonte": "src/rotas/auth.ts:218"
       }
     },
     "/api/auth/oauth-refresh": {
@@ -892,7 +892,7 @@
           "perfis": [],
           "servidorMcp": true
         },
-        "x-fonte": "src/rotas/auth.ts:226"
+        "x-fonte": "src/rotas/auth.ts:229"
       }
     },
     "/api/auth/passkey/registro/opcoes": {
@@ -1484,7 +1484,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/empresa.ts:41"
+        "x-fonte": "src/rotas/empresa.ts:43"
       },
       "post": {
         "requestBody": {
@@ -1614,7 +1614,7 @@
             "dono"
           ]
         },
-        "x-fonte": "src/rotas/empresa.ts:46"
+        "x-fonte": "src/rotas/empresa.ts:48"
       }
     },
     "/api/empresa/grupo/{id}": {
@@ -1756,7 +1756,7 @@
             "dono"
           ]
         },
-        "x-fonte": "src/rotas/empresa.ts:65"
+        "x-fonte": "src/rotas/empresa.ts:67"
       }
     },
     "/api/empresa/logo": {
@@ -1801,7 +1801,7 @@
             "almoxarife"
           ]
         },
-        "x-fonte": "src/rotas/empresa.ts:93"
+        "x-fonte": "src/rotas/empresa.ts:95"
       },
       "put": {
         "requestBody": {
@@ -1855,7 +1855,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/empresa.ts:104"
+        "x-fonte": "src/rotas/empresa.ts:106"
       },
       "delete": {
         "responses": {
@@ -1890,7 +1890,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/empresa.ts:120"
+        "x-fonte": "src/rotas/empresa.ts:122"
       }
     },
     "/api/empresa/identidade": {
@@ -1954,7 +1954,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/empresa.ts:133"
+        "x-fonte": "src/rotas/empresa.ts:135"
       }
     },
     "/api/empresa/impressao": {
@@ -2023,7 +2023,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/empresa.ts:146"
+        "x-fonte": "src/rotas/empresa.ts:148"
       }
     },
     "/api/usuarios": {
@@ -2060,7 +2060,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:89"
+        "x-fonte": "src/rotas/usuarios.ts:92"
       },
       "post": {
         "requestBody": {
@@ -2193,7 +2193,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:148"
+        "x-fonte": "src/rotas/usuarios.ts:151"
       }
     },
     "/api/usuarios/contratos": {
@@ -2230,7 +2230,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:131"
+        "x-fonte": "src/rotas/usuarios.ts:134"
       }
     },
     "/api/usuarios/{id}/convite": {
@@ -2277,7 +2277,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:180"
+        "x-fonte": "src/rotas/usuarios.ts:183"
       },
       "delete": {
         "parameters": [
@@ -2322,7 +2322,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:212"
+        "x-fonte": "src/rotas/usuarios.ts:215"
       }
     },
     "/api/usuarios/{id}/encerrar-acesso": {
@@ -2369,7 +2369,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:197"
+        "x-fonte": "src/rotas/usuarios.ts:200"
       }
     },
     "/api/usuarios/{id}": {
@@ -2511,7 +2511,7 @@
             "gestor"
           ]
         },
-        "x-fonte": "src/rotas/usuarios.ts:228"
+        "x-fonte": "src/rotas/usuarios.ts:231"
       }
     },
     "/api/admin/material/{arquivo}": {
@@ -3326,6 +3326,186 @@
           ]
         },
         "x-fonte": "src/rotas/admin.ts:253"
+      }
+    },
+    "/api/ambiente-teste": {
+      "get": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Administração do sistema"
+        ],
+        "operationId": "get_ambiente_teste",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "admin_sistema"
+          ]
+        },
+        "x-fonte": "src/rotas/ambiente-teste.ts:39"
+      }
+    },
+    "/api/ambiente-teste/entrar": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Administração do sistema"
+        ],
+        "operationId": "post_ambiente_teste_entrar",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "admin_sistema"
+          ]
+        },
+        "x-fonte": "src/rotas/ambiente-teste.ts:44"
+      }
+    },
+    "/api/ambiente-teste/sair": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Administração do sistema"
+        ],
+        "operationId": "post_ambiente_teste_sair",
+        "summary": "Sem perfil na guarda: dentro do teste o administrador do sistema responde como dono. Quem foi convidado para o teste ...",
+        "description": "Sem perfil na guarda: dentro do teste o administrador do sistema responde como dono. Quem foi convidado para o teste não sai por aqui.",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "admin_sistema"
+          ]
+        },
+        "x-fonte": "src/rotas/ambiente-teste.ts:59"
+      }
+    },
+    "/api/ambiente-teste/ligar": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Administração do sistema"
+        ],
+        "operationId": "post_ambiente_teste_ligar",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "admin_sistema"
+          ]
+        }
+      }
+    },
+    "/api/ambiente-teste/desligar": {
+      "post": {
+        "responses": {
+          "200": {
+            "description": "Sucesso. Formato ainda não descrito."
+          },
+          "default": {
+            "description": "Erro.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Erro"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Administração do sistema"
+        ],
+        "operationId": "post_ambiente_teste_desligar",
+        "security": [
+          {
+            "sessao": []
+          }
+        ],
+        "x-acesso": {
+          "publica": false,
+          "modulo": null,
+          "perfis": [
+            "admin_sistema"
+          ]
+        }
       }
     },
     "/api/conta/empresas": {
@@ -34975,7 +35155,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:113"
+        "x-fonte": "src/rotas/acompanhamento.ts:114"
       }
     },
     "/api/eng/obras/{obraId}/visitas": {
@@ -35025,7 +35205,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:136"
+        "x-fonte": "src/rotas/acompanhamento.ts:137"
       },
       "post": {
         "requestBody": {
@@ -35099,7 +35279,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:151"
+        "x-fonte": "src/rotas/acompanhamento.ts:152"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}": {
@@ -35157,7 +35337,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:171"
+        "x-fonte": "src/rotas/acompanhamento.ts:172"
       },
       "put": {
         "requestBody": {
@@ -35244,7 +35424,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:187"
+        "x-fonte": "src/rotas/acompanhamento.ts:188"
       },
       "delete": {
         "parameters": [
@@ -35299,7 +35479,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:203"
+        "x-fonte": "src/rotas/acompanhamento.ts:204"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/assinaturas": {
@@ -35383,7 +35563,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:215"
+        "x-fonte": "src/rotas/acompanhamento.ts:216"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/link-assinatura": {
@@ -35441,7 +35621,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:236"
+        "x-fonte": "src/rotas/acompanhamento.ts:237"
       }
     },
     "/api/eng/obras/{obraId}/contato-cliente": {
@@ -35532,7 +35712,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:252"
+        "x-fonte": "src/rotas/acompanhamento.ts:253"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/envio": {
@@ -35591,7 +35771,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:264"
+        "x-fonte": "src/rotas/acompanhamento.ts:265"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/mensagem-ia": {
@@ -35679,7 +35859,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:298"
+        "x-fonte": "src/rotas/acompanhamento.ts:300"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/enviar": {
@@ -35779,7 +35959,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:313"
+        "x-fonte": "src/rotas/acompanhamento.ts:315"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/fotos": {
@@ -35869,7 +36049,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:364"
+        "x-fonte": "src/rotas/acompanhamento.ts:367"
       }
     },
     "/api/eng/obras/{obraId}/visitas/{id}/fotos/{fotoId}": {
@@ -35935,7 +36115,7 @@
             "mestre_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:387"
+        "x-fonte": "src/rotas/acompanhamento.ts:390"
       },
       "put": {
         "requestBody": {
@@ -36016,7 +36196,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:398"
+        "x-fonte": "src/rotas/acompanhamento.ts:401"
       },
       "delete": {
         "parameters": [
@@ -36079,7 +36259,7 @@
             "engenheiro_obra"
           ]
         },
-        "x-fonte": "src/rotas/acompanhamento.ts:410"
+        "x-fonte": "src/rotas/acompanhamento.ts:413"
       }
     },
     "/api/eng/obras/{id}/chave-acompanhamento": {
@@ -38181,6 +38361,9 @@
     },
     {
       "name": "Empresa"
+    },
+    {
+      "name": "Administração do sistema"
     },
     {
       "name": "Mural de avisos"

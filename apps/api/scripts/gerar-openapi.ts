@@ -138,6 +138,7 @@ const ROTULO_FORA_DE_MODULO: [RegExp, string][] = [
   [/^\/api\/auth/, 'Autenticação'],
   [/^\/api\/empresa/, 'Empresa'],
   [/^\/api\/admin/, 'Administração do sistema'],
+  [/^\/api\/ambiente-teste/, 'Administração do sistema'],
   [/^\/api\/mural/, 'Mural de avisos'],
   [/^\/api\/terceiro/, 'Terceirizado'],
   [/^\/api\/(interesse|aceite|assinatura|relatorio-visita)/, 'Links públicos'],

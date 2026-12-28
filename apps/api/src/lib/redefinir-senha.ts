@@ -26,11 +26,12 @@ export function emailDeCodigoSenha(nome: string, codigo: string, cfg: ConfigEmai
   return { assunto: `${codigo} é o seu código de redefinição de senha`, texto: montarTexto(c, cfg), html: montarHtml(c, cfg) };
 }
 
-/** Pede o código. Nunca revela se o e-mail existe: sem usuário, sem senha ou acima do limite, só não envia. */
+/** Pede o código. Nunca revela se o e-mail existe: sem usuário, sem senha ou acima do limite ou no ambiente de teste, só não envia. */
 export async function pedirCodigo(banco: Banco, email: string, cfg: ConfigEmail = configEmail()): Promise<void> {
   const u = (
     await banco.query(
-      `SELECT id, nome, email FROM usuarios WHERE lower(email) = $1 AND ativo AND excluido_em IS NULL AND NOT suporte_agrega AND senha_hash IS NOT NULL`,
+      `SELECT id, nome, email FROM usuarios WHERE lower(email) = $1 AND ativo AND excluido_em IS NULL AND NOT suporte_agrega AND senha_hash IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM empresas e WHERE e.id = usuarios.empresa_id AND e.ambiente_teste)`,
       [email],
     )
   ).rows[0];

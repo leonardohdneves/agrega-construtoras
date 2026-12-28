@@ -122,6 +122,9 @@ export function rotasAuth(banco: Banco) {
 
     app.get('/eu', { preHandler: exigir(banco) }, async (req) => {
       const u = (await banco.query('SELECT * FROM usuarios WHERE id = $1', [req.usuario!.id])).rows[0];
+      // Dentro do ambiente de teste, o administrador do sistema aparece como o dono da empresa de teste (a mesma troca do guarda).
+      const { ambienteTeste, adminSistema } = req.usuario!;
+      if (ambienteTeste && adminSistema) Object.assign(u, { perfil: 'dono', empresa_id: req.usuario!.empresaId });
       let empresa = null;
       let contratados: string[] | undefined;
       if (u.empresa_id) {
@@ -130,9 +133,9 @@ export function rotasAuth(banco: Banco) {
         contratados = e?.modulos_contratados;
       }
       // Avisos de cobrança do Agrega Conta (faixa, popup); sem Conta configurado ou sem vínculo, não há aviso.
-      const cobranca = u.empresa_id && u.perfil !== 'admin_sistema' ? await acessoDaEmpresa(u.empresa_id) : null;
+      const cobranca = u.empresa_id && u.perfil !== 'admin_sistema' && !ambienteTeste ? await acessoDaEmpresa(u.empresa_id) : null;
       const aceitou = (await banco.query('SELECT 1 FROM aceites_termos WHERE usuario_id = $1 AND versao = $2 LIMIT 1', [u.id, VERSAO_LEGAL])).rowCount! > 0;
-      return { usuario: usuarioPublico(u, contratados), empresa, cobranca: cobranca?.vinculado ? cobranca : null, termosPendente: !aceitou && !u.suporte_agrega, versaoLegal: VERSAO_LEGAL };
+      return { usuario: usuarioPublico(u, contratados), empresa, cobranca: cobranca?.vinculado ? cobranca : null, termosPendente: !aceitou && !u.suporte_agrega, versaoLegal: VERSAO_LEGAL, ambienteTeste: ambienteTeste ? { podeSair: adminSistema } : null };
     });
 
     // Aceite dos Termos de Uso e da Política de Privacidade: grava versão, data, IP e navegador.

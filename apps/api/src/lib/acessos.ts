@@ -13,7 +13,7 @@ import { ErroHttp } from './erros.ts';
 export const MINUTOS_SEM_USO = Math.max(1, Number(process.env.ACESSO_MINUTOS_SEM_USO) || 15);
 
 export type ComoEntrou = 'senha' | 'biometria' | 'convite' | 'agrega_conta' | 'suporte';
-export type MotivoFim = 'saiu' | 'sem_uso' | 'novo_login' | 'administrador' | 'senha_nova' | 'desativado' | 'derrubado';
+export type MotivoFim = 'saiu' | 'sem_uso' | 'novo_login' | 'administrador' | 'senha_nova' | 'desativado' | 'derrubado' | 'teste_desligado';
 
 export const hashSid = (sid: string) => createHash('sha256').update(sid).digest('hex');
 
@@ -57,6 +57,7 @@ const MSG_ENCERRADO: Partial<Record<MotivoFim, string>> = {
   sem_uso: `Seu acesso foi encerrado porque este login entrou em outro aparelho depois de ${MINUTOS_SEM_USO} minutos sem uso aqui.`,
   derrubado: 'Seu acesso foi encerrado porque este login entrou em outro aparelho. Se não foi você, troque a senha.',
   administrador: 'O administrador encerrou o seu acesso.',
+  teste_desligado: 'O ambiente de teste foi desligado. Entre de novo.',
   senha_nova: 'A senha deste login foi trocada. Entre de novo.',
 };
 /** 401 de quem tinha o acesso e ele foi encerrado: a tela de entrada mostra o porquê. */

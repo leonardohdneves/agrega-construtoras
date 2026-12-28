@@ -12,6 +12,7 @@ import { codigoDaVisita, validarImagemAssinatura } from '../lib/assinatura.ts';
 import { obrasPermitidas } from '../lib/obras-acesso.ts';
 import { empresaDo, exigir } from '../sessao.ts';
 import { configEmail, enviarEmail } from '../lib/email.ts';
+import { recusarNoTeste } from '../lib/ambiente-teste.ts';
 import { ErroIa, iaDisponivel } from '../lib/ia-nota.ts';
 import { contratoDaObra, exigirContratoParaVisita, regraDaEmpresa } from '../lib/contrato-servico.ts';
 import { assuntoPadrao, emailRelatorioVisita, sugerirMensagem } from '../lib/relatorio-visita-email.ts';
@@ -287,7 +288,8 @@ export function rotasAcompanhamento(banco: Banco) {
         anteriores: anteriores.rows.map((r) => r.email as string).filter((e) => e !== contato?.email).slice(0, 8),
         envios: envios.rows.map((e) => ({ id: e.id as string, para: e.para as string[], situacao: e.situacao as string, enviadoEm: e.enviado_em as string, enviadoPor: (e.enviado_por ?? null) as string | null })),
         donoAssinou: dono,
-        emailAtivo: cfg.ativo,
+        emailAtivo: cfg.ativo && !req.usuario!.ambienteTeste,
+        ambienteTeste: req.usuario!.ambienteTeste,
         iaAtiva: iaDisponivel(),
         assuntoPadrao: assuntoPadrao(obra.nome, v.numero, dataTexto(v.data)),
         meuEmail: req.usuario!.email,
@@ -313,6 +315,7 @@ export function rotasAcompanhamento(banco: Banco) {
     app.post<{ Params: { obraId: string; id: string } }>('/obras/:obraId/visitas/:id/enviar', { schema: { body: esquemaEnvio }, config: { rateLimit: { max: 15, timeWindow: '10 minutes' } } }, async (req) => {
       const empresaId = empresaDo(req);
       const d = esquemaEnvio.parse(req.body ?? {});
+      recusarNoTeste(req.usuario);
       const cfg = configEmail();
       if (!cfg.ativo) throw new ErroHttp(503, 'O envio de e-mail não está configurado neste ambiente.');
       const obra = await obraDeVisita(banco, empresaId, req.params.obraId, req.usuario);

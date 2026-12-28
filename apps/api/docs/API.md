@@ -14,7 +14,7 @@
 - **O que faz:** vem do comentário acima da rota no código. Rota sem comentário fica em branco.
 - **Corpo e consulta:** campos de primeiro nível; `*` marca os obrigatórios. Os parâmetros de consulta são lidos do código e saem todos como texto.
 
-Total: 524 rotas, 20 públicas, 4 do legado da concreteira.
+Total: 529 rotas, 20 públicas, 4 do legado da concreteira.
 
 ## Engenharia
 
@@ -567,6 +567,18 @@ Total: 524 rotas, 20 públicas, 4 do legado da concreteira.
 | `GET /api/empresa/backups` |  | Dono |  |  |
 | `POST /api/empresa/backups` |  | Dono |  |  |
 | `GET /api/empresa/backups/{id}/download` |  | Dono |  |  |
+
+## Administração do sistema
+
+5 rotas.
+
+| Rota | O que faz | Acesso | Consulta | Corpo |
+|---|---|---|---|---|
+| `GET /api/ambiente-teste` |  | Administrador do sistema |  |  |
+| `POST /api/ambiente-teste/entrar` |  | Administrador do sistema |  |  |
+| `POST /api/ambiente-teste/sair` | Sem perfil na guarda: dentro do teste o administrador do sistema responde como dono. Quem foi convidado para o teste não sai por aqui. | Administrador do sistema |  |  |
+| `POST /api/ambiente-teste/ligar` |  | Administrador do sistema |  |  |
+| `POST /api/ambiente-teste/desligar` |  | Administrador do sistema |  |  |
 
 ## Mural de avisos
 
