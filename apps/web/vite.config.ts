@@ -7,7 +7,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Agrega ERP',
         short_name: 'Agrega',
@@ -18,8 +18,8 @@ export default defineConfig({
         background_color: '#F4F3F0',
         theme_color: '#1F2328',
         icons: [
-          { src: '/icone.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
-          { src: '/icone-maskable.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
+          { src: '/icone-app.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+          { src: '/icone-app-maskable.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
         ],
       },
       workbox: {
